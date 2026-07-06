@@ -69,7 +69,7 @@ Descrição: Permite ao operador alterar e atualizar dados contratuais (como evo
 Descrição: Processamento individualizado das férias de um funcionário. O sistema calcula os valores brutos, o 1/3 constitucional, gera os descontos de INSS/IRRF proporcionais das férias e emite o recibo em PDF para pagamento antecipado (2 dias antes do gozo).
 
 **RF021 – Processar Rescisão Contratual**
-Descrição: Realiza o cálculo de desligamento de um funcionário com base no motivo (ex: Pedido ou Sem Justa Causa) e data de saída, apurando saldo de salário, 13º proporcional e férias proporcionais. O sistema gera o TRCT em PDF e altera o status do funcionário para "Desligado".
+Descrição: Realiza a simulação e o processamento de desligamento de um funcionário com base no motivo, iniciativa, tipo de contrato, aviso prévio, data de saída e dados consolidados de jornada, férias, folha e parâmetros legais, apurando saldo de salário, aviso prévio, 13º proporcional, férias vencidas/proporcionais, FGTS, multa do FGTS, INSS, IRRF e descontos autorizados. O sistema gera a memória de cálculo, o TRCT em PDF e os documentos técnicos de desligamento aplicáveis; a alteração do status do funcionário para "Desligado" ocorre somente após homologação do Gestor de RH.
 
 **RF022 - Importação de eventos de Jornada**
 Descrição: O usuário pode realizar a carga de arquivos externos contendo os totais consolidados de horas trabalhadas, horas extras, faltas e atrasos do período para alimentar o cálculo da folha.
