@@ -1,4 +1,4 @@
-# HU009 – Visualizar Férias Quitadas
+# HU009 – Visualizar Solicitações Férias [Corrigir]
 
 **SENDO** Funcionário
 **QUERO** Visualizar meu histórico de férias quitadas
