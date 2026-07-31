@@ -22,7 +22,7 @@
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="9" value="SolicitacaoFeriasQuitada" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" parent="1" vertex="1">
-                    <mxGeometry x="370" y="40" width="150" height="200" as="geometry"/>
+                    <mxGeometry x="425" y="40" width="150" height="200" as="geometry"/>
                 </mxCell>
                 <mxCell id="10" value="" style="html=1;points=[[0,0,0,0,5],[0,1,0,0,-5],[1,0,0,0,5],[1,1,0,0,-5]];perimeter=orthogonalPerimeter;outlineConnect=0;targetShapes=umlLifeline;portConstraint=eastwest;newEdgeStyle={&quot;curved&quot;:0,&quot;rounded&quot;:0};" parent="9" vertex="1">
                     <mxGeometry x="70" y="70" width="10" height="80" as="geometry"/>
@@ -32,9 +32,10 @@
                         <mxPoint x="260" y="115" as="sourcePoint"/>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="12" value="return" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;endSize=8;curved=0;rounded=0;exitX=0;exitY=1;exitDx=0;exitDy=-5;" parent="1" source="10" target="7" edge="1">
-                    <mxGeometry relative="1" as="geometry">
+                <mxCell id="12" value="return List&amp;lt;SolicitacaoFeriasQuitada&amp;gt;" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;endSize=8;curved=0;rounded=0;exitX=0;exitY=1;exitDx=0;exitDy=-5;" parent="1" source="10" target="7" edge="1">
+                    <mxGeometry x="0.0054" relative="1" as="geometry">
                         <mxPoint x="260" y="185" as="targetPoint"/>
+                        <mxPoint as="offset"/>
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="16" value="return" style="html=1;verticalAlign=bottom;endArrow=open;dashed=1;endSize=8;curved=0;rounded=0;exitX=0;exitY=1;exitDx=0;exitDy=-5;exitPerimeter=0;" parent="1" source="7" target="6" edge="1">
