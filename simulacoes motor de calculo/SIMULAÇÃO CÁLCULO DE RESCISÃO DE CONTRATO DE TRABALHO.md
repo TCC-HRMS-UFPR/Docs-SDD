@@ -90,18 +90,18 @@ Dados necessários antes do cálculo da rescisão:
 | Grupo | Dados obrigatórios |
 |---|---|
 | Vínculo | Data de admissão, tipo de contrato, categoria eSocial, jornada, regime de remuneração |
-| Desligamento | Data do último dia trabalhado, motivo, iniciativa, tipo de aviso prévio |
+| Desligamento | Data do término do contrato, último dia de comparecimento/trabalho quando distinto, motivo, iniciativa, tipo e parcelas do aviso prévio |
 | Remuneração | Salário base, salário-hora, médias de variáveis, adicionais fixos, comissões |
 | Férias | Períodos aquisitivos, períodos gozados, abonos, faltas injustificadas, férias vencidas |
 | 13º salário | Avos no ano, adiantamentos já pagos, médias variáveis do ano |
-| Encargos | Tabelas vigentes de INSS e IRRF, dependentes, pensão judicial, FGTS anterior |
+| Encargos | Tabelas vigentes de INSS e IRRF, dependentes, pensão judicial, valor base histórico para fins rescisórios e saldo disponível da conta vinculada do FGTS |
 | Descontos | Adiantamentos, vale-transporte, benefícios, empréstimos, aviso não cumprido, danos autorizados |
 | Restrições | Estabilidade, afastamentos, ACT/CCT, decisão judicial, PDV, sucessão, reintegração |
 
 Validação obrigatória:
 
 ```
-Data de desligamento >= data de admissão
+Data de término do contrato >= data de admissão
 Motivo de desligamento compatível com tipo de contrato
 Tabela legal vigente cadastrada para a competência da rescisão
 Períodos aquisitivos de férias sem sobreposição
@@ -113,12 +113,20 @@ Descontos autorizados compatíveis com CLT, art. 462
 
 ### 4.1 Data de desligamento
 
-Para cálculo trabalhista e eSocial, a data de desligamento é o último dia efetivamente trabalhado.
+Separar as datas do domínio. A data de desligamento é a data de término do contrato; ela não deve ser deduzida automaticamente do último comparecimento físico do trabalhador.
+
+```
+dataUltimoDiaTrabalhado = último dia em que houve prestação de serviço
+dataTerminoContrato = último dia de vigência do contrato
+dtDeslig = dataTerminoContrato informada no S-2299
+```
+
+Em situações comuns essas datas coincidem. Elas podem divergir, por exemplo, quando não há comparecimento no último dia de vigência. O saldo de salário usa os dias remuneráveis de cada competência; o campo `dtDeslig` representa o término do vínculo.
 
 No eSocial S-2299:
 
 ```
-dtDeslig = último dia trabalhado
+dtDeslig = data de término do vínculo, sem incorporar novamente a projeção indenizada
 ```
 
 Se houver aviso prévio indenizado pago pelo empregador:
@@ -128,28 +136,35 @@ indPagtoAPI = S
 dtProjFimAPI = data projetada do fim do aviso prévio indenizado
 ```
 
-A projeção do aviso não altera o último dia trabalhado, mas impacta:
+A projeção indenizada não substitui `dtDeslig`, mas impacta:
 
 - avos de 13º salário;
 - avos de férias proporcionais;
 - tempo de serviço;
-- data projetada a ser registrada no evento de desligamento.
+- a data projetada registrada separadamente em `dtProjFimAPI`.
+
+No aviso totalmente trabalhado, `dtDeslig` é o último dia do período trabalhado e não há `dtProjFimAPI`. No aviso misto, `dtDeslig` é o término da parcela trabalhada e `dtProjFimAPI` é o término projetado apenas da parcela indenizada.
 
 ### 4.2 Verbas salariais e verbas indenizatórias
 
-| Natureza | Exemplos | Entra no líquido da rescisão | Incide INSS | Incide FGTS |
-|---|---|:---:|:---:|:---:|
-| Salarial | Saldo de salário, aviso trabalhado, adicionais, comissões | Sim | Sim | Sim |
-| 13º salário | 13º proporcional ou integral em rescisão | Sim | Sim, em base separada | Sim |
-| Indenizatória | Férias indenizadas, 1/3 indenizado, multa FGTS, art. 479 CLT | Sim ou via FGTS | Não | Não, salvo aviso indenizado |
-| Aviso indenizado | Aviso pago sem trabalho | Sim | Não | Sim |
+| Rubrica | Entra no líquido da folha rescisória | INSS | IRRF | FGTS |
+|---|:---:|:---:|:---:|:---:|
+| Saldo de salário, aviso trabalhado e demais verbas salariais | Sim | Sim | Sim | Sim |
+| 13º normal devido até `dtDeslig` | Sim | Sim, em base de 13º separada | Sim, tributação exclusiva do 13º | Sim, incidência própria de 13º |
+| 13º decorrente exclusivamente da projeção do aviso indenizado | Sim | Sim, em base de 13º separada | Não | Sim, incidência própria do aviso indenizado |
+| Aviso prévio indenizado | Sim | Não | Não | Sim |
+| Férias vencidas, proporcionais ou em dobro indenizadas e respectivo 1/3 | Sim | Não | Não | Não |
+| Indenização do art. 479 da CLT | Sim | Não | Não | Não |
+| Desconto do art. 480 da CLT | Desconto, se cabível | Não | Não | Não |
+| Multa rescisória de 20% ou 40% do FGTS | Não; crédito na conta vinculada | Não | Não | Não se aplica como base de si própria |
 
 Regra:
 
 ```
 Cada rubrica deve possuir incidências próprias de INSS, IRRF e FGTS.
 Não deduzir incidência pela descrição textual da verba.
-Usar cadastro de rubricas parametrizado e validado.
+Usar cadastro de rubricas parametrizado e validado contra a legislação, a Tabela 03 e os códigos de incidência vigentes do eSocial.
+Uma parametrização cadastral divergente não altera a natureza jurídica da verba e deve ser bloqueada para correção.
 ```
 
 ## 5. Modalidades de rescisão
@@ -169,7 +184,7 @@ Legenda:
 | Rescisão indireta | Sim | Sim | Sim | Sim | Sim | 40% | Sim | Cond. |
 | Pedido de demissão | Sim | Cond. | Sim | Sim | Sim | Não | Não | Não |
 | Dispensa com justa causa | Sim | Não | Não | Sim | Não | Não | Não | Não |
-| Acordo entre empregado e empregador | Sim | 50% se indenizado | Sim | Sim | Sim | 20% | Até 80% | Não |
+| Acordo entre empregado e empregador | Sim | 50% se indenizado | Integral até `dtDeslig`; reflexo da projeção 50% | Sim | Integral até `dtDeslig`; reflexo da projeção 50% | 20% | Até 80% | Não |
 | Término normal de contrato determinado | Sim | Não | Sim | Sim | Sim | Não | Cond. | Não automático |
 | Rescisão antecipada pelo empregador em contrato determinado | Sim | Não, salvo cláusula assecuratória | Sim | Sim | Sim | 40% se sem justa causa | Sim | Cond. |
 | Rescisão antecipada pelo empregado em contrato determinado | Sim | Não | Sim | Sim | Sim | Não | Não | Não |
@@ -190,8 +205,8 @@ Verbas devidas:
 - férias proporcionais;
 - 1/3 constitucional sobre férias;
 - FGTS do mês da rescisão;
-- FGTS sobre 13º proporcional;
-- FGTS sobre aviso indenizado;
+- FGTS sobre 13º normal;
+- FGTS sobre aviso indenizado e sobre o 13º decorrente de sua projeção, em incidência própria;
 - multa de 40% do FGTS;
 - liberação para saque do FGTS;
 - guias/documentos para seguro-desemprego, se o empregado preencher requisitos da Lei nº 7.998/1990.
@@ -280,7 +295,7 @@ Verbas devidas:
 - 1/3 constitucional;
 - metade do aviso prévio, se indenizado;
 - multa de FGTS de 20%;
-- saque de até 80% do saldo do FGTS.
+- saque de até 80% do saldo disponível da conta vinculada, conforme a modalidade de saque e eventuais bloqueios.
 
 Verbas não devidas:
 
@@ -291,6 +306,19 @@ Fórmula do aviso indenizado no acordo:
 ```
 Aviso indenizado no acordo = Valor do aviso prévio integral * 50%
 ```
+
+Para a escrituração operacional do acordo, separar os reflexos produzidos exclusivamente pela projeção do aviso indenizado:
+
+```
+13º normal e férias adquiridas sem a projeção = valor integral
+13º integral gerado exclusivamente pela projeção = Base do 13º * Avos da projeção / 12
+13º devido sobre a projeção no acordo = 13º integral gerado pela projeção * 50%
+Férias integrais geradas exclusivamente pela projeção = Base de férias * Avos da projeção / 12
+Férias devidas sobre a projeção no acordo = Férias integrais geradas pela projeção * 50%
+1/3 devido sobre as férias da projeção = Férias devidas sobre a projeção / 3
+```
+
+Não reduzir pela metade avos ou valores adquiridos até `dtDeslig`. A separação dos reflexos da projeção deve acompanhar as rubricas oficiais do eSocial aplicáveis à modalidade.
 
 ### 5.7 Contrato por prazo determinado e contrato de experiência
 
@@ -319,6 +347,8 @@ Na rescisão antecipada por iniciativa do empregado:
 Desconto CLT art. 480 = prejuízo comprovado causado ao empregador
 Limite do desconto = valor que seria devido ao empregado pelo art. 479
 ```
+
+Além do limite individual do art. 480, o total das compensações efetuadas pelo empregador no pagamento rescisório deve observar o teto de uma remuneração mensal previsto no art. 477, § 5º, da CLT. Retenções legais de INSS e IRRF não são reclassificadas como compensações do empregador.
 
 Se houver cláusula assecuratória do direito recíproco de rescisão antecipada:
 
@@ -383,20 +413,37 @@ Verbas a apurar no encerramento do termo de compromisso:
 - recesso remunerado não gozado, proporcional ou integral;
 - descontos autorizados no termo.
 
+Obrigação documental da parte concedente:
+
+```
+Entregar o Termo de Realização do Estágio no desligamento,
+com indicação resumida das atividades desenvolvidas, dos períodos e da avaliação de desempenho.
+```
+
 Fórmula do recesso remunerado proporcional:
 
 ```
-Recesso proporcional = Bolsa mensal * Meses de estágio / 12
+Dias de recesso adquiridos = função do período de vigência, conforme critério previsto no TCE/política válida
+Dias de recesso a indenizar = máximo(Dias adquiridos - Dias já gozados, 0)
+Valor diário de referência = critério financeiro definido no TCE/política válida
+Recesso indenizado = Valor diário de referência * Dias de recesso a indenizar
 ```
 
-Meses de estágio:
+Regras de parametrização:
 
 ```
-Contar 1/12 por mês com pelo menos 15 dias de vigência do termo.
+A Lei nº 11.788/2008 assegura 30 dias de recesso quando o estágio dura 1 ano ou mais
+e proporcionalidade quando dura menos de 1 ano.
+A lei não estabelece regra universal de 1/12 por mês com 15 dias nem um divisor financeiro único.
+Não aplicar a regra celetista de avos de férias ao estágio.
+Exigir o critério do TCE, da instituição de ensino ou da política válida da concedente.
+Sem critério cadastrado, bloquear a simulação em vez de presumir uma fórmula.
 ```
 
+A Lei nº 11.788/2008 também não estabelece prazo celetista universal para o pagamento no encerramento. Usar o prazo previsto no TCE/política aplicável, sem reutilizar automaticamente os 10 dias do art. 477 da CLT.
 
-### 5.11 Trabalho intermitente
+
+### 5.10 Trabalho intermitente
 
 No trabalho intermitente, as parcelas de férias proporcionais, 13º proporcional, repouso semanal remunerado e adicionais podem ter sido pagas ao final de cada período de prestação de serviço.
 
@@ -442,14 +489,14 @@ Não calcular INSS, IRRF ou FGTS antes de concluir todas as verbas que compõem 
 Para dispensa sem justa causa, rescisão indireta e demais hipóteses em que o aviso seja devido ao empregado:
 
 ```
-Dias de aviso = 30 + (Anos completos de serviço * 3)
+Dias de aviso calculados = 30 + (Anos completos de serviço * 3)
 Limite máximo = 90 dias
 ```
 
 Aplicar:
 
 ```
-Dias de aviso = mínimo(Dias de aviso calculados, 90)
+Dias de aviso total = mínimo(Dias de aviso calculados, 90)
 ```
 
 Exemplos:
@@ -463,17 +510,32 @@ Exemplos:
 | 10 anos completos | 60 |
 | 20 anos completos ou mais | 90 |
 
-Valor do aviso indenizado:
+Forma de cumprimento quando o aviso é concedido pelo empregador:
+
+```
+Aviso totalmente indenizado:
+    Dias trabalhados = 0
+    Dias indenizados = Dias de aviso total
+
+Aviso trabalhado ou misto:
+    Dias trabalhados = mínimo(Dias de aviso total, 30)
+    Dias indenizados = máximo(Dias de aviso total - Dias trabalhados, 0)
+```
+
+Não exigir mais de 30 dias trabalhados. Os dias proporcionais excedentes são indenizados e projetados, ressalvada condição coletiva ou decisão aplicável que precise ser validada pelo jurídico.
+
+Valor da parcela indenizada:
 
 ```
 Valor diário = Remuneração base do aviso / 30
-Aviso indenizado = Valor diário * Dias de aviso
+Aviso indenizado = Valor diário * Dias indenizados
 ```
 
-No acordo do art. 484-A:
+No acordo do art. 484-A, somente a parcela indenizada é paga pela metade:
 
 ```
-Aviso indenizado no acordo = Aviso indenizado integral * 50%
+Aviso indenizado no acordo = Valor diário * Dias indenizados * 50%
+Aviso trabalhado no acordo = remuneração integral dos dias efetivamente trabalhados
 ```
 
 No pedido de demissão sem cumprimento:
@@ -485,11 +547,15 @@ Limite = Salário base / 30 * 30
 
 ### 7.2 Projeção do aviso indenizado
 
-Quando o empregador indeniza o aviso:
+Quando o empregador indeniza todo ou parte do aviso:
 
 ```
-Data projetada = Data de desligamento + Dias de aviso
+dtProjFimAPI = dtDeslig + Dias de aviso indenizados
 ```
+
+No aviso misto, os primeiros 30 dias são tratados como período trabalhado e já conduzem até `dtDeslig`; somente o excedente indenizado é acrescentado para obter `dtProjFimAPI`. Não projetar novamente os dias trabalhados.
+
+No acordo do art. 484-A, a redução financeira da parcela indenizada não reduz a quantidade de dias do aviso integral usada na projeção. Os reflexos monetários gerados exclusivamente pela projeção são calculados em rubricas próprias e pagos pela metade, conforme a parametrização oficial aplicável ao motivo de desligamento.
 
 Usar a data projetada para:
 
@@ -501,9 +567,9 @@ Usar a data projetada para:
 Exemplo:
 
 ```
-Data de desligamento = 10/07/2026
-Dias de aviso = 36
-Data projetada = 15/08/2026
+dtDeslig = 10/07/2026
+Dias de aviso indenizados = 36
+dtProjFimAPI = 15/08/2026
 ```
 
 ### 7.3 Saldo de salário - mensalista
@@ -597,25 +663,46 @@ Se a verba integraria a folha mensal, ela também integra o saldo rescisório pr
 
 ### 7.7 13º salário proporcional
 
-Fórmula:
+Separar o direito adquirido até `dtDeslig` do reflexo criado exclusivamente pela projeção indenizada.
+
+Contagem mensal:
 
 ```
-13º proporcional bruto = Base do 13º * Avos de 13º / 12
-13º líquido da rubrica = 13º proporcional bruto - Adiantamento de 13º já pago no ano
+Dias normais no mês = dias de vínculo até dtDeslig, sem projeção indenizada
+Dias totais no mês = Dias normais no mês + dias da projeção indenizada no mês
+
+Se Dias normais no mês >= 15:
+    Avo normal = 1
+    Avo da projeção = 0
+Senão, se Dias totais no mês >= 15:
+    Avo normal = 0
+    Avo da projeção = 1
+Senão:
+    Ambos os avos = 0
 ```
 
-Contagem dos avos:
+Fórmulas:
 
 ```
-Contar 1 avo para cada mês civil com pelo menos 15 dias de vínculo.
-Incluir dias de aviso prévio indenizado projetado.
+13º normal bruto = Base do 13º * Avos normais / 12
+13º integral da projeção = Base do 13º * Avos da projeção / 12
+
+Se rescisão por acordo do art. 484-A:
+    13º devido da projeção = 13º integral da projeção * 50%
+Senão:
+    13º devido da projeção = 13º integral da projeção
+
+13º bruto devido = 13º normal bruto + 13º devido da projeção
+Saldo de 13º a pagar = 13º bruto devido - Adiantamento de 13º já pago no ano
 ```
 
-Para cada mês:
+Não duplicar avos: um mês já contado como avo normal não volta a ser contado como avo da projeção. Demonstrar as duas rubricas ainda que uma delas resulte em zero.
+
+Incidências:
 
 ```
-Dias de vínculo no mês = dias trabalhados + dias projetados pelo aviso + dias de afastamento que contam como serviço
-Se dias de vínculo no mês >= 15, contar 1 avo
+13º normal: INSS em base separada, IRRF exclusivo do 13º e FGTS próprio de 13º
+13º da projeção do aviso indenizado: INSS em base separada, sem IRRF e com FGTS próprio do aviso indenizado
 ```
 
 Não contar como avo do empregador:
@@ -624,7 +711,7 @@ Não contar como avo do empregador:
 - período em benefício previdenciário por doença comum sem dias suficientes pagos pela empresa;
 - suspensão contratual sem contagem legal como tempo de serviço.
 
-Contar como avo:
+Contar como dias de vínculo, observada a separação entre avo normal e avo da projeção:
 
 - aviso prévio indenizado;
 - licença-maternidade;
@@ -671,6 +758,20 @@ Fórmula:
 Férias proporcionais = Base de férias * Avos de férias / 12 * Dias de direito / 30
 1/3 constitucional = Férias proporcionais / 3
 Total férias proporcionais = Férias proporcionais + 1/3 constitucional
+```
+
+Quando houver aviso indenizado, separar:
+
+```
+Férias normais = Base de férias * Avos adquiridos sem a projeção / 12 * Dias de direito / 30
+Férias integrais da projeção = Base de férias * Avos adquiridos exclusivamente pela projeção / 12 * Dias de direito / 30
+
+Se rescisão por acordo do art. 484-A:
+    Férias devidas da projeção = Férias integrais da projeção * 50%
+Senão:
+    Férias devidas da projeção = Férias integrais da projeção
+
+1/3 = (Férias normais + Férias devidas da projeção) / 3
 ```
 
 Contagem dos avos:
@@ -730,12 +831,17 @@ Se dias_afastamento_previdenciario_no_periodo > 180:
 
 Aplicável na rescisão antecipada do contrato por prazo determinado, por iniciativa do empregador, sem cláusula assecuratória e sem justa causa.
 
-Fórmula:
+Fórmula geral:
 
 ```
-Remuneração restante = Remuneração diária * Dias restantes até o termo final
+Remuneração restante = soma, competência a competência, de toda a remuneração
+                       fixa e variável a que o empregado teria direito até o termo final
 Indenização art. 479 = Remuneração restante * 50%
 ```
+
+Para mensalista, considerar a remuneração mensal integral em cada competência completa remanescente e aplicar o critério normal da folha somente às frações de competência. Não multiplicar indiscriminadamente `salário / 30` por dias corridos atravessando meses completos, pois isso pode transformar um mês de 31 dias em remuneração superior ao salário mensal.
+
+Para remuneração variável ou incerta, usar a média e o critério legal aplicável às rubricas que seriam devidas. Exigir `dataTerminoPrevista` e memória por competência; não aceitar apenas um total opaco de dias restantes.
 
 Essa verba possui natureza indenizatória.
 
@@ -756,6 +862,18 @@ Validação:
 ```
 Não aplicar desconto automático sem valor de prejuízo informado e fundamentado.
 ```
+
+Depois do limite individual, aplicar o teto global de compensações do art. 477, § 5º, da CLT:
+
+```
+Teto global de compensações do empregador = uma remuneração mensal
+Compensações solicitadas = art. 480 + aviso não cumprido + danos + demais compensações do empregador
+Compensações aplicadas = mínimo(Compensações solicitadas válidas, Teto global)
+```
+
+INSS, IRRF e pensão judicial são retenções legais e não entram nesse agrupamento. Se houver várias compensações e o teto for excedido, exigir uma regra de alocação validada; não escolher silenciosamente qual parcela reduzir.
+
+O art. 480 deve ser lançado como desconto/compensação separado, sem incidência própria de INSS, IRRF ou FGTS. Ele não é uma base negativa: primeiro calcular os encargos sobre as verbas remuneratórias brutas e somente depois aplicar o desconto autorizado.
 
 ### 7.14 Indenização por estabilidade
 
@@ -825,9 +943,11 @@ O 13º salário possui base separada.
 Fórmula:
 
 ```
-Base INSS 13º = 13º proporcional bruto
+Base INSS 13º = 13º normal bruto + 13º devido da projeção do aviso indenizado
 INSS 13º = aplicar tabela progressiva vigente sobre Base INSS 13º
 ```
+
+O aviso indenizado não integra a base mensal, mas o 13º decorrente de sua projeção integra a base previdenciária própria do 13º.
 
 Não somar:
 
@@ -863,7 +983,6 @@ Verbas tributáveis mensais consideradas:
 
 - saldo de salário;
 - aviso prévio trabalhado;
-- aviso prévio indenizado, conforme cadastro da rubrica;
 - adicionais salariais;
 - comissões;
 - outras verbas salariais tributáveis.
@@ -872,7 +991,10 @@ Não compõem a base de IRRF mensal:
 
 - férias indenizadas;
 - 1/3 sobre férias indenizadas;
+- aviso prévio indenizado;
+- 13º decorrente exclusivamente da projeção do aviso indenizado;
 - multa FGTS;
+- indenização do art. 479 da CLT;
 - indenizações legais sem natureza remuneratória.
 
 ### 8.4 Base de IRRF do 13º salário
@@ -880,13 +1002,14 @@ Não compõem a base de IRRF mensal:
 Fórmula:
 
 ```
-Base IRRF 13º = 13º proporcional bruto
-              - INSS 13º
-              - Dependentes
-              - Pensão alimentícia judicial incidente sobre 13º
+Rendimento tributável de 13º = 13º normal bruto
+Rendimento isento de 13º = 13º devido da projeção do aviso indenizado
+
+Base IRRF 13º = Rendimento tributável de 13º
+              - Deduções legalmente admitidas para o 13º
 ```
 
-Aplicar tabela exclusiva do 13º, quando a parametrização fiscal diferenciar, ou a tabela mensal aplicável ao 13º conforme norma vigente.
+As deduções incluem a contribuição previdenciária do 13º, dependentes e pensão judicial na forma autorizada pela norma vigente. Aplicar a tributação exclusiva do 13º separadamente da base mensal. Não tributar o reflexo do aviso prévio indenizado.
 
 ### 8.5 Redução mensal do IRRF
 
@@ -909,12 +1032,13 @@ Quando a base tributável mensal for superior ao limite de redução, redução 
 
 ### 8.6 Base de FGTS
 
-Compõem a base de FGTS:
+Compõem as bases de FGTS:
 
 - saldo de salário;
 - aviso prévio trabalhado;
 - aviso prévio indenizado;
-- 13º proporcional;
+- 13º normal;
+- 13º decorrente da projeção do aviso indenizado;
 - variáveis salariais;
 - DSR sobre variáveis.
 
@@ -929,9 +1053,17 @@ Não compõem a base de FGTS:
 Fórmula:
 
 ```
-Base FGTS rescisão = verbas com incidência de FGTS
-FGTS rescisão = Base FGTS rescisão * Alíquota FGTS
+Base FGTS mensal = saldo de salário + aviso trabalhado + demais verbas mensais incidentes
+Base FGTS 13º normal = 13º normal devido
+Base FGTS aviso indenizado = aviso indenizado + 13º devido da projeção
+
+FGTS mensal = Base FGTS mensal * Alíquota FGTS
+FGTS 13º normal = Base FGTS 13º normal * Alíquota FGTS
+FGTS aviso indenizado = Base FGTS aviso indenizado * Alíquota FGTS
+FGTS rescisório total = FGTS mensal + FGTS 13º normal + FGTS aviso indenizado
 ```
+
+Manter os grupos separados para os códigos de incidência vigentes do eSocial/FGTS Digital: mensal, 13º normal e aviso indenizado, inclusive seu 13º. Somar apenas para exibição do total.
 
 Alíquotas:
 
@@ -943,10 +1075,27 @@ Doméstico = tratado conforme LC 150/2015
 
 ### 8.7 Multa do FGTS
 
+Não usar o saldo disponível da conta vinculada como sinônimo da base da multa. Saques anteriores não apagam os depósitos históricos que integram o valor base para fins rescisórios.
+
+Entradas distintas:
+
+```
+valorBaseHistoricoFinsRescisorios = valor atualizado informado/reconstruído pelo FGTS Digital
+depositosRescisoriosNaoIncluidos = FGTS do mês, do 13º e do aviso ainda ausente da base histórica
+saldoDisponivelContaVinculada = saldo efetivamente disponível para saque, sujeito a bloqueios
+```
+
+Base da multa:
+
+```
+Base multa FGTS = valorBaseHistoricoFinsRescisorios + depositosRescisoriosNaoIncluidos
+```
+
+Se o FGTS Digital já incorporou determinado depósito ao valor histórico, não somá-lo novamente.
+
 Dispensa sem justa causa:
 
 ```
-Base multa FGTS = Saldo FGTS anterior para fins rescisórios + FGTS rescisório devido
 Multa FGTS = Base multa FGTS * 40%
 ```
 
@@ -962,12 +1111,13 @@ Força maior ou culpa recíproca reconhecida:
 Multa FGTS = Base multa FGTS * 20%
 ```
 
-Regra de entrada:
+Saque no acordo do art. 484-A:
 
 ```
-Distinguir saldo FGTS anterior já atualizado de saldo FGTS anterior sem os depósitos rescisórios.
-Se o saldo informado já incluir os depósitos rescisórios, não somar novamente.
+Limite legal do saque = até 80% do saldo disponível da conta vinculada após os créditos aplicáveis
 ```
+
+O valor do saque não é `80% da base da multa`. Para uma simulação numérica, exigir o saldo disponível, a confirmação dos depósitos e da multa creditados, a modalidade de saque vigente e a ausência/presença de bloqueios. O valor autoritativo é o disponibilizado pela CAIXA; sem esses dados, exibir apenas “até 80% do saldo disponível”.
 
 ### 8.8 Descontos permitidos
 
@@ -991,6 +1141,8 @@ Validação:
 Desconto não autorizado não deve ser lançado.
 Desconto de dano exige dolo ou previsão contratual aplicável.
 Desconto de aviso em pedido de demissão não pode superar 30 dias de salário.
+Soma das compensações do empregador não pode superar uma remuneração mensal, conforme art. 477, § 5º, da CLT.
+INSS, IRRF e pensão judicial permanecem retenções legais fora desse teto de compensações.
 ```
 
 ## 9. Prazos e obrigações acessórias
@@ -1012,6 +1164,8 @@ Aplicar tanto para:
 - acordo;
 - término de contrato determinado.
 
+Essa regra é celetista e não deve ser aplicada automaticamente ao encerramento de estágio regular. Para estágio, observar o prazo previsto no TCE, pela instituição de ensino ou pela política válida da concedente.
+
 Multa por atraso:
 
 ```
@@ -1032,18 +1186,26 @@ Campos relevantes para cálculo:
 | Campo | Uso |
 |---|---|
 | mtvDeslig | Motivo do desligamento conforme Tabela 19 do eSocial |
-| dtDeslig | Último dia trabalhado |
+| dtDeslig | Data de término do vínculo; manter separada da data de último comparecimento e da projeção indenizada |
 | dtAvPrv | Data de concessão do aviso prévio, quando houver |
 | indPagtoAPI | Indica pagamento de aviso prévio indenizado |
 | dtProjFimAPI | Data projetada do fim do aviso indenizado |
 | verbasResc | Grupo de verbas rescisórias |
 | dmDev | Demonstrativos de valores devidos |
 
+No aviso misto:
+
+```
+dtDeslig = término da parcela trabalhada, limitada a 30 dias
+dtProjFimAPI = término projetado da parcela proporcional excedente indenizada
+```
+
 Regra de prazo operacional:
 
 ```
 Enviar S-2299 no prazo definido no Manual de Orientação do eSocial vigente.
-Prazo operacional adotado: até 10 dias.
+Regra geral vigente: até 10 dias contados de dtDeslig, excluindo o próprio dia do desligamento.
+Se o vencimento não for dia útil para fins fiscais, antecipar a transmissão para o dia útil imediatamente anterior.
 ```
 
 Validação:
@@ -1052,15 +1214,36 @@ Validação:
 O motivo do desligamento deve ser compatível com a categoria do trabalhador e com a Tabela 19 vigente.
 ```
 
+Controle de transmissão:
+
+```
+Arquivo do evento = XML de um S-2299 ou S-2399 individual
+Protocolo de envio = identificação transitória do lote transmitido; não prova a aceitação de cada evento
+Recibo de entrega = identificação gerada para cada evento validado e recepcionado
+```
+
+Quando houver integração de transmissão, o sistema deve guardar separadamente o XML enviado, o protocolo do lote, o retorno de processamento e o recibo de cada evento aceito. Somente o recibo confirma o cumprimento da obrigação e deve ser referenciado em posterior retificação ou exclusão. Sem integração, o projeto deve gerar apenas o artefato técnico e não pode gravar protocolo, recibo ou estado de aceite presumido.
+
 ### 9.3 eSocial S-2399
 
-Para trabalhador sem vínculo de emprego informado por S-2300, como estagiário:
+Para trabalhador sem vínculo informado por S-2300, inclusive estagiário quando cadastrado nessa categoria:
 
 ```
 Usar S-2399 - Trabalhador Sem Vínculo de Emprego/Estatutário - Término
 ```
 
-Não enviar verbas celetistas inexistentes para estagiário.
+Usar `dtTerm` como data de término do TSVE. Não enviar S-2399 se não houver S-2300 correspondente nem enviar verbas celetistas inexistentes para estagiário. O encerramento também exige o Termo de Realização do Estágio previsto na Lei nº 11.788/2008; o recibo do S-2399 não substitui esse documento.
+
+Prazo e remuneração no leiaute vigente:
+
+```text
+Regra geral do S-2399 = até o dia 15 do mês seguinte ao término.
+Exceção para categoria 721 com FGTS = até 10 dias contados do término.
+Para estagiário da categoria 901, não usar verbasResc como se fosse empregado.
+Valores devidos ao TSVE são informados nos eventos remuneratórios aplicáveis, com o pagamento no S-1210.
+```
+
+O prazo de transmissão do S-2399 não deve ser reutilizado como prazo legal de pagamento ao estagiário. O pagamento segue o TCE ou a política válida documentada.
 
 ### 9.4 FGTS Digital
 
@@ -1069,8 +1252,8 @@ O FGTS rescisório deve ser apurado com base nas informações de remuneração 
 Gerar bases para:
 
 - FGTS do mês da rescisão;
-- FGTS sobre 13º proporcional;
-- FGTS sobre aviso indenizado;
+- FGTS sobre 13º normal;
+- FGTS sobre aviso indenizado e sobre o 13º decorrente de sua projeção, em incidência própria;
 - multa rescisória;
 - informação de saque, quando aplicável.
 
@@ -1128,8 +1311,10 @@ Incidências adotadas:
 | Encargo | Incidência |
 |---|:---:|
 | INSS | Não |
-| IRRF | Sim, conforme cadastro da rubrica |
+| IRRF | Não |
 | FGTS | Sim |
+
+O 13º gerado pela projeção deve ser lançado separadamente: sofre INSS e FGTS, mas não IRRF. No aviso misto, a parcela trabalhada mantém incidência normal de INSS, IRRF e FGTS; somente o excedente indenizado segue a matriz acima.
 
 ### 10.4 Afastamento por doença comum
 
@@ -1195,7 +1380,7 @@ Gerar fluxo de retificação no eSocial e recomposição de bases.
 
 As simulações abaixo são reproduzíveis com os parâmetros da seção 2.2.
 
-### 11.1 Caso 01 - Dispensa sem justa causa com aviso indenizado e IRRF
+### 11.1 Caso 01 - Dispensa sem justa causa com aviso integralmente indenizado
 
 #### Dados de entrada
 
@@ -1204,14 +1389,14 @@ As simulações abaixo são reproduzíveis com os parâmetros da seção 2.2.
 | Modalidade | Dispensa sem justa causa |
 | Regime | Mensalista |
 | Data de admissão | 01/01/2026 |
-| Data de desligamento | 05/01/2026 |
+| Data de término do contrato (`dtDeslig`) | 05/01/2026 |
 | Salário mensal | R$ 8.000,0000 |
-| Aviso prévio | Indenizado |
-| Dias de aviso | 30 dias |
+| Aviso prévio | Integralmente indenizado |
+| Dias de aviso indenizados | 30 dias |
 | Dependentes IRRF | 0 |
 | Férias vencidas | Não |
 | Adiantamento 13º | R$ 0,0000 |
-| Saldo FGTS anterior | R$ 0,0000 |
+| Valor base histórico do FGTS para fins rescisórios | R$ 0,0000 |
 | Alíquota FGTS | 8,0000% |
 
 #### 11.1.1 Saldo de salário
@@ -1247,34 +1432,37 @@ R$ 8.000,00
 
 Base legal: CLT, art. 487; Lei nº 12.506/2011.
 
-#### 11.1.3 Avos de 13º
-
-Projeção:
+#### 11.1.3 Projeção e avos
 
 ```
-Data projetada = 05/01/2026 + 30 dias
-Data projetada = 04/02/2026
-```
+dtProjFimAPI = 05/01/2026 + 30 dias
+dtProjFimAPI = 04/02/2026
 
-Contagem:
+Janeiro sem projeção = 5 dias -> não gera avo normal
+Janeiro com projeção = 31 dias de vínculo -> gera 1 avo exclusivamente pela projeção
+Fevereiro = 4 dias de projeção -> não gera avo
 
-```
-Janeiro/2026 = 31 dias de vínculo considerando projeção -> conta 1 avo
-Fevereiro/2026 = 4 dias de projeção -> não conta
-Avos de 13º = 1
+Avos normais de 13º = 0
+Avos de 13º da projeção = 1
+Avos normais de férias = 0
+Avos de férias da projeção = 1
 ```
 
 #### 11.1.4 13º proporcional
 
 ```
-13º proporcional = R$ 8.000,0000 * 1 / 12
-13º proporcional = R$ 666,6667
+13º normal = R$ 8.000,0000 * 0 / 12
+13º normal = R$ 0,0000
+
+13º da projeção = R$ 8.000,0000 * 1 / 12
+13º da projeção = R$ 666,6667
 ```
 
 Resultado:
 
 ```
-R$ 666,67
+13º normal:       R$   0,00
+13º da projeção:  R$ 666,67
 ```
 
 Base legal: Constituição Federal, art. 7º, VIII; Lei nº 4.090/1962.
@@ -1282,9 +1470,11 @@ Base legal: Constituição Federal, art. 7º, VIII; Lei nº 4.090/1962.
 #### 11.1.5 Férias proporcionais
 
 ```
-Avos de férias = 1
-Férias proporcionais = R$ 8.000,0000 * 1 / 12
-Férias proporcionais = R$ 666,6667
+Férias normais = R$ 8.000,0000 * 0 / 12
+Férias normais = R$ 0,0000
+
+Férias da projeção = R$ 8.000,0000 * 1 / 12
+Férias da projeção = R$ 666,6667
 
 1/3 constitucional = R$ 666,6667 / 3
 1/3 constitucional = R$ 222,2222
@@ -1313,9 +1503,10 @@ INSS mensal = R$ 1.333,3333 * 7,5000%
 INSS mensal = R$ 100,0000
 ```
 
-Base do 13º:
+Base própria do 13º, incluindo o reflexo do aviso:
 
 ```
+Base INSS 13º = R$ 0,0000 + R$ 666,6667
 Base INSS 13º = R$ 666,6667
 INSS 13º = R$ 666,6667 * 7,5000%
 INSS 13º = R$ 50,0000
@@ -1328,62 +1519,52 @@ INSS mensal: R$ 100,00
 INSS 13º:   R$  50,00
 ```
 
-Base legal: Lei nº 8.212/1991.
+Base legal: Lei nº 8.212/1991; regulamentação previdenciária vigente.
 
 #### 11.1.7 IRRF
 
-Base mensal:
+O aviso indenizado e o 13º gerado exclusivamente por sua projeção não são tributáveis pelo IRRF.
 
 ```
-Verbas tributáveis mensais = Saldo + Aviso indenizado
-Verbas tributáveis mensais = R$ 1.333,3333 + R$ 8.000,0000
-Verbas tributáveis mensais = R$ 9.333,3333
+Verbas tributáveis mensais = Saldo de salário
+Verbas tributáveis mensais = R$ 1.333,3333
 
-Base IRRF mensal = R$ 9.333,3333 - R$ 100,0000
-Base IRRF mensal = R$ 9.233,3333
-```
+Base IRRF mensal = R$ 1.333,3333 - R$ 100,0000
+Base IRRF mensal = R$ 1.233,3333
+IRRF mensal = R$ 0,0000
 
-Como a base está acima do limite de redução mensal usado na simulação, a redução é zero.
-
-```
-IRRF mensal = R$ 9.233,3333 * 27,5000% - R$ 908,73
-IRRF mensal = R$ 2.539,1667 - R$ 908,73
-IRRF mensal = R$ 1.630,4367
-```
-
-Base do 13º:
-
-```
-Base IRRF 13º = R$ 666,6667 - R$ 50,0000
-Base IRRF 13º = R$ 616,6667
-```
-
-Como a base do 13º está na faixa de isenção:
-
-```
-IRRF 13º = R$ 0,00
+13º normal tributável = R$ 0,0000
+13º da projeção isento = R$ 666,6667
+IRRF 13º = R$ 0,0000
 ```
 
 Resultado:
 
 ```
-IRRF mensal: R$ 1.630,44
-IRRF 13º:   R$     0,00
+IRRF mensal: R$ 0,00
+IRRF 13º:   R$ 0,00
 ```
 
-Base legal: Decreto nº 9.580/2018; Receita Federal, tabela vigente.
+Base legal: Lei nº 7.713/1988; Decreto nº 9.580/2018; Receita Federal, tabela vigente.
 
 #### 11.1.8 FGTS e multa
 
 ```
-Base FGTS = Saldo + Aviso indenizado + 13º proporcional
-Base FGTS = R$ 1.333,3333 + R$ 8.000,0000 + R$ 666,6667
-Base FGTS = R$ 10.000,0000
+Base FGTS mensal = Saldo de salário
+Base FGTS mensal = R$ 1.333,3333
+FGTS mensal = R$ 1.333,3333 * 8,0000%
+FGTS mensal = R$ 106,6667
 
-FGTS rescisório = R$ 10.000,0000 * 8,0000%
-FGTS rescisório = R$ 800,0000
+Base FGTS aviso indenizado = Aviso indenizado + 13º da projeção
+Base FGTS aviso indenizado = R$ 8.000,0000 + R$ 666,6667
+Base FGTS aviso indenizado = R$ 8.666,6667
+FGTS aviso indenizado = R$ 8.666,6667 * 8,0000%
+FGTS aviso indenizado = R$ 693,3333
 
-Base multa FGTS = Saldo FGTS anterior + FGTS rescisório
+FGTS rescisório total = R$ 106,6667 + R$ 693,3333
+FGTS rescisório total = R$ 800,0000
+
+Base multa FGTS = Valor base histórico + depósitos rescisórios ainda não incluídos
 Base multa FGTS = R$ 0,0000 + R$ 800,0000
 Base multa FGTS = R$ 800,0000
 
@@ -1394,9 +1575,9 @@ Multa FGTS 40% = R$ 320,0000
 Resultado:
 
 ```
-FGTS rescisório: R$ 800,00
-Multa FGTS 40%: R$ 320,00
-Total guia FGTS: R$ 1.120,00
+FGTS rescisório: R$   800,00
+Multa FGTS 40%: R$   320,00
+Total da guia:  R$ 1.120,00
 ```
 
 Base legal: Lei nº 8.036/1990.
@@ -1406,20 +1587,21 @@ Base legal: Lei nº 8.036/1990.
 ```
 (+) Saldo de salário:               R$  1.333,33
 (+) Aviso prévio indenizado:        R$  8.000,00
-(+) 13º proporcional:               R$    666,67
+(+) 13º normal:                     R$      0,00
+(+) 13º da projeção:                R$    666,67
 (+) Férias proporcionais + 1/3:     R$    888,89
 (=) Total bruto em folha:           R$ 10.888,89
 
 (-) INSS mensal:                    R$    100,00
 (-) INSS 13º:                       R$     50,00
-(-) IRRF mensal:                    R$  1.630,44
+(-) IRRF mensal:                    R$      0,00
 (-) IRRF 13º:                       R$      0,00
-(=) Líquido em folha:               R$  9.108,45
+(=) Líquido em folha:               R$ 10.738,89
 
 Base FGTS rescisório:               R$ 10.000,00
 FGTS rescisório:                    R$    800,00
 Multa FGTS 40%:                     R$    320,00
-Total guia FGTS:                    R$  1.120,00
+Total da guia FGTS:                 R$  1.120,00
 ```
 
 ### 11.2 Caso 02 - Pedido de demissão sem cumprimento do aviso
@@ -1431,7 +1613,7 @@ Total guia FGTS:                    R$  1.120,00
 | Modalidade | Pedido de demissão |
 | Regime | Mensalista |
 | Data de admissão | 01/03/2026 |
-| Data de desligamento | 10/07/2026 |
+| Data de término do contrato (`dtDeslig`) | 10/07/2026 |
 | Salário mensal | R$ 3.000,0000 |
 | Aviso prévio | Não cumprido |
 | Dias de aviso descontados | 30 dias |
@@ -1589,7 +1771,7 @@ Multa FGTS:                         R$     0,00
 | Modalidade | Dispensa com justa causa |
 | Regime | Mensalista |
 | Data de admissão | 01/01/2024 |
-| Data de desligamento | 12/03/2026 |
+| Data de término do contrato (`dtDeslig`) | 12/03/2026 |
 | Salário mensal | R$ 3.600,0000 |
 | Férias PA 2024 | Não gozadas, concessivo vencido |
 | Férias PA 2025 | Não gozadas, concessivo em aberto |
@@ -1713,14 +1895,16 @@ Multa FGTS:                         R$      0,00
 | Modalidade | Acordo CLT art. 484-A |
 | Regime | Mensalista |
 | Data de admissão | 01/07/2024 |
-| Data de desligamento | 10/07/2026 |
+| Data de término do contrato (`dtDeslig`) | 10/07/2026 |
 | Salário mensal | R$ 2.400,0000 |
 | Aviso prévio | Indenizado pela metade |
 | Anos completos | 2 |
 | Dias de aviso integral | 36 dias |
 | Dependentes IRRF | 0 |
 | Férias vencidas | Não |
-| Saldo FGTS anterior | R$ 6.000,0000 |
+| Valor base histórico do FGTS para fins rescisórios | R$ 6.000,0000 |
+| Saldo disponível da conta vinculada antes dos créditos rescisórios | R$ 6.000,0000 |
+| Hipótese para saque | Saque-rescisão, sem bloqueios; depósitos e multa creditados |
 | Alíquota FGTS | 8,0000% |
 
 #### 11.4.1 Saldo de salário
@@ -1766,28 +1950,42 @@ R$ 1.440,00
 Projeção:
 
 ```
-Data projetada = 10/07/2026 + 36 dias
-Data projetada = 15/08/2026
+dtProjFimAPI = 10/07/2026 + 36 dias
+dtProjFimAPI = 15/08/2026
 ```
 
 Contagem:
 
 ```
-Janeiro a junho = 6 avos
-Julho = 31 dias considerando projeção -> conta
-Agosto = 15 dias de projeção -> conta
-Avos totais = 8
+Janeiro a junho = 6 avos normais
+Julho sem projeção = 10 dias -> não gera avo normal
+Julho com projeção = 31 dias de vínculo -> gera 1 avo exclusivamente pela projeção
+Agosto = 15 dias de projeção -> gera 1 avo exclusivamente pela projeção
+
+Avos normais = 6
+Avos da projeção = 2
 ```
 
 ```
-13º proporcional = R$ 2.400,0000 * 8 / 12
-13º proporcional = R$ 1.600,0000
+13º normal = R$ 2.400,0000 * 6 / 12
+13º normal = R$ 1.200,0000
+
+13º integral da projeção = R$ 2.400,0000 * 2 / 12
+13º integral da projeção = R$ 400,0000
+
+13º devido da projeção no acordo = R$ 400,0000 * 50,0000%
+13º devido da projeção no acordo = R$ 200,0000
+
+13º bruto devido = R$ 1.200,0000 + R$ 200,0000
+13º bruto devido = R$ 1.400,0000
 ```
 
 Resultado:
 
 ```
-R$ 1.600,00
+13º normal:       R$ 1.200,00
+13º da projeção:  R$   200,00
+Total de 13º:     R$ 1.400,00
 ```
 
 #### 11.4.4 Férias proporcionais
@@ -1802,25 +2000,35 @@ Período atual iniciou em 01/07/2026.
 Contagem:
 
 ```
-Julho = conta
-Agosto = conta pela projeção de 15 dias
-Avos de férias = 2
+Julho sem projeção = 10 dias -> não gera avo normal
+Julho com projeção = gera 1 avo exclusivamente pela projeção
+Agosto = gera 1 avo exclusivamente pela projeção
+
+Avos normais de férias = 0
+Avos de férias da projeção = 2
 ```
 
 ```
-Férias proporcionais = R$ 2.400,0000 * 2 / 12
-Férias proporcionais = R$ 400,0000
+Férias normais = R$ 2.400,0000 * 0 / 12
+Férias normais = R$ 0,0000
 
-1/3 constitucional = R$ 400,0000 / 3
-1/3 constitucional = R$ 133,3333
+Férias integrais da projeção = R$ 2.400,0000 * 2 / 12
+Férias integrais da projeção = R$ 400,0000
 
-Total férias proporcionais = R$ 533,3333
+Férias devidas da projeção no acordo = R$ 400,0000 * 50,0000%
+Férias devidas da projeção no acordo = R$ 200,0000
+
+1/3 constitucional = R$ 200,0000 / 3
+1/3 constitucional = R$ 66,6667
+
+Total férias proporcionais = R$ 200,0000 + R$ 66,6667
+Total férias proporcionais = R$ 266,6667
 ```
 
 Resultado:
 
 ```
-R$ 533,33
+R$ 266,67
 ```
 
 #### 11.4.5 INSS e IRRF
@@ -1836,74 +2044,96 @@ INSS mensal = R$ 60,0000
 INSS 13º:
 
 ```
-Base INSS 13º = R$ 1.600,0000
-INSS 13º = R$ 1.600,0000 * 7,5000%
-INSS 13º = R$ 120,0000
+Base INSS 13º = R$ 1.200,0000 + R$ 200,0000
+Base INSS 13º = R$ 1.400,0000
+INSS 13º = R$ 1.400,0000 * 7,5000%
+INSS 13º = R$ 105,0000
 ```
 
 IRRF mensal:
 
 ```
-Base IRRF mensal = R$ 800,0000 + R$ 1.440,0000 - R$ 60,0000
-Base IRRF mensal = R$ 2.180,0000
+Base IRRF mensal = R$ 800,0000 - R$ 60,0000
+Base IRRF mensal = R$ 740,0000
 IRRF mensal = R$ 0,00
 ```
+
+O aviso indenizado de R$ 1.440,0000 é isento e não integra essa base.
 
 IRRF 13º:
 
 ```
-Base IRRF 13º = R$ 1.600,0000 - R$ 120,0000
-Base IRRF 13º = R$ 1.480,0000
+13º normal tributável = R$ 1.200,0000
+13º da projeção isento = R$ 200,0000
+Base IRRF 13º = R$ 1.200,0000 - R$ 105,0000
+Base IRRF 13º = R$ 1.095,0000
 IRRF 13º = R$ 0,00
 ```
 
 #### 11.4.6 FGTS e multa de 20%
 
 ```
-Base FGTS = Saldo + Aviso indenizado + 13º proporcional
-Base FGTS = R$ 800,0000 + R$ 1.440,0000 + R$ 1.600,0000
-Base FGTS = R$ 3.840,0000
+Base FGTS mensal = R$ 800,0000
+FGTS mensal = R$ 800,0000 * 8,0000%
+FGTS mensal = R$ 64,0000
 
-FGTS rescisório = R$ 3.840,0000 * 8,0000%
-FGTS rescisório = R$ 307,2000
+Base FGTS 13º normal = R$ 1.200,0000
+FGTS 13º normal = R$ 1.200,0000 * 8,0000%
+FGTS 13º normal = R$ 96,0000
 
-Base multa FGTS = R$ 6.000,0000 + R$ 307,2000
-Base multa FGTS = R$ 6.307,2000
+Base FGTS aviso indenizado = R$ 1.440,0000 + R$ 200,0000
+Base FGTS aviso indenizado = R$ 1.640,0000
+FGTS aviso indenizado = R$ 1.640,0000 * 8,0000%
+FGTS aviso indenizado = R$ 131,2000
 
-Multa FGTS 20% = R$ 6.307,2000 * 20,0000%
-Multa FGTS 20% = R$ 1.261,4400
+Base FGTS total = R$ 800,0000 + R$ 1.200,0000 + R$ 1.640,0000
+Base FGTS total = R$ 3.640,0000
+FGTS rescisório = R$ 64,0000 + R$ 96,0000 + R$ 131,2000
+FGTS rescisório = R$ 291,2000
 
-Saque permitido = R$ 6.307,2000 * 80,0000%
-Saque permitido = R$ 5.045,7600
+Base multa FGTS = R$ 6.000,0000 + R$ 291,2000
+Base multa FGTS = R$ 6.291,2000
+
+Multa FGTS 20% = R$ 6.291,2000 * 20,0000%
+Multa FGTS 20% = R$ 1.258,2400
+
+Saldo disponível após créditos = R$ 6.000,0000 + R$ 291,2000 + R$ 1.258,2400
+Saldo disponível após créditos = R$ 7.549,4400
+
+Limite simulado de saque = R$ 7.549,4400 * 80,0000%
+Limite simulado de saque = R$ 6.039,5520
 ```
 
 Resultado:
 
 ```
-FGTS rescisório: R$   307,20
-Multa FGTS 20%: R$ 1.261,44
-Saque até 80%:  R$ 5.045,76
+FGTS rescisório: R$   291,20
+Multa FGTS 20%: R$ 1.258,24
+Saque até 80%:  R$ 6.039,55
 ```
+
+O saque foi calculado apenas porque o exemplo forneceu, separadamente, um saldo disponível e assumiu saque-rescisão sem bloqueios. Em caso real, prevalece o valor disponibilizado pela CAIXA.
 
 #### 11.4.7 Resultado final
 
 ```
 (+) Saldo de salário:               R$   800,00
 (+) Aviso indenizado 50%:           R$ 1.440,00
-(+) 13º proporcional:               R$ 1.600,00
-(+) Férias proporcionais + 1/3:     R$   533,33
-(=) Total bruto em folha:           R$ 4.373,33
+(+) 13º normal:                     R$ 1.200,00
+(+) 13º da projeção 50%:            R$   200,00
+(+) Férias da projeção 50% + 1/3:   R$   266,67
+(=) Total bruto em folha:           R$ 3.906,67
 
 (-) INSS mensal:                    R$    60,00
-(-) INSS 13º:                       R$   120,00
+(-) INSS 13º:                       R$   105,00
 (-) IRRF mensal:                    R$     0,00
 (-) IRRF 13º:                       R$     0,00
-(=) Líquido em folha:               R$ 4.193,33
+(=) Líquido em folha:               R$ 3.741,67
 
-Base FGTS:                          R$ 3.840,00
-FGTS rescisório:                    R$   307,20
-Multa FGTS 20%:                     R$ 1.261,44
-Saque permitido do FGTS:            R$ 5.045,76
+Base FGTS:                          R$ 3.640,00
+FGTS rescisório:                    R$   291,20
+Multa FGTS 20%:                     R$ 1.258,24
+Saque simulado de até 80%:          R$ 6.039,55
 Seguro-desemprego:                  Não devido
 ```
 
@@ -1917,7 +2147,7 @@ Seguro-desemprego:                  Não devido
 | Regime | Mensalista com jornada parcial |
 | Data de admissão | 01/05/2026 |
 | Data final do contrato | 29/07/2026 |
-| Data de desligamento | 29/07/2026 |
+| Data de término do contrato (`dtDeslig`) | 29/07/2026 |
 | Salário mensal proporcional | R$ 1.500,0000 |
 | Aviso prévio | Não devido |
 | Dependentes IRRF | 0 |
@@ -2046,12 +2276,14 @@ Aviso prévio:                       R$     0,00
 | Tipo de contrato | Prazo determinado sem cláusula assecuratória |
 | Prazo total | 180 dias |
 | Data de admissão | 01/01/2026 |
-| Data de desligamento antecipado | 16/04/2026 |
+| Data de término antecipado (`dtDeslig`) | 16/04/2026 |
+| Data de término originalmente prevista | 29/06/2026 |
 | Dias restantes até o termo final | 74 dias |
 | Salário mensal | R$ 3.000,0000 |
+| Médias e demais parcelas remuneratórias projetáveis | R$ 0,0000 |
 | Férias vencidas | Não |
 | Dependentes IRRF | 0 |
-| Saldo FGTS anterior | R$ 1.500,0000 |
+| Valor base histórico do FGTS para fins rescisórios | R$ 1.500,0000 |
 | Alíquota FGTS | 8,0000% |
 
 #### 11.6.1 Saldo de salário
@@ -2110,17 +2342,25 @@ R$ 1.333,33
 #### 11.6.4 Indenização do art. 479 da CLT
 
 ```
-Remuneração restante = R$ 100,0000 * 74
-Remuneração restante = R$ 7.400,0000
+Fração remanescente de abril = R$ 3.000,0000 / 30 * 14
+Fração remanescente de abril = R$ 1.400,0000
 
-Indenização art. 479 = R$ 7.400,0000 * 50,0000%
-Indenização art. 479 = R$ 3.700,0000
+Competência completa de maio = R$ 3.000,0000
+
+Fração remanescente de junho = R$ 3.000,0000 / 30 * 29
+Fração remanescente de junho = R$ 2.900,0000
+
+Remuneração restante = R$ 1.400,0000 + R$ 3.000,0000 + R$ 2.900,0000
+Remuneração restante = R$ 7.300,0000
+
+Indenização art. 479 = R$ 7.300,0000 * 50,0000%
+Indenização art. 479 = R$ 3.650,0000
 ```
 
 Resultado:
 
 ```
-R$ 3.700,00
+R$ 3.650,00
 ```
 
 #### 11.6.5 INSS, IRRF e FGTS
@@ -2162,6 +2402,7 @@ Base FGTS = R$ 2.600,0000
 FGTS rescisório = R$ 2.600,0000 * 8,0000%
 FGTS rescisório = R$ 208,0000
 
+Base multa FGTS = Valor base histórico + depósitos rescisórios ainda não incluídos
 Base multa FGTS = R$ 1.500,0000 + R$ 208,0000
 Base multa FGTS = R$ 1.708,0000
 
@@ -2175,14 +2416,14 @@ Multa FGTS 40% = R$ 683,2000
 (+) Saldo de salário:               R$ 1.600,00
 (+) 13º proporcional:               R$ 1.000,00
 (+) Férias proporcionais + 1/3:     R$ 1.333,33
-(+) Indenização art. 479 CLT:       R$ 3.700,00
-(=) Total bruto em folha:           R$ 7.633,33
+(+) Indenização art. 479 CLT:       R$ 3.650,00
+(=) Total bruto em folha:           R$ 7.583,33
 
 (-) INSS mensal:                    R$   120,00
 (-) INSS 13º:                       R$    75,00
 (-) IRRF mensal:                    R$     0,00
 (-) IRRF 13º:                       R$     0,00
-(=) Líquido em folha:               R$ 7.438,33
+(=) Líquido em folha:               R$ 7.388,33
 
 Base FGTS:                          R$ 2.600,00
 FGTS rescisório:                    R$   208,00
@@ -2200,9 +2441,12 @@ Total guia FGTS:                    R$   891,20
 | Data de início | 01/01/2026 |
 | Data de encerramento | 12/04/2026 |
 | Bolsa mensal | R$ 1.200,0000 |
-| Meses para recesso proporcional | 4 |
+| Dias de vigência, inclusive | 102 dias |
+| Critério previsto no TCE/política do exemplo | Apropriação diária de 30/365; divisor financeiro 30 |
+| Dias de recesso já gozados | 0 |
 | Auxílio-transporte pendente | R$ 0,0000 |
 | Descontos autorizados | R$ 0,0000 |
+| Prazo de pagamento | Conforme TCE/política aplicável |
 
 #### 11.7.1 Saldo de bolsa
 
@@ -2222,16 +2466,29 @@ R$ 480,00
 
 #### 11.7.2 Recesso remunerado proporcional
 
+Este exemplo adota expressamente um critério diário previsto no TCE/política. Ele não cria regra universal para outros estágios.
+
 ```
-Recesso proporcional = R$ 1.200,0000 * 4 / 12
-Recesso proporcional = R$ 400,0000
+Dias de recesso adquiridos = 30 * 102 / 365
+Dias de recesso adquiridos = 8,3835616 dias
+
+Dias de recesso a indenizar = 8,3835616 - 0
+Dias de recesso a indenizar = 8,3835616 dias
+
+Valor diário de referência = R$ 1.200,0000 / 30
+Valor diário de referência = R$ 40,0000
+
+Recesso indenizado = R$ 40,0000 * 8,3835616
+Recesso indenizado = R$ 335,3425
 ```
 
 Resultado:
 
 ```
-R$ 400,00
+R$ 335,34
 ```
+
+Não foi aplicada regra de mês com 15 dias. Se o TCE ou a política válida adotar outro critério de proporcionalização, a fórmula e o resultado devem ser recalculados.
 
 #### 11.7.3 Encargos
 
@@ -2248,50 +2505,64 @@ Multa FGTS = R$ 0,00
 IRRF:
 
 ```
-Base IRRF = R$ 480,0000 + R$ 400,0000
-Base IRRF = R$ 880,0000
+Base IRRF = R$ 480,0000 + R$ 335,3425
+Base IRRF = R$ 815,3425
 IRRF = R$ 0,00
 ```
+
+O estagiário pode contribuir ao RGPS como segurado facultativo, mas isso não autoriza desconto automático de INSS de empregado pela concedente.
 
 #### 11.7.4 Resultado final
 
 ```
 (+) Saldo de bolsa:                 R$ 480,00
-(+) Recesso proporcional:           R$ 400,00
-(=) Total bruto:                    R$ 880,00
+(+) Recesso proporcional:           R$ 335,34
+(=) Total bruto:                    R$ 815,34
 
 (-) INSS:                           R$   0,00
 (-) IRRF:                           R$   0,00
-(-) FGTS:                           R$   0,00
-(=) Líquido a pagar:                R$ 880,00
+(=) Líquido a pagar:                R$ 815,34
 ```
+
+No encerramento, a concedente deve emitir o Termo de Realização do Estágio com atividades, períodos e avaliação de desempenho. Se o estagiário estiver registrado no eSocial por S-2300, existe a obrigação de transmitir o S-2399 correspondente. No escopo documental atual, o sistema gera somente o artefato técnico; envio e recibo só podem ser registrados após a implementação da integração oficial. O prazo de pagamento não é derivado do art. 477 da CLT; deve vir do TCE/política aplicável.
 
 ## 12. Checklist de validação antes de fechar a rescisão
 
 Antes de concluir o cálculo, validar:
 
 - [ ] Motivo de desligamento compatível com o contrato.
-- [ ] Data de desligamento correta.
+- [ ] Data de término do contrato, último dia trabalhado e projeção indenizada mantidos em campos distintos.
 - [ ] Aviso prévio trabalhado, indenizado, dispensado ou descontado.
-- [ ] Projeção do aviso aplicada aos avos quando devida.
-- [ ] Avos de 13º calculados mês a mês.
+- [ ] Aviso concedido pelo empregador com no máximo 30 dias trabalhados e excedente proporcional indenizado/projetado.
+- [ ] No aviso misto, somente a parcela indenizada foi acrescentada a `dtDeslig` para formar `dtProjFimAPI`.
+- [ ] Avos normais de 13º separados dos avos gerados exclusivamente pela projeção.
+- [ ] 13º normal e 13º da projeção lançados em rubricas distintas, sem duplicidade de avos.
 - [ ] Avos de férias calculados por período aquisitivo.
+- [ ] No acordo do art. 484-A, reflexos exclusivos da projeção do aviso foram calculados e pagos pela metade.
 - [ ] Férias vencidas simples separadas de férias em dobro.
 - [ ] Férias proporcionais removidas em justa causa.
 - [ ] 13º proporcional removido em justa causa.
 - [ ] Art. 479 aplicado somente a prazo determinado sem cláusula assecuratória.
-- [ ] Art. 480 aplicado somente com prejuízo informado.
+- [ ] Art. 479 calculado por competência até a data final prevista, incluindo remuneração variável aplicável.
+- [ ] Art. 480 aplicado somente com prejuízo comprovado e limitado individualmente pelo art. 479.
+- [ ] Soma das compensações do empregador limitada a uma remuneração mensal pelo art. 477, § 5º.
 - [ ] Estabilidades verificadas.
 - [ ] Afastamentos considerados.
 - [ ] INSS mensal separado do INSS do 13º.
 - [ ] IRRF mensal separado do IRRF do 13º.
-- [ ] FGTS calculado somente sobre verbas incidentes.
-- [ ] Multa FGTS calculada sobre saldo correto.
+- [ ] Aviso indenizado e seu 13º projetado excluídos das bases de IRRF.
+- [ ] FGTS mensal, 13º normal e aviso indenizado/reflexo calculados em grupos próprios.
+- [ ] Multa FGTS calculada sobre o valor base histórico para fins rescisórios, sem duplicar depósitos já incluídos.
+- [ ] Saldo disponível para saque não confundido com a base da multa do FGTS.
+- [ ] Saque de até 80% no acordo validado pela modalidade de saque, créditos e bloqueios da conta vinculada.
 - [ ] Descontos autorizados conferidos.
 - [ ] Líquido não inclui FGTS como desconto.
 - [ ] Rubricas possuem incidências parametrizadas.
-- [ ] eSocial S-2299 ou S-2399 compatível com o caso.
+- [ ] eSocial S-2299 ou S-2399 compatível com o vínculo, motivo e campos de data.
+- [ ] Quando houver transmissão, XML do evento, protocolo do lote, retorno e recibo individual armazenados sem confusão entre identificadores; sem integração, nenhum aceite presumido.
 - [ ] Prazo legal de pagamento respeitado.
+- [ ] No estágio, proporcionalidade e prazo obtidos do TCE/política, sem regra universal de 15 dias ou prazo da CLT.
+- [ ] Termo de Realização do Estágio emitido no encerramento.
 
 ## 13. Fontes oficiais de referência
 
@@ -2301,6 +2572,7 @@ Antes de concluir o cálculo, validar:
 - Lei nº 4.090/1962: https://www.planalto.gov.br/ccivil_03/leis/l4090.htm
 - Lei nº 4.749/1965: https://www.planalto.gov.br/ccivil_03/leis/l4749.htm
 - Lei nº 7.998/1990: https://www.planalto.gov.br/ccivil_03/leis/l7998.htm
+- Lei nº 7.713/1988: https://www.planalto.gov.br/ccivil_03/leis/l7713compilada.htm
 - Lei nº 8.036/1990: https://www.planalto.gov.br/ccivil_03/leis/l8036consol.htm
 - Lei nº 8.212/1991: https://www.planalto.gov.br/ccivil_03/leis/l8212cons.htm
 - Lei nº 8.213/1991: https://www.planalto.gov.br/ccivil_03/leis/l8213cons.htm
@@ -2309,7 +2581,8 @@ Antes de concluir o cálculo, validar:
 - Lei Complementar nº 150/2015: https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp150.htm
 - Decreto nº 9.579/2018: https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/decreto/d9579.htm
 - Decreto nº 9.580/2018: https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/decreto/d9580.htm
+- Instrução Normativa RFB nº 2.110/2022: https://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=126687
 - Receita Federal, tabelas do IRPF/IRRF: https://www.gov.br/receitafederal/pt-br/assuntos/meu-imposto-de-renda/tabelas
-- eSocial, documentação técnica: https://www.gov.br/esocial/pt-br/documentacao-tecnica
-- FGTS Digital: https://www.gov.br/trabalho-e-emprego/pt-br/servicos/empregador/fgtsdigital
+- eSocial, Manual de Orientação e leiautes vigentes: https://www.gov.br/esocial/pt-br/documentacao-tecnica
+- FGTS Digital, perguntas frequentes: https://www.gov.br/trabalho-e-emprego/pt-br/servicos/empregador/fgtsdigital/perguntas-frequentes
 - Caixa Econômica Federal, FGTS: https://www.caixa.gov.br/beneficios-trabalhador/fgts

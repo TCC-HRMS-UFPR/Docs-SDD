@@ -69,7 +69,7 @@ Descrição: Permite ao operador alterar e atualizar dados contratuais (como evo
 Descrição: Processamento individualizado das férias de um funcionário. O sistema calcula os valores brutos, o 1/3 constitucional, gera os descontos de INSS/IRRF proporcionais das férias e emite o recibo em PDF para pagamento antecipado (2 dias antes do gozo).
 
 **RF021 – Processar Rescisão Contratual**
-Descrição: Realiza a simulação e o processamento de desligamento de um funcionário com base no motivo, iniciativa, tipo de contrato, aviso prévio, data de saída e dados consolidados de jornada, férias, folha e parâmetros legais, apurando saldo de salário, aviso prévio, 13º proporcional, férias vencidas/proporcionais, FGTS, multa do FGTS, INSS, IRRF e descontos autorizados. O sistema gera a memória de cálculo, o TRCT em PDF e os documentos técnicos de desligamento aplicáveis; a alteração do status do funcionário para "Desligado" ocorre somente após homologação do Gestor de RH.
+Descrição: Realiza a simulação e o processamento do encerramento do vínculo de um colaborador, separando contrato de trabalho e estágio. Para vínculo empregatício, considera motivo, iniciativa, contrato, aviso prévio, datas distintas de aviso, último dia trabalhado, desligamento e projeção, além de jornada, férias, folha, FGTS e parâmetros aplicáveis, gerando memória de cálculo, TRCT e documentos técnicos pertinentes. Para estágio, considera o Termo de Compromisso, bolsa, auxílios e recesso proporcional não usufruído, gerando memória de cálculo e Termo de Realização, sem aplicar verbas ou prazo exclusivos da CLT. O vínculo correspondente somente é encerrado após aprovação do Gestor de RH e na data efetiva registrada.
 
 **RF022 - Importação de eventos de Jornada**
 Descrição: O usuário pode realizar a carga de arquivos externos contendo os totais consolidados de horas trabalhadas, horas extras, faltas e atrasos do período para alimentar o cálculo da folha.
@@ -114,4 +114,4 @@ Descrição: O sistema deve garantir o controle de acesso por perfis (RH, Gestor
 Descrição: O sistema deve garantir que, em caso de queda de conexão durante o preenchimento de formulários longos (como Onboarding ou Avaliação), os dados não submetidos sejam preservados para recuperação posterior.
 
 **RNF004 - Auditabilidade de Registros**
-Descrição: O sistema deve manter um log histórico de todas as alterações feitas em documentos críticos, registrando o usuário responsável, a data e o valor alterado.
+Descrição: O sistema deve manter trilha de auditoria imutável das operações críticas, incluindo criação, envio para aprovação, aprovação, rejeição, alteração de status e geração ou falha de documentos. Cada registro deve conter, quando aplicável, identificador da transação, operador, papel, módulo, ação, descrição, data e hora, endereço IP, navegador e valores anteriores e posteriores, com acesso restrito e proteção compatível com a LGPD.
