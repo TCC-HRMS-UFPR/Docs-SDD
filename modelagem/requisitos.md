@@ -69,7 +69,7 @@ Descrição: Permite ao operador alterar e atualizar dados contratuais (como evo
 Descrição: Processamento individualizado das férias de um funcionário. O sistema calcula os valores brutos, o 1/3 constitucional, gera os descontos de INSS/IRRF proporcionais das férias e emite o recibo em PDF para pagamento antecipado (2 dias antes do gozo).
 
 **RF021 – Processar Rescisão Contratual**
-Descrição: Realiza a simulação e o processamento do encerramento do vínculo de um colaborador, separando contrato de trabalho e estágio. Para vínculo empregatício, considera motivo, iniciativa, contrato, aviso prévio, datas distintas de aviso, último dia trabalhado, desligamento e projeção, além de jornada, férias, folha, FGTS e parâmetros aplicáveis, gerando memória de cálculo, TRCT e documentos técnicos pertinentes. Para estágio, considera o Termo de Compromisso, bolsa, auxílios e recesso proporcional não usufruído, gerando memória de cálculo e Termo de Realização, sem aplicar verbas ou prazo exclusivos da CLT. O vínculo correspondente somente é encerrado após aprovação do Gestor de RH e na data efetiva registrada.
+Descrição: Realiza a simulação, revisão e homologação interna da rescisão de contrato de trabalho CLT. O sistema registra motivo, aviso prévio e datas essenciais; calcula saldo de salário, aviso, férias, 13º, descontos, FGTS e indenizações aplicáveis; gera memória de cálculo, TRCT e artefatos técnicos de eSocial/FGTS quando cabíveis; e encerra o contrato somente após aprovação do Gestor de RH.
 
 **RF022 - Importação de eventos de Jornada**
 Descrição: O usuário pode realizar a carga de arquivos externos contendo os totais consolidados de horas trabalhadas, horas extras, faltas e atrasos do período para alimentar o cálculo da folha.
