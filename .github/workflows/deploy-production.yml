@@ -1,0 +1,94 @@
+name: Deploy de produção
+
+on:
+  workflow_run:
+    workflows:
+      - CI
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Tag imutável para rollback (sha-<commit-completo>)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == github.event.repository.default_branch) ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    name: Aplicar imagens publicadas
+    runs-on:
+      - self-hosted
+      - linux
+      - x64
+      - volsung-production
+    environment:
+      name: production
+    env:
+      DEPLOY_DIRECTORY: ${{ vars.DEPLOY_DIRECTORY }}
+      IMAGE_TAG: ${{ github.event_name == 'workflow_run' && format('sha-{0}', github.event.workflow_run.head_sha) || inputs.image_tag }}
+    steps:
+      - name: Obter configuração da branch padrão
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.event.repository.default_branch }}
+      - name: Validar pré-requisitos e tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_TAG" =~ ^sha-[0-9a-f]{40}$ ]]
+          test -n "$DEPLOY_DIRECTORY"
+          test -d "$DEPLOY_DIRECTORY"
+          test -f "$DEPLOY_DIRECTORY/.env"
+          test -x "$(command -v docker)"
+      - name: Autenticar no GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Validar e baixar a versão selecionada
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose --project-directory "$DEPLOY_DIRECTORY" --env-file "$DEPLOY_DIRECTORY/.env" -f "$GITHUB_WORKSPACE/docker-compose.production.yml")
+          IMAGE_TAG="$IMAGE_TAG" "${compose[@]}" config --quiet
+          IMAGE_TAG="$IMAGE_TAG" "${compose[@]}" pull
+      - name: Aplicar containers
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose --project-directory "$DEPLOY_DIRECTORY" --env-file "$DEPLOY_DIRECTORY/.env" -f "$GITHUB_WORKSPACE/docker-compose.production.yml")
+          IMAGE_TAG="$IMAGE_TAG" "${compose[@]}" up -d --remove-orphans
+          "${compose[@]}" ps
+      - name: Verificar proxy local
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error http://127.0.0.1:8080/health >/dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Encerrar sessão no GHCR
+        if: always()
+        shell: bash
+        run: docker logout ghcr.io || true

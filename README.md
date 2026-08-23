@@ -85,7 +85,7 @@ Os comandos abaixo correspondem aos scripts e wrappers j√° presentes no reposit√
 ```bash
 # Backend
 cd backend
-./gradlew bootRun
+sh ./gradlew bootRun
 
 # Frontend (em outro terminal)
 cd frontend
@@ -101,7 +101,7 @@ docker compose config --quiet
 
 # Backend
 cd backend
-./gradlew test
+sh ./gradlew test
 
 # Frontend
 cd frontend
