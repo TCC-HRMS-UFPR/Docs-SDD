@@ -1,0 +1,25 @@
+# Environment
+.env
+.env.*
+!.env.example
+
+# IDEs
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Local
+tmp/
+temp/
+*.local
+
+# Docker
+docker-compose.override.yml
+compose.override.yml
