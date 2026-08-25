@@ -33,7 +33,6 @@ public class RubricaService {
 
     public RubricaDTO criar(RubricaDTO dto) {
         Rubrica rubrica = mapper.toEntity(dto);
-        // Garante que uma rubrica nova nasça ativa, caso o front mande nulo
         if (rubrica.getAtivo() == null) {
             rubrica.setAtivo(true);
         }
@@ -51,7 +50,6 @@ public class RubricaService {
         existente.setIncideFgts(dto.incideFgts());
         existente.setIncideIrrf(dto.incideIrrf());
         
-        // Regra de negócio (HU049): Desativar uma rubrica (Soft Delete)[cite: 5]
         if (dto.ativo() != null) {
             existente.setAtivo(dto.ativo());
         }

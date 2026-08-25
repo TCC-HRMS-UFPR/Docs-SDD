@@ -32,7 +32,6 @@ public class CargoController {
 
     @PostMapping
     public ResponseEntity<CargoDTO> criarCargo(@Valid @RequestBody CargoDTO dto) {
-        // O @Valid aciona o Jakarta Validation automaticamente!
         CargoDTO criado = service.criar(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(criado);
     }
