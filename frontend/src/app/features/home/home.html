@@ -1,0 +1,30 @@
+<div class="flex h-screen bg-slate-50">
+  
+  <!-- Sidebar -->
+  <app-sidebar></app-sidebar>
+
+  <!-- Main -->
+  <main class="flex-1 p-8 overflow-y-auto">
+    <header class="flex justify-between items-center mb-8">
+      <div>
+        <h1 class="text-3xl font-bold text-slate-800 flex items-center gap-2">
+          Olá, Usuário 👋 
+          <span class="text-xs bg-orange-100 text-orange-600 px-2 py-1 rounded-full border border-orange-200">
+            {{ currentRole$ | async }}
+          </span>
+        </h1>
+        <p class="text-slate-500 mt-1">Bem-vindo ao portal HRMS.</p>
+      </div>
+      
+    </header>
+
+    <!-- Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition">
+        <div class="text-blue-600 mb-4 text-2xl">📄</div>
+        <h3 class="font-bold text-slate-800">Holerites</h3>
+        <p class="text-sm text-slate-500 mt-1">Acesse seus comprovantes.</p>
+      </div>
+    </div>
+  </main>
+</div>
