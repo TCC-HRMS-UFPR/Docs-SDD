@@ -28,10 +28,10 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     env:
+      SPRING_PROFILES_ACTIVE: reset
       SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/hrms
       SPRING_DATASOURCE_USERNAME: hrms
       SPRING_DATASOURCE_PASSWORD: ci-only-password
-      SPRING_JPA_HIBERNATE_DDL_AUTO: update
     steps:
       - name: Obter código
         uses: actions/checkout@v6

@@ -25,6 +25,27 @@
         <h3 class="font-bold text-slate-800">Holerites</h3>
         <p class="text-sm text-slate-500 mt-1">Acesse seus comprovantes.</p>
       </div>
+
+      <p-card header="Conexão da API" styleClass="md:col-span-2">
+        <div class="flex items-center gap-3">
+          <i class="pi pi-server text-2xl text-blue-600" aria-hidden="true"></i>
+          <div class="flex-1">
+            <p class="font-medium text-slate-800">Backend Spring Boot</p>
+            <p class="text-sm text-slate-500">{{ apiStatusMessage() }}</p>
+          </div>
+          <p-tag [value]="apiStatusLabel()" [severity]="apiStatusSeverity()" />
+        </div>
+
+        <div class="mt-4">
+          <p-button
+            label="Atualizar"
+            icon="pi pi-refresh"
+            severity="secondary"
+            [loading]="apiConnectionState() === 'loading'"
+            (onClick)="checkApiStatus()"
+          />
+        </div>
+      </p-card>
     </div>
   </main>
 </div>

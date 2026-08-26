@@ -23,12 +23,11 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     environment:
-      SPRING_PROFILES_ACTIVE: docker
+      SPRING_PROFILES_ACTIVE: docker,reset
       GRADLE_USER_HOME: /root/.gradle
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-hrms}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-hrms}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD precisa estar definido}
-      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
       SPRING_JPA_OPEN_IN_VIEW: "false"
     volumes:
       - ./backend:/app

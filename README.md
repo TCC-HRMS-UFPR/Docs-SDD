@@ -69,6 +69,12 @@ Na raiz do repositório, execute:
 docker compose up --build
 ```
 
+O ambiente atual é descartável: o perfil `reset` cria as tabelas no PostgreSQL ao iniciar o backend e as remove ao encerrá-lo.
+
+O Compose de produção também ativa o perfil `reset` nesta fase, por decisão temporária do projeto. Portanto, todo restart ou deploy elimina os dados das tabelas;
+
+A tela inicial consulta `GET /api/status` para indicar o estado da conexão com o backend.
+
 Com os serviços em execução, os endereços locais são:
 
 | Serviço | Endereço |
@@ -80,11 +86,15 @@ Para encerrar os serviços iniciados no terminal, use `Ctrl+C`.
 
 ### Sem containers
 
-Os comandos abaixo correspondem aos scripts e wrappers já presentes no repositório. Para o backend funcionar fora do Compose, forneça uma instância PostgreSQL e a configuração de datasource apropriada ao seu ambiente.
+Os comandos abaixo correspondem aos scripts e wrappers já presentes no repositório. Para o backend funcionar fora do Compose, forneça uma instância PostgreSQL e as variáveis de datasource. Para recriar o schema a cada execução, habilite também o perfil `reset`.
 
 ```bash
 # Backend
 cd backend
+export SPRING_PROFILES_ACTIVE=reset
+export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/hrms
+export SPRING_DATASOURCE_USERNAME=hrms
+export SPRING_DATASOURCE_PASSWORD='<senha-local>'
 sh ./gradlew bootRun
 
 # Frontend (em outro terminal)
@@ -101,6 +111,10 @@ docker compose config --quiet
 
 # Backend
 cd backend
+SPRING_PROFILES_ACTIVE=reset \\
+SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/hrms \\
+SPRING_DATASOURCE_USERNAME=hrms \\
+SPRING_DATASOURCE_PASSWORD='<senha-local>' \\
 sh ./gradlew test
 
 # Frontend
