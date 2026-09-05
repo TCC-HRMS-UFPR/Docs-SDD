@@ -1,0 +1,392 @@
+<div class="flex min-h-screen bg-volsung-canvas">
+  <app-sidebar />
+
+  <main class="min-w-0 flex-1 overflow-y-auto p-5 sm:p-8">
+    <div class="mx-auto max-w-5xl">
+      <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p class="mb-2 text-sm font-semibold tracking-wide text-volsung-accent">
+            ADMISSÃO DE COLABORADOR
+          </p>
+          <h1 class="text-3xl font-bold tracking-tight text-volsung-ink">Dados pessoais</h1>
+          <p class="mt-2 text-volsung-muted">
+            Inicie a admissão com os dados de identificação e endereço.
+          </p>
+        </div>
+        <span
+          class="w-fit rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-volsung-primary"
+          >Passo 1 de 4</span
+        >
+      </header>
+
+      <ol class="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Etapas da admissão">
+        <li
+          class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-volsung-primary"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-volsung-primary text-xs text-white"
+            >1</span
+          >
+          Dados pessoais
+        </li>
+        <li
+          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+            >2</span
+          >
+          Dependentes
+        </li>
+        <li
+          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+            >3</span
+          >
+          Contrato
+        </li>
+        <li
+          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+            >4</span
+          >
+          Revisão
+        </li>
+      </ol>
+
+      @if (admissaoCriada(); as admissaoId) {
+        <p-message severity="success" styleClass="mb-6 w-full">
+          Dados pessoais salvos. A admissão {{ admissaoId }} está em andamento.
+        </p-message>
+      }
+
+      @if (erroEnvio()) {
+        <p-message severity="error" styleClass="mb-6 w-full">{{ erroEnvio() }}</p-message>
+      }
+
+      <form class="space-y-6" [formGroup]="form" (ngSubmit)="enviar()" novalidate>
+        <section
+          class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+        >
+          <div class="mb-6">
+            <h2 class="text-lg font-bold text-volsung-ink">Identificação</h2>
+            <p class="mt-1 text-sm text-volsung-muted">
+              Informe os dados conforme os documentos do colaborador.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div class="md:col-span-2">
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="nomeCompleto"
+                >Nome completo</label
+              >
+              <input
+                id="nomeCompleto"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('nomeCompleto')"
+                formControlName="nomeCompleto"
+                pInputText
+                autocomplete="name"
+              />
+              @if (campoInvalido('nomeCompleto')) {
+                <small class="mt-1 block text-sm text-red-600">Informe o nome completo.</small>
+              }
+            </div>
+
+            <div>
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cpf">CPF</label>
+              <div class="relative">
+                <input
+                  id="cpf"
+                  class="w-full pr-10"
+                  [class.p-invalid]="campoInvalido('cpf')"
+                  formControlName="cpf"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  (blur)="verificarCpf()"
+                  pInputText
+                />
+                @if (estadoCpf() === 'consultando') {
+                  <p-progress-spinner
+                    styleClass="absolute right-3 top-2.5 size-5"
+                    strokeWidth="6"
+                    aria-label="Verificando CPF"
+                  />
+                }
+              </div>
+              @if (form.controls.cpf.errors?.['required'] && campoInvalido('cpf')) {
+                <small class="mt-1 block text-sm text-red-600">Informe o CPF.</small>
+              } @else if (form.controls.cpf.errors?.['cpfInvalido'] && campoInvalido('cpf')) {
+                <small class="mt-1 block text-sm text-red-600">Informe um CPF válido.</small>
+              } @else if (form.controls.cpf.errors?.['cpfCadastrado']) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Este CPF já está cadastrado no sistema.</small
+                >
+              } @else if (estadoCpf() === 'disponivel') {
+                <small class="mt-1 block text-sm text-volsung-success"
+                  >CPF disponível para admissão.</small
+                >
+              }
+            </div>
+
+            <div>
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="dataNascimento"
+                >Data de nascimento</label
+              >
+              <input
+                id="dataNascimento"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('dataNascimento')"
+                formControlName="dataNascimento"
+                type="date"
+                pInputText
+              />
+              @if (campoInvalido('dataNascimento')) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Informe uma data de nascimento válida.</small
+                >
+              }
+            </div>
+
+            <div>
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="sexo"
+                >Sexo</label
+              >
+              <p-select
+                inputId="sexo"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('sexo')"
+                formControlName="sexo"
+                [options]="sexoOptions"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Selecione"
+              />
+              @if (campoInvalido('sexo')) {
+                <small class="mt-1 block text-sm text-red-600">Selecione uma opção.</small>
+              }
+            </div>
+
+            <div>
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="estadoCivil"
+                >Estado civil</label
+              >
+              <p-select
+                inputId="estadoCivil"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('estadoCivil')"
+                formControlName="estadoCivil"
+                [options]="estadoCivilOptions"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Selecione"
+              />
+              @if (campoInvalido('estadoCivil')) {
+                <small class="mt-1 block text-sm text-red-600">Selecione uma opção.</small>
+              }
+            </div>
+          </div>
+        </section>
+
+        <section
+          class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+        >
+          <div class="mb-6">
+            <h2 class="text-lg font-bold text-volsung-ink">Endereço</h2>
+            <p class="mt-1 text-sm text-volsung-muted">
+              O CEP preenche o endereço automaticamente quando disponível.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 gap-5 md:grid-cols-6">
+            <div class="md:col-span-2">
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cep">CEP</label>
+              <div class="relative">
+                <input
+                  id="cep"
+                  class="w-full pr-10"
+                  [class.p-invalid]="campoInvalido('cep')"
+                  formControlName="cep"
+                  inputmode="numeric"
+                  autocomplete="postal-code"
+                  pInputText
+                />
+                @if (estadoCep() === 'consultando') {
+                  <p-progress-spinner
+                    styleClass="absolute right-3 top-2.5 size-5"
+                    strokeWidth="6"
+                    aria-label="Consultando CEP"
+                  />
+                }
+              </div>
+              @if (campoInvalido('cep')) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Informe um CEP com oito dígitos.</small
+                >
+              } @else if (estadoCep() === 'encontrado') {
+                <small class="mt-1 block text-sm text-volsung-success"
+                  >Endereço preenchido pelo CEP.</small
+                >
+              } @else if (estadoCep() === 'manual') {
+                <small class="mt-1 block text-sm text-volsung-warning"
+                  >CEP indisponível. Preencha o endereço manualmente.</small
+                >
+              }
+            </div>
+
+            <div class="md:col-span-4">
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="logradouro"
+                >Logradouro</label
+              >
+              <input
+                id="logradouro"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('logradouro')"
+                formControlName="logradouro"
+                autocomplete="street-address"
+                pInputText
+              />
+              @if (campoInvalido('logradouro')) {
+                <small class="mt-1 block text-sm text-red-600">Informe o logradouro.</small>
+              }
+            </div>
+
+            <div class="md:col-span-2">
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="numero"
+                >Número</label
+              >
+              <input
+                id="numero"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('numero')"
+                formControlName="numero"
+                autocomplete="address-line2"
+                pInputText
+              />
+              @if (campoInvalido('numero')) {
+                <small class="mt-1 block text-sm text-red-600">Informe o número.</small>
+              }
+            </div>
+
+            <div class="md:col-span-4">
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="complemento"
+                >Complemento <span class="font-normal text-volsung-muted">(opcional)</span></label
+              >
+              <input
+                id="complemento"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('complemento')"
+                formControlName="complemento"
+                autocomplete="address-line2"
+                pInputText
+              />
+              @if (campoInvalido('complemento')) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >O complemento deve ter no máximo 100 caracteres.</small
+                >
+              }
+            </div>
+
+            <div class="md:col-span-2">
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="bairro"
+                >Bairro</label
+              >
+              <input
+                id="bairro"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('bairro')"
+                formControlName="bairro"
+                autocomplete="address-level3"
+                pInputText
+              />
+              @if (campoInvalido('bairro')) {
+                <small class="mt-1 block text-sm text-red-600">Informe o bairro.</small>
+              }
+            </div>
+
+            <div class="md:col-span-3">
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cidade"
+                >Cidade</label
+              >
+              <input
+                id="cidade"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('cidade')"
+                formControlName="cidade"
+                autocomplete="address-level2"
+                pInputText
+              />
+              @if (campoInvalido('cidade')) {
+                <small class="mt-1 block text-sm text-red-600">Informe a cidade.</small>
+              }
+            </div>
+
+            <div>
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="uf">UF</label>
+              <p-select
+                inputId="uf"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('uf')"
+                formControlName="uf"
+                [options]="ufOptions"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="UF"
+              />
+              @if (campoInvalido('uf')) {
+                <small class="mt-1 block text-sm text-red-600">Informe a UF.</small>
+              }
+            </div>
+          </div>
+        </section>
+
+        <footer class="flex flex-col-reverse gap-3 pb-8 sm:flex-row sm:justify-between">
+          <p-button
+            label="Cancelar admissão"
+            icon="pi pi-times"
+            severity="danger"
+            variant="outlined"
+            (onClick)="abrirCancelamento()"
+          />
+          <p-button
+            label="Avançar para dependentes"
+            icon="pi pi-arrow-right"
+            iconPos="right"
+            [loading]="salvando()"
+            [disabled]="!podeAvancarParaDependentes()"
+            (onClick)="enviar()"
+          />
+        </footer>
+      </form>
+    </div>
+  </main>
+</div>
+
+<p-dialog
+  header="Cancelar admissão"
+  [visible]="cancelarVisivel()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(28rem, calc(100vw - 2rem))' }"
+  (visibleChange)="cancelarVisivel.set($event)"
+>
+  <p class="leading-6 text-volsung-muted">
+    Deseja realmente cancelar esta admissão? Todos os dados digitados serão perdidos.
+  </p>
+  <ng-template #footer>
+    <div class="flex justify-end gap-3">
+      <p-button
+        label="Voltar"
+        severity="secondary"
+        variant="text"
+        (onClick)="cancelarVisivel.set(false)"
+      />
+      <p-button label="Cancelar admissão" severity="danger" (onClick)="confirmarCancelamento()" />
+    </div>
+  </ng-template>
+</p-dialog>

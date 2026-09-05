@@ -31,6 +31,10 @@ export class AuthService {
     this.roleSubject.next(newRole);
   }
 
+  hasRhAccess(): boolean {
+    return ['Funcionário de RH', 'Perfil Gestor de RH'].includes(this.roleSubject.value);
+  }
+
   logout() {
     localStorage.removeItem('token');
     localStorage.removeItem('role');

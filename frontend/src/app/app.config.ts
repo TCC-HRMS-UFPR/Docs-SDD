@@ -2,9 +2,9 @@ import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/
 import { provideHttpClient } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { providePrimeNG } from 'primeng/config';
-import Aura from '@primeuix/themes/aura';
 
 import { routes } from './app.routes';
+import { VolsungPreset } from './core/theme/volsung.preset';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -13,7 +13,10 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     providePrimeNG({
       theme: {
-        preset: Aura,
+        preset: VolsungPreset,
+        options: {
+          darkModeSelector: '.volsung-dark',
+        },
       },
     }),
   ],
