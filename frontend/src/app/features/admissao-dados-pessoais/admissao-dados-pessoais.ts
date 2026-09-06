@@ -169,13 +169,14 @@ export class AdmissaoDadosPessoaisComponent {
       return;
     }
 
+    const cpfConsultado = digitsOnly(cpf.value);
     this.estadoCpf.set('consultando');
     this.admissaoApi
-      .verificarDisponibilidadeCpf(digitsOnly(cpf.value))
+      .verificarDisponibilidadeCpf(cpfConsultado)
       .pipe(take(1))
       .subscribe({
         next: ({ disponivel }) => {
-          if (digitsOnly(this.form.controls.cpf.value) !== digitsOnly(cpf.value)) {
+          if (digitsOnly(this.form.controls.cpf.value) !== cpfConsultado) {
             return;
           }
 
@@ -189,6 +190,9 @@ export class AdmissaoDadosPessoaisComponent {
           this.estadoCpf.set('cadastrado');
         },
         error: () => {
+          if (digitsOnly(this.form.controls.cpf.value) !== cpfConsultado) {
+            return;
+          }
           this.estadoCpf.set('inicial');
         },
       });
@@ -221,6 +225,7 @@ export class AdmissaoDadosPessoaisComponent {
         next: ({ id }) => {
           this.salvando.set(false);
           this.admissaoCriada.set(id);
+          this.router.navigate(['/rh/admissoes', id, 'dependentes']);
         },
         error: (error: { status?: number; error?: { detail?: string } }) => {
           this.salvando.set(false);

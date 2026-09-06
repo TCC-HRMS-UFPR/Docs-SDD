@@ -3,6 +3,7 @@ import { LoginComponent } from './features/login/login';
 import { HomeComponent } from './features/home/home';
 import { TrocarSenhaComponent } from './features/trocar-senha/trocar-senha';
 import { AdmissaoDadosPessoaisComponent } from './features/admissao-dados-pessoais/admissao-dados-pessoais';
+import { AdmissaoDependentesComponent } from './features/admissao-dependentes/admissao-dependentes';
 import { authGuard } from './core/guards/auth-guard';
 import { rhAccessGuard } from './core/guards/rh-access-guard';
 
@@ -14,6 +15,11 @@ export const routes: Routes = [
   {
     path: 'rh/admissoes/nova',
     component: AdmissaoDadosPessoaisComponent,
+    canActivate: [authGuard, rhAccessGuard],
+  },
+  {
+    path: 'rh/admissoes/:id/dependentes',
+    component: AdmissaoDependentesComponent,
     canActivate: [authGuard, rhAccessGuard],
   },
   { path: '**', redirectTo: 'login' },

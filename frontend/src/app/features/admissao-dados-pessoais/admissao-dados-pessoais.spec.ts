@@ -1,7 +1,8 @@
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { providePrimeNG } from 'primeng/config';
 import Aura from '@primeuix/themes/aura';
 
@@ -11,6 +12,7 @@ describe('AdmissaoDadosPessoaisComponent', () => {
   let component: AdmissaoDadosPessoaisComponent;
   let fixture: ComponentFixture<AdmissaoDadosPessoaisComponent>;
   let httpTesting: HttpTestingController;
+  let router: Router;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -19,13 +21,15 @@ describe('AdmissaoDadosPessoaisComponent', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         providePrimeNG({ theme: { preset: Aura } }),
-        provideRouter([]),
+        provideRouter([{ path: 'dashboard', component: DashboardStubComponent }]),
       ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(AdmissaoDadosPessoaisComponent);
     component = fixture.componentInstance;
     httpTesting = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
     fixture.detectChanges();
   });
 
@@ -65,6 +69,20 @@ describe('AdmissaoDadosPessoaisComponent', () => {
     expect(component.podeAvancarParaDependentes()).toBe(false);
   });
 
+  it('keeps the form available for correction when creation fails', () => {
+    prepararCpfDisponivel(component, httpTesting);
+
+    component.enviar();
+    httpTesting
+      .expectOne('/api/admissoes')
+      .flush({ detail: 'Não foi possível salvar os dados.' }, { status: 500, statusText: 'Error' });
+
+    expect(component.salvando()).toBe(false);
+    expect(component.form.controls.nomeCompleto.value).toBe('Maria de Souza');
+    expect(component.podeAvancarParaDependentes()).toBe(true);
+    expect(component.erroEnvio()).toBe('Não foi possível salvar os dados.');
+  });
+
   it('marks the CPF as unavailable when the availability check reports it as registered', () => {
     preencherFormularioValido(component);
 
@@ -78,7 +96,27 @@ describe('AdmissaoDadosPessoaisComponent', () => {
     expect(component.podeAvancarParaDependentes()).toBe(false);
   });
 
-  it('submits the validated form once and retains the admission identifier returned by the API', () => {
+  it('ignores an outdated CPF availability response', () => {
+    preencherFormularioValido(component);
+    component.verificarCpf();
+    const firstRequest = httpTesting.expectOne(
+      '/api/admissoes/disponibilidade-cpf?cpf=11144477735',
+    );
+
+    component.form.controls.cpf.setValue('52998224725');
+    component.verificarCpf();
+    const secondRequest = httpTesting.expectOne(
+      '/api/admissoes/disponibilidade-cpf?cpf=52998224725',
+    );
+
+    secondRequest.flush({ disponivel: true });
+    firstRequest.flush({ disponivel: false });
+
+    expect(component.estadoCpf()).toBe('disponivel');
+    expect(component.form.controls.cpf.errors?.['cpfCadastrado']).toBeUndefined();
+  });
+
+  it('submits the validated form once and advances to dependents after persistence', () => {
     prepararCpfDisponivel(component, httpTesting);
 
     component.enviar();
@@ -90,8 +128,13 @@ describe('AdmissaoDadosPessoaisComponent', () => {
 
     expect(component.admissaoCriada()).toBe(7);
     expect(component.podeAvancarParaDependentes()).toBe(false);
+    expect(router.navigate).toHaveBeenCalledWith(['/rh/admissoes', 7, 'dependentes']);
   });
+
 });
+
+@Component({ template: '' })
+class DashboardStubComponent {}
 
 function prepararCpfDisponivel(
   component: AdmissaoDadosPessoaisComponent,
@@ -99,7 +142,9 @@ function prepararCpfDisponivel(
 ): void {
   preencherFormularioValido(component);
   component.verificarCpf();
-  httpTesting.expectOne('/api/admissoes/disponibilidade-cpf?cpf=11144477735').flush({ disponivel: true });
+  httpTesting
+    .expectOne('/api/admissoes/disponibilidade-cpf?cpf=11144477735')
+    .flush({ disponivel: true });
 }
 
 function preencherFormularioValido(component: AdmissaoDadosPessoaisComponent): void {
