@@ -2,6 +2,8 @@ package br.ufpr.hrms.modulo.colaboradores.service;
 
 import br.ufpr.hrms.modulo.colaboradores.DTO.CargoDTO;
 import br.ufpr.hrms.modulo.colaboradores.DTO.CargoMapper;
+import br.ufpr.hrms.exception.FaixaSalarialInvalidaException;
+import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
 import br.ufpr.hrms.modulo.colaboradores.model.Cargo;
 import br.ufpr.hrms.modulo.colaboradores.repository.CargoRepository;
 import org.springframework.stereotype.Service;
@@ -27,25 +29,25 @@ public class CargoService {
 
     public CargoDTO buscarPorId(Long id) {
         Cargo cargo = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cargo não encontrado")); // Tratar depois com @ControllerAdvice
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Cargo"));
         return mapper.toDto(cargo);
     }
 
     public CargoDTO criar(CargoDTO dto) {
-        // Regra do Critério 1 da HU059: Teto tem que ser maior que Piso
-        if (dto.tetoSalarial().compareTo(dto.pisoSalarial()) <= 0) {
-            throw new IllegalArgumentException("O teto salarial deve ser maior que o piso salarial");
-        }
-        
+        validarFaixaSalarial(dto);
         Cargo cargo = mapper.toEntity(dto);
+        if (cargo.getAtivo() == null) {
+            cargo.setAtivo(true);
+        }
         cargo = repository.save(cargo);
         return mapper.toDto(cargo);
     }
 
     public CargoDTO atualizar(Long id, CargoDTO dto) {
         Cargo cargoExistente = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Cargo não encontrado"));
-        
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Cargo"));
+
+        validarFaixaSalarial(dto);
         cargoExistente.setTitulo(dto.titulo());
         cargoExistente.setCbo(dto.cbo());
         cargoExistente.setPisoSalarial(dto.pisoSalarial());
@@ -53,5 +55,11 @@ public class CargoService {
         cargoExistente.setAtivo(dto.ativo());
         
         return mapper.toDto(repository.save(cargoExistente));
+    }
+
+    private void validarFaixaSalarial(CargoDTO dto) {
+        if (dto.tetoSalarial().compareTo(dto.pisoSalarial()) <= 0) {
+            throw new FaixaSalarialInvalidaException();
+        }
     }
 }

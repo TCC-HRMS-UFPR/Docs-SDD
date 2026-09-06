@@ -350,6 +350,7 @@
             icon="pi pi-times"
             severity="danger"
             variant="outlined"
+            [disabled]="salvando() || cancelando()"
             (onClick)="abrirCancelamento()"
           />
           <p-button
@@ -384,9 +385,16 @@
         label="Voltar"
         severity="secondary"
         variant="text"
+        [disabled]="cancelando()"
         (onClick)="cancelarVisivel.set(false)"
       />
-      <p-button label="Cancelar admissão" severity="danger" (onClick)="confirmarCancelamento()" />
+      <p-button
+        label="Cancelar admissão"
+        severity="danger"
+        [loading]="cancelando()"
+        [disabled]="salvando() || cancelando()"
+        (onClick)="confirmarCancelamento()"
+      />
     </div>
   </ng-template>
 </p-dialog>

@@ -7,8 +7,11 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -16,7 +19,13 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
-@Table(name = "colaboradores")
+@Table(
+        name = "colaboradores",
+        uniqueConstraints = @jakarta.persistence.UniqueConstraint(
+                name = "uk_colaboradores_cpf",
+                columnNames = "cpf"
+        )
+)
 public class Colaborador {
 
     @Id
@@ -26,7 +35,7 @@ public class Colaborador {
     @Column(name = "nome_completo", nullable = false, length = 150)
     private String nomeCompleto;
 
-    @Column(nullable = false, unique = true, length = 11)
+    @Column(nullable = false, length = 11)
     private String cpf;
 
     @Column(name = "data_nascimento", nullable = false)
@@ -65,6 +74,12 @@ public class Colaborador {
     @Column(nullable = false, length = 32)
     private StatusColaborador status;
 
+    @OneToMany(mappedBy = "colaborador")
+    private final List<ContratoTrabalho> contratos = new ArrayList<>();
+
+    @OneToMany(mappedBy = "colaborador")
+    private final List<Dependente> dependentes = new ArrayList<>();
+
     public Colaborador(
             String nomeCompleto,
             String cpf,
@@ -92,5 +107,9 @@ public class Colaborador {
         this.cidade = cidade;
         this.uf = uf;
         this.status = StatusColaborador.ADMISSAO_EM_ANDAMENTO;
+    }
+
+    public void marcarComoCancelada() {
+        this.status = StatusColaborador.CANCELADA;
     }
 }

@@ -26,6 +26,11 @@ export interface AdmissaoCriadaResponse {
   status: 'ADMISSAO_EM_ANDAMENTO';
 }
 
+export interface AdmissaoCanceladaResponse {
+  id: number;
+  status: 'CANCELADA';
+}
+
 interface DisponibilidadeCpfResponse {
   disponivel: boolean;
 }
@@ -42,5 +47,9 @@ export class AdmissaoApiService {
 
   criar(dados: CriarAdmissaoRequest): Observable<AdmissaoCriadaResponse> {
     return this.http.post<AdmissaoCriadaResponse>('/api/admissoes', dados);
+  }
+
+  cancelar(id: number): Observable<AdmissaoCanceladaResponse> {
+    return this.http.post<AdmissaoCanceladaResponse>(`/api/admissoes/${id}/cancelamento`, {});
   }
 }
