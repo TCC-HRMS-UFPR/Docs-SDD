@@ -2,6 +2,7 @@ package br.ufpr.hrms.config;
 
 import br.ufpr.hrms.exception.FaixaSalarialInvalidaException;
 import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
+import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoCancelavelException;
 import br.ufpr.hrms.modulo.admissao.exception.CpfJaCadastradoException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -27,6 +28,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(RecursoNaoEncontradoException.class)
     public ResponseEntity<ProblemDetail> handleRecursoNaoEncontrado(RecursoNaoEncontradoException exception) {
         return problem(HttpStatus.NOT_FOUND, "Recurso não encontrado", exception.getMessage());
+    }
+
+    @ExceptionHandler(AdmissaoNaoCancelavelException.class)
+    public ResponseEntity<ProblemDetail> handleAdmissaoNaoCancelavel(AdmissaoNaoCancelavelException exception) {
+        return problem(HttpStatus.CONFLICT, "Admissão não pode ser cancelada", exception.getMessage());
     }
 
     private ResponseEntity<ProblemDetail> problem(HttpStatus status, String title, String detail) {

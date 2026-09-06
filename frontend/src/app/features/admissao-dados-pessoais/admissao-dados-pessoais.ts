@@ -116,6 +116,7 @@ export class AdmissaoDadosPessoaisComponent {
   readonly estadoCpf = signal<EstadoCpf>('inicial');
   readonly estadoCep = signal<EstadoCep>('inicial');
   readonly salvando = signal(false);
+  readonly cancelando = signal(false);
   readonly cancelarVisivel = signal(false);
   readonly erroEnvio = signal('');
   readonly admissaoCriada = signal<number | null>(null);
@@ -199,12 +200,46 @@ export class AdmissaoDadosPessoaisComponent {
   }
 
   abrirCancelamento(): void {
+    if (this.salvando() || this.cancelando()) {
+      return;
+    }
+
     this.cancelarVisivel.set(true);
   }
 
   confirmarCancelamento(): void {
+    if (this.salvando() || this.cancelando()) {
+      return;
+    }
+
+    this.erroEnvio.set('');
+    const admissaoId = this.admissaoCriada();
+
+    if (admissaoId === null) {
+      this.finalizarCancelamentoLocal();
+      return;
+    }
+
+    this.cancelando.set(true);
+    this.admissaoApi
+      .cancelar(admissaoId)
+      .pipe(take(1))
+      .subscribe({
+        next: () => {
+          this.cancelando.set(false);
+          this.finalizarCancelamentoLocal();
+        },
+        error: () => {
+          this.cancelando.set(false);
+          this.erroEnvio.set('Não foi possível cancelar a admissão. Tente novamente.');
+        },
+      });
+  }
+
+  private finalizarCancelamentoLocal(): void {
     this.form.reset();
     this.liberarEndereco();
+    this.admissaoCriada.set(null);
     this.cancelarVisivel.set(false);
     this.router.navigate(['/dashboard']);
   }

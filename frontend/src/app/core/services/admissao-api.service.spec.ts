@@ -56,4 +56,15 @@ describe('AdmissaoApiService', () => {
     expect(httpRequest.request.body).toEqual(request);
     httpRequest.flush({ id: 7, status: 'ADMISSAO_EM_ANDAMENTO' });
   });
+
+  it('cancela uma admissão persistida por uma operação específica', () => {
+    service.cancelar(7).subscribe((response) => {
+      expect(response).toEqual({ id: 7, status: 'CANCELADA' });
+    });
+
+    const httpRequest = httpTesting.expectOne('/api/admissoes/7/cancelamento');
+    expect(httpRequest.request.method).toBe('POST');
+    expect(httpRequest.request.body).toEqual({});
+    httpRequest.flush({ id: 7, status: 'CANCELADA' });
+  });
 });

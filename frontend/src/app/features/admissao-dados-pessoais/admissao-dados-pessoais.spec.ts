@@ -131,6 +131,50 @@ describe('AdmissaoDadosPessoaisComponent', () => {
     expect(router.navigate).toHaveBeenCalledWith(['/rh/admissoes', 7, 'dependentes']);
   });
 
+  it('cancels only the local form when the admission has not been persisted', () => {
+    preencherFormularioValido(component);
+
+    component.confirmarCancelamento();
+
+    httpTesting.expectNone('/api/admissoes/7/cancelamento');
+    expect(component.admissaoCriada()).toBeNull();
+    expect(component.form.controls.nomeCompleto.value).toBe('');
+    expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+  });
+
+  it('does not cancel or navigate while admission creation is pending', () => {
+    prepararCpfDisponivel(component, httpTesting);
+
+    component.enviar();
+    const request = httpTesting.expectOne('/api/admissoes');
+    expect(component.salvando()).toBe(true);
+
+    component.abrirCancelamento();
+    expect(component.cancelarVisivel()).toBe(false);
+
+    component.cancelarVisivel.set(true);
+    component.confirmarCancelamento();
+
+    httpTesting.expectNone('/api/admissoes/7/cancelamento');
+    expect(component.cancelarVisivel()).toBe(true);
+    expect(component.form.controls.nomeCompleto.value).toBe('Maria de Souza');
+    expect(router.navigate).not.toHaveBeenCalled();
+
+    request.flush({ id: 7, status: 'ADMISSAO_EM_ANDAMENTO' });
+  });
+
+  it('cancels a persisted admission through the backend before clearing the form', () => {
+    component.admissaoCriada.set(7);
+
+    component.confirmarCancelamento();
+
+    const request = httpTesting.expectOne('/api/admissoes/7/cancelamento');
+    expect(request.request.method).toBe('POST');
+    request.flush({ id: 7, status: 'CANCELADA' });
+
+    expect(component.admissaoCriada()).toBeNull();
+    expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+  });
 });
 
 @Component({ template: '' })

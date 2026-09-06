@@ -19,7 +19,13 @@ import lombok.NoArgsConstructor;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
-@Table(name = "colaboradores")
+@Table(
+        name = "colaboradores",
+        uniqueConstraints = @jakarta.persistence.UniqueConstraint(
+                name = "uk_colaboradores_cpf",
+                columnNames = "cpf"
+        )
+)
 public class Colaborador {
 
     @Id
@@ -29,7 +35,7 @@ public class Colaborador {
     @Column(name = "nome_completo", nullable = false, length = 150)
     private String nomeCompleto;
 
-    @Column(nullable = false, unique = true, length = 11)
+    @Column(nullable = false, length = 11)
     private String cpf;
 
     @Column(name = "data_nascimento", nullable = false)
@@ -101,5 +107,9 @@ public class Colaborador {
         this.cidade = cidade;
         this.uf = uf;
         this.status = StatusColaborador.ADMISSAO_EM_ANDAMENTO;
+    }
+
+    public void marcarComoCancelada() {
+        this.status = StatusColaborador.CANCELADA;
     }
 }

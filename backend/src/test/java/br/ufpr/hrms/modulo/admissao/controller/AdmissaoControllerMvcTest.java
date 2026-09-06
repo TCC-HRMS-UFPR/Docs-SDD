@@ -9,8 +9,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import br.ufpr.hrms.config.ApiExceptionHandler;
+import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoCanceladaResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoCriadaResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.CriarAdmissaoRequest;
+import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoCancelavelException;
 import br.ufpr.hrms.modulo.admissao.exception.CpfJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.service.AdmissaoService;
 import br.ufpr.hrms.modulo.colaboradores.model.StatusColaborador;
@@ -80,6 +82,26 @@ class AdmissaoControllerMvcTest {
                         .content(validPayload("11144477735")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.title").value("CPF já cadastrado"));
+    }
+
+    @Test
+    void cancelsAnAdmissionInProgress() throws Exception {
+        when(admissaoService.cancelar(7L))
+                .thenReturn(new AdmissaoCanceladaResponse(7L, StatusColaborador.CANCELADA));
+
+        mockMvc.perform(post("/api/admissoes/7/cancelamento"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(7))
+                .andExpect(jsonPath("$.status").value("CANCELADA"));
+    }
+
+    @Test
+    void returnsAConflictWhenTryingToCancelAnActiveCollaborator() throws Exception {
+        when(admissaoService.cancelar(7L)).thenThrow(new AdmissaoNaoCancelavelException());
+
+        mockMvc.perform(post("/api/admissoes/7/cancelamento"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Admissão não pode ser cancelada"));
     }
 
     private String validPayload(String cpf) {
