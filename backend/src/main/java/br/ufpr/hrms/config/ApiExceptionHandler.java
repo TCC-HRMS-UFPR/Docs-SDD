@@ -1,5 +1,6 @@
 package br.ufpr.hrms.config;
 
+import br.ufpr.hrms.exception.FaixaSalarialInvalidaException;
 import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
 import br.ufpr.hrms.modulo.admissao.exception.CpfJaCadastradoException;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,11 @@ public class ApiExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
         problem.setTitle("CPF já cadastrado");
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(FaixaSalarialInvalidaException.class)
+    public ResponseEntity<ProblemDetail> handleFaixaSalarialInvalida(FaixaSalarialInvalidaException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Faixa salarial inválida", exception.getMessage());
     }
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)
