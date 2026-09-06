@@ -1,6 +1,7 @@
 package br.ufpr.hrms.modulo.colaboradores.DTO;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 
 public record DepartamentoDTO(
     Long id,
@@ -9,5 +10,8 @@ public record DepartamentoDTO(
     String nomeDepartamento,
     
     @NotBlank(message = "O centro de custo é obrigatório")
-    String centroCusto
+    String centroCusto,
+
+    @NotNull(message = "O estabelecimento do departamento é obrigatório")
+    Long estabelecimentoId
 ) {}
