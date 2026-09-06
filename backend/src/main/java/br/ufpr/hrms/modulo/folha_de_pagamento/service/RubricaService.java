@@ -2,6 +2,7 @@ package br.ufpr.hrms.modulo.folha_de_pagamento.service;
 
 import br.ufpr.hrms.modulo.folha_de_pagamento.DTO.RubricaDTO;
 import br.ufpr.hrms.modulo.folha_de_pagamento.DTO.RubricaMapper;
+import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
 import br.ufpr.hrms.modulo.folha_de_pagamento.model.Rubrica;
 import br.ufpr.hrms.modulo.folha_de_pagamento.repository.RubricaRepository;
 import org.springframework.stereotype.Service;
@@ -27,7 +28,7 @@ public class RubricaService {
 
     public RubricaDTO buscarPorId(Long id) {
         Rubrica rubrica = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Rubrica não encontrada"));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Rubrica"));
         return mapper.toDto(rubrica);
     }
 
@@ -41,11 +42,15 @@ public class RubricaService {
 
     public RubricaDTO atualizar(Long id, RubricaDTO dto) {
         Rubrica existente = repository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Rubrica não encontrada"));
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Rubrica"));
         
         existente.setCodigoESocial(dto.codigoESocial());
         existente.setDescricao(dto.descricao());
         existente.setTipo(dto.tipo());
+        existente.setTipoValor(dto.tipoValor());
+        existente.setValorFixo(dto.valorFixo());
+        existente.setPercentualSobreSalarioBase(dto.percentualSobreSalarioBase());
+        existente.setFormulaCustomizada(dto.formulaCustomizada());
         existente.setIncideInss(dto.incideInss());
         existente.setIncideFgts(dto.incideFgts());
         existente.setIncideIrrf(dto.incideIrrf());

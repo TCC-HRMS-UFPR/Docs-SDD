@@ -7,8 +7,11 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -64,6 +67,12 @@ public class Colaborador {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private StatusColaborador status;
+
+    @OneToMany(mappedBy = "colaborador")
+    private final List<ContratoTrabalho> contratos = new ArrayList<>();
+
+    @OneToMany(mappedBy = "colaborador")
+    private final List<Dependente> dependentes = new ArrayList<>();
 
     public Colaborador(
             String nomeCompleto,
