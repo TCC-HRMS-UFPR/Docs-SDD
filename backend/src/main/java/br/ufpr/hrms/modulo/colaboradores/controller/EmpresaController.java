@@ -6,6 +6,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,6 +16,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+// Opção 1:
+// Aplicar a todos os métodos/endpoint das classe
+@PreAuthorize("hasRole('GESTOR_RH')")
+
 @RequestMapping("/api/empresas")
 public class EmpresaController {
 
@@ -24,6 +29,9 @@ public class EmpresaController {
         this.service = service;
     }
 
+    // Opção 2:
+    // APlicar segurança por método:
+    // @PreAuthorize("hasRole('GESTOR_RH')")
     @GetMapping
     public ResponseEntity<List<EmpresaDTO>> listar() {
         return ResponseEntity.ok(service.listarTodos());
