@@ -92,6 +92,86 @@ jobs:
           file: ./frontend/Dockerfile
           push: false
           tags: volsung-frontend:ci-${{ github.sha }}
+      - name: Buildar OpenLDAP
+        uses: docker/build-push-action@v6
+        with:
+          context: ./infra/openldap
+          file: ./infra/openldap/Dockerfile.dev
+          push: false
+          load: true
+          tags: volsung-openldap:ci-${{ github.sha }}
+      - name: Smoke test do OpenLDAP
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          docker run -d --name ldap-smoke \
+            -e LDAP_DOMAIN=volsung.asgard-cloud.net \
+            -e LDAP_ORGANIZATION=Volsung \
+            -e LDAP_ADMIN_PASSWORD=ci-only-password \
+            -e LDAP_SEED_ON_INIT=true \
+            -e LDAP_SEED_PASSWORD=ci-only-password \
+            volsung-openldap:ci-${{ github.sha }}
+
+          for _ in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' ldap-smoke)
+            [ "$status" = healthy ] && break
+            [ "$status" = unhealthy ] && { docker logs ldap-smoke; exit 1; }
+            sleep 2
+          done
+          [ "$(docker inspect -f '{{.State.Health.Status}}' ldap-smoke)" = healthy ] \
+            || { echo "container nao ficou healthy"; docker logs ldap-smoke; exit 1; }
+
+          users=$(docker exec ldap-smoke ldapsearch -x -LLL \
+            -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w ci-only-password \
+            -b "dc=volsung,dc=asgard-cloud,dc=net" '(objectClass=inetOrgPerson)' uid \
+            | grep -c '^uid:' || true)
+          [ "$users" -eq 5 ] || { echo "esperado 5 usuarios, veio $users"; exit 1; }
+
+          docker exec ldap-smoke ldapwhoami -x \
+            -D "uid=usuario_gestor,ou=users,dc=volsung,dc=asgard-cloud,dc=net" \
+            -w ci-only-password > /dev/null
+
+          leaked=$(docker exec ldap-smoke ldapsearch -x -LLL \
+            -b "dc=volsung,dc=asgard-cloud,dc=net" userPassword \
+            | grep -c 'userPassword' || true)
+          [ "$leaked" -eq 0 ] || { echo "ACL falhou: $leaked hashes visiveis para anonimo"; exit 1; }
+
+          docker restart ldap-smoke > /dev/null
+          for _ in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' ldap-smoke)" = healthy ] && break
+            sleep 2
+          done
+          docker logs ldap-smoke 2>&1 | grep -q 'pulando inicializacao' \
+            || { echo "a guarda de re-inicializacao nao disparou"; docker logs ldap-smoke; exit 1; }
+
+          total=$(docker exec ldap-smoke ldapsearch -x -LLL \
+            -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w ci-only-password \
+            -b "dc=volsung,dc=asgard-cloud,dc=net" dn | grep -c '^dn:' || true)
+          [ "$total" -eq 14 ] || { echo "esperado 14 entradas apos restart, veio $total"; exit 1; }
+
+          docker rm -f ldap-smoke > /dev/null
+
+          docker run -d --name ldap-prod-smoke \
+            -e LDAP_DOMAIN=volsung.asgard-cloud.net \
+            -e LDAP_ADMIN_PASSWORD=ci-only-password \
+            volsung-openldap:ci-${{ github.sha }}
+          for _ in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' ldap-prod-smoke)" = healthy ] && break
+            sleep 2
+          done
+          prod_total=$(docker exec ldap-prod-smoke ldapsearch -x -LLL \
+            -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w ci-only-password \
+            -b "dc=volsung,dc=asgard-cloud,dc=net" dn | grep -c '^dn:' || true)
+          [ "$prod_total" -eq 2 ] \
+            || { echo "producao deveria ter 2 entradas, veio $prod_total"; exit 1; }
+
+          docker rm -f ldap-prod-smoke > /dev/null
+          echo "smoke test do OpenLDAP: OK"
+      - name: Limpar containers do smoke test
+        if: always()
+        shell: bash
+        run: docker rm -f ldap-smoke ldap-prod-smoke 2>/dev/null || true
 
   publish:
     name: Imagens — publicação no GHCR
@@ -139,6 +219,16 @@ jobs:
           file: ./frontend/Dockerfile
           push: true
           tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-frontend:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Publicar OpenLDAP
+        uses: docker/build-push-action@v6
+        with:
+          context: ./infra/openldap
+          file: ./infra/openldap/Dockerfile.dev
+          push: true
+          tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-openldap:sha-${{ github.sha }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

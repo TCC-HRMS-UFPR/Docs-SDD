@@ -1,0 +1,99 @@
+dn: ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: organizationalUnit
+ou: users
+
+dn: uid=usuario_funcionario,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: usuario_funcionario
+cn: Usuário
+sn: Funcionário
+mail: usuario_funcionario@${LDAP_DOMAIN}
+employeeType: active
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+dn: uid=usuario_gestor,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: usuario_gestor
+cn: Usuário
+sn: Gestor
+mail: usuario_gestor@${LDAP_DOMAIN}
+employeeType: active
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+dn: uid=usuario_funcionario_rh,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: usuario_funcionario_rh
+cn: Usuário
+sn: Funcionário RH
+mail: usuario_funcionario_rh@${LDAP_DOMAIN}
+employeeType: active
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+dn: uid=usuario_gestor_rh,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: usuario_gestor_rh
+cn: Usuário
+sn: Gestor RH
+mail: usuario_gestor_rh@${LDAP_DOMAIN}
+employeeType: active
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+dn: uid=usuario_admin,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: usuario_admin
+cn: Usuário
+sn: Admin
+mail: usuario_admin@${LDAP_DOMAIN}
+employeeType: inactive
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+dn: ou=roles,${LDAP_BASE_DN}
+objectClass: top
+objectClass: organizationalUnit
+ou: roles
+
+dn: cn=FUNCIONARIO,ou=roles,${LDAP_BASE_DN}
+objectClass: top
+objectClass: groupOfNames
+cn: FUNCIONARIO
+member: uid=usuario_funcionario,ou=users,${LDAP_BASE_DN}
+
+dn: cn=GESTOR,ou=roles,${LDAP_BASE_DN}
+objectClass: top
+objectClass: groupOfNames
+cn: GESTOR
+member: uid=usuario_gestor,ou=users,${LDAP_BASE_DN}
+
+dn: cn=FUNCIONARIO_RH,ou=roles,${LDAP_BASE_DN}
+objectClass: top
+objectClass: groupOfNames
+cn: FUNCIONARIO_RH
+member: uid=usuario_funcionario_rh,ou=users,${LDAP_BASE_DN}
+
+dn: cn=GESTOR_RH,ou=roles,${LDAP_BASE_DN}
+objectClass: top
+objectClass: groupOfNames
+cn: GESTOR_RH
+member: uid=usuario_gestor_rh,ou=users,${LDAP_BASE_DN}
+
+dn: cn=ADMIN,ou=roles,${LDAP_BASE_DN}
+objectClass: top
+objectClass: groupOfNames
+cn: ADMIN
+member: uid=usuario_admin,ou=users,${LDAP_BASE_DN}

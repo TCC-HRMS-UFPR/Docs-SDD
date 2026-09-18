@@ -1,0 +1,17 @@
+ldap-bkp.ldif
+*.bkp.ldif
+
+*.md
+.git
+.gitignore
+.dockerignore
+
+Dockerfile*
+
+# Lixo de editor e de sistema operacional.
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+_claude*

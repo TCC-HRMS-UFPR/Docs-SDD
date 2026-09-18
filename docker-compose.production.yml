@@ -35,6 +35,18 @@ services:
       - application
       - data
 
+  openldap:
+    image: ghcr.io/${GHCR_NAMESPACE:?GHCR_NAMESPACE precisa estar definido}/volsung-openldap:${IMAGE_TAG:?IMAGE_TAG precisa estar definido}
+    restart: unless-stopped
+    environment:
+      LDAP_DOMAIN: ${LDAP_DOMAIN:?LDAP_DOMAIN precisa estar definido}
+      LDAP_ORGANIZATION: ${LDAP_ORGANIZATION:-Volsung}
+      LDAP_ADMIN_PASSWORD: ${LDAP_ADMIN_PASSWORD:?LDAP_ADMIN_PASSWORD precisa estar definido}
+    volumes:
+      - openldap-data:/var/lib/ldap
+    networks:
+      - data
+
   frontend:
     image: ghcr.io/${GHCR_NAMESPACE:?GHCR_NAMESPACE precisa estar definido}/volsung-frontend:${IMAGE_TAG:?IMAGE_TAG precisa estar definido}
     restart: unless-stopped
@@ -53,6 +65,7 @@ services:
 
 volumes:
   postgres-data:
+  openldap-data:
 
 networks:
   application:

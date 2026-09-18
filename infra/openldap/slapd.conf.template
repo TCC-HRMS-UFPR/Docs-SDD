@@ -1,0 +1,40 @@
+modulepath /usr/lib/ldap
+moduleload back_mdb
+moduleload pw-sha2
+
+include     /etc/ldap/schema/core.schema
+include     /etc/ldap/schema/cosine.schema
+include     /etc/ldap/schema/inetorgperson.schema
+
+pidfile     /run/slapd/slapd.pid
+argsfile    /run/slapd/slapd.args
+
+access to attrs=userPassword
+    by self write
+    by anonymous auth
+    by * none
+
+access to dn.base="${LDAP_BASE_DN}" attrs=entry
+    by * read
+
+access to *
+    by users read
+
+database mdb
+suffix "${LDAP_BASE_DN}"
+#suffix "dc=volsung,dc=asgard-cloud,dc=net"
+rootdn "${LDAP_ROOTDN}"
+#rootdn "cn=admin,dc=volsung,dc=asgard-cloud,dc=net"
+
+# password = pass
+rootpw ${LDAP_ADMIN_PASSWORD_HASH}
+#rootpw {SSHA}qZ2F3IMMF5B9qq/UZRNjIukPxjd2Tsz3
+
+directory ${LDAP_DATA_DIR}
+maxsize ${LDAP_MAXSIZE}
+
+index objectClass        eq
+index entryUUID,entryCSN eq
+index uid                eq
+index cn,sn,mail         eq,sub
+index member             eq

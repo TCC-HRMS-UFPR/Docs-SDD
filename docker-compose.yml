@@ -1,3 +1,5 @@
+name: volsung
+
 services:
   postgres:
     image: ${POSTGRES_IMAGE:-postgres:17.8-alpine3.23}
@@ -39,6 +41,24 @@ services:
       - application
       - data
 
+  openldap:
+    build:
+      context: ./infra/openldap
+      dockerfile: Dockerfile.dev
+    environment:
+      LDAP_DOMAIN: ${LDAP_DOMAIN:-volsung.asgard-cloud.net}
+      LDAP_ORGANIZATION: ${LDAP_ORGANIZATION:-Volsung}
+      LDAP_ADMIN_PASSWORD: ${LDAP_ADMIN_PASSWORD:-pass}
+      LDAP_SEED_ON_INIT: "true"
+      LDAP_SEED_PASSWORD: ${LDAP_SEED_PASSWORD:-pass}
+    ports:
+      - "127.0.0.1:3389:389"
+    volumes:
+      - openldap-data:/var/lib/ldap
+    networks:
+      - data
+      - application
+
   frontend:
     build:
       context: ./frontend
@@ -57,6 +77,7 @@ volumes:
   postgres-data:
   gradle-cache:
   frontend-node-modules:
+  openldap-data:
 
 networks:
   application:

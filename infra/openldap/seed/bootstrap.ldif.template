@@ -1,0 +1,13 @@
+dn: ${LDAP_BASE_DN}
+objectClass: top
+objectClass: dcObject
+objectClass: organization
+dc: ${LDAP_DC}
+o: ${LDAP_ORGANIZATION}
+
+dn: ${LDAP_ROOTDN}
+objectClass: simpleSecurityObject
+objectClass: organizationalRole
+cn: ${LDAP_ADMIN_CN}
+description: Conta administrativa do diretorio
+userPassword: ${LDAP_ADMIN_PASSWORD_HASH}
