@@ -1,0 +1,205 @@
+{
+  "realm": "volsung",
+  "enabled": true,
+  "displayName": "Volsung HRMS",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "registrationEmailAsUsername": false,
+  "rememberMe": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "loginWithEmailAllowed": false,
+  "duplicateEmailsAllowed": false,
+  "eventsEnabled": false,
+  "adminEventsEnabled": false,
+  "adminEventsDetailsEnabled": false,
+  "passwordPolicy": "length(12) and digits(1) and upperCase(1) and lowerCase(1) and specialChars(1) and notUsername(undefined)",
+  "clients": [
+    {
+      "clientId": "angular-frontend",
+      "name": "Angular frontend",
+      "description": "Cliente público da SPA Volsung",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "authorizationServicesEnabled": false,
+      "frontchannelLogout": true,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "$(env:PUBLIC_APP_ORIGIN)/",
+        "$(env:PUBLIC_APP_ORIGIN)/dashboard",
+        "$(env:PUBLIC_APP_ORIGIN)/silent-check-sso.html"
+      ],
+      "webOrigins": [
+        "$(env:PUBLIC_APP_ORIGIN)"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "$(env:PUBLIC_APP_ORIGIN)/"
+      },
+      "protocolMappers": [
+        {
+          "name": "spring-backend audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.client.audience": "spring-backend",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "spring-backend",
+      "name": "Spring Backend API",
+      "description": "Representação da API resource server",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "bearerOnly": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "authorizationServicesEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [],
+      "webOrigins": []
+    }
+  ],
+  "roles": {
+    "client": {
+      "spring-backend": [
+        { "name": "FUNCIONARIO", "description": "Acesso de funcionário" },
+        { "name": "GESTOR", "description": "Acesso de gestor" },
+        { "name": "FUNCIONARIO_RH", "description": "Acesso de RH" },
+        { "name": "GESTOR_RH", "description": "Acesso de gestor de RH" },
+        { "name": "ADMIN", "description": "Acesso administrativo de identidade" }
+      ]
+    }
+  },
+  "clientScopeMappings": {
+    "spring-backend": [
+      {
+        "client": "angular-frontend",
+        "roles": [
+          "FUNCIONARIO",
+          "GESTOR",
+          "FUNCIONARIO_RH",
+          "GESTOR_RH",
+          "ADMIN"
+        ]
+      }
+    ]
+  },
+  "groups": [
+    {
+      "name": "FUNCIONARIO",
+      "clientRoles": {
+        "spring-backend": ["FUNCIONARIO"]
+      }
+    },
+    {
+      "name": "GESTOR",
+      "clientRoles": {
+        "spring-backend": ["GESTOR"]
+      }
+    },
+    {
+      "name": "FUNCIONARIO_RH",
+      "clientRoles": {
+        "spring-backend": ["FUNCIONARIO_RH"]
+      }
+    },
+    {
+      "name": "GESTOR_RH",
+      "clientRoles": {
+        "spring-backend": ["GESTOR_RH"]
+      }
+    },
+    {
+      "name": "ADMIN",
+      "clientRoles": {
+        "spring-backend": ["ADMIN"]
+      }
+    }
+  ],
+  "components": {
+    "org.keycloak.storage.UserStorageProvider": [
+      {
+        "name": "openldap",
+        "providerId": "ldap",
+        "config": {
+          "enabled": ["true"],
+          "priority": ["0"],
+          "fullSyncPeriod": ["-1"],
+          "changedSyncPeriod": ["-1"],
+          "cachePolicy": ["DEFAULT"],
+          "batchSizeForSync": ["1000"],
+          "editMode": ["READ_ONLY"],
+          "syncRegistrations": ["false"],
+          "vendor": ["other"],
+          "usernameLDAPAttribute": ["uid"],
+          "rdnLDAPAttribute": ["uid"],
+          "uuidLDAPAttribute": ["entryUUID"],
+          "userObjectClasses": ["inetOrgPerson,organizationalPerson"],
+          "connectionUrl": ["ldap://openldap:389"],
+          "usersDn": ["ou=users,dc=volsung,dc=asgard-cloud,dc=net"],
+          "authType": ["simple"],
+          "bindDn": ["cn=keycloak-bind,ou=services,dc=volsung,dc=asgard-cloud,dc=net"],
+          "bindCredential": ["$(env:LDAP_BIND_PASSWORD)"],
+          "searchScope": ["1"],
+          "connectionPooling": ["true"],
+          "pagination": ["true"],
+          "useTruststoreSpi": ["ldapsOnly"],
+          "connectionTimeout": ["5000"],
+          "readTimeout": ["5000"],
+          "connectionTrace": ["false"],
+          "importEnabled": ["true"]
+        },
+        "subComponents": {
+          "org.keycloak.storage.ldap.mappers.LDAPStorageMapper": [
+            {
+              "name": "roles",
+              "providerId": "group-ldap-mapper",
+              "config": {
+                "groups.dn": ["ou=roles,dc=volsung,dc=asgard-cloud,dc=net"],
+                "group.name.ldap.attribute": ["cn"],
+                "group.object.classes": ["groupOfNames"],
+                "preserve.group.inheritance": ["true"],
+                "membership.ldap.attribute": ["member"],
+                "membership.attribute.type": ["DN"],
+                "membership.user.ldap.attribute": ["uid"],
+                "mode": ["READ_ONLY"],
+                "user.roles.retrieve.strategy": ["LOAD_GROUPS_BY_MEMBER_ATTRIBUTE"],
+                "mapped.group.attributes": [""],
+                "drop.non.existing.groups.during.sync": ["false"],
+                "groups.ldap.filter": [""],
+                "groups.path": ["/"],
+                "ignore.missing.groups": ["false"]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
