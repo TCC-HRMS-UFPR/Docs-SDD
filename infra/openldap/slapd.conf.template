@@ -14,6 +14,9 @@ access to attrs=userPassword
     by anonymous auth
     by * none
 
+access to dn.base="" attrs=entry,objectClass,namingContexts,supportedLDAPVersion,supportedControl,supportedExtension,supportedFeatures,subschemaSubentry
+    by * read
+
 access to dn.base="${LDAP_BASE_DN}" attrs=entry
     by * read
 

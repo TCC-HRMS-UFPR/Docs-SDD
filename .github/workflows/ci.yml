@@ -105,6 +105,9 @@ jobs:
       - name: Gerar build de produção
         working-directory: frontend
         run: npm run build
+      - name: Validar HTML compatível com CSP
+        shell: bash
+        run: frontend/scripts/verify-csp-compatible-index.sh frontend/dist/frontend/browser/index.html
 
   images:
     name: Imagens — build
@@ -131,7 +134,11 @@ jobs:
           context: ./frontend
           file: ./frontend/Dockerfile
           push: false
+          load: true
           tags: volsung-frontend:ci-${{ github.sha }}
+      - name: Validar proteção de framing do Keycloak
+        shell: bash
+        run: frontend/nginx/verify-keycloak-frame-ancestors.sh "volsung-frontend:ci-${{ github.sha }}"
       - name: Buildar OpenLDAP
         uses: docker/build-push-action@v6
         with:
@@ -169,6 +176,20 @@ jobs:
           done
           [ "$(docker inspect -f '{{.State.Health.Status}}' ldap-smoke)" = healthy ] \
             || { echo "container nao ficou healthy"; docker logs ldap-smoke; exit 1; }
+
+          root_dse=$(docker exec ldap-smoke ldapsearch -x -LLL \
+            -b '' -s base '(objectClass=*)' namingContexts supportedLDAPVersion)
+          printf '%s\n' "$root_dse" | grep -q '^namingContexts: dc=volsung,dc=asgard-cloud,dc=net$' \
+            || { echo "Root DSE nao publicou o sufixo LDAP necessario ao painel"; exit 1; }
+          printf '%s\n' "$root_dse" | grep -q '^supportedLDAPVersion: 3$' \
+            || { echo "Root DSE nao publicou a versao LDAP esperada"; exit 1; }
+
+          if docker exec ldap-smoke ldapsearch -x -LLL \
+            -b '' -s base '(objectClass=*)' vendorVersion \
+            | grep -q '^vendorVersion:'; then
+            echo "ACL publicou versao do fornecedor na Root DSE" >&2
+            exit 1
+          fi
 
           users=$(docker exec ldap-smoke ldapsearch -x -LLL \
             -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_admin_password" \
@@ -262,6 +283,7 @@ jobs:
           export KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
           export PUBLIC_APP_ORIGIN=https://volsung.example.test
           export KEYCLOAK_PUBLIC_URL=https://volsung.example.test/auth
+          export KEYCLOAK_ADMIN_PUBLIC_ORIGIN=https://keycloakadmin.example.test
           export KEYCLOAK_ADMIN_PUBLIC_URL=https://keycloakadmin.example.test/auth
           export LDAP_DOMAIN=volsung.asgard-cloud.net
           export LDAP_ADMIN_UPSTREAM=http://phpldapadmin:80

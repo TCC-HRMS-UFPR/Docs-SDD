@@ -28,6 +28,13 @@
           },
           "configurations": {
             "production": {
+              "optimization": {
+                "styles": {
+                  "inlineCritical": false,
+                  "minify": true,
+                  "removeSpecialComments": true
+                }
+              },
               "budgets": [
                 {
                   "type": "initial",

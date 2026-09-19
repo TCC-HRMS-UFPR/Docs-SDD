@@ -46,6 +46,27 @@ server {
         return 404;
     }
 
+    # O console em keycloakadmin precisa verificar cookies em um iframe servido
+    # pela origem pública do Keycloak. Esta é a única exceção ao anti-framing
+    # global: limita ambos os documentos de verificação às duas origens Volsung.
+    location ~ ^/auth/realms/[^/]+/protocol/openid-connect/3p-cookies/step[12]\.html$ {
+        proxy_pass http://keycloak:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+
+        # Keycloak deixa esses documentos frameáveis. Não propagar nem herdar
+        # proteções que os impediriam, mas restringir explicitamente os pais.
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Content-Security-Policy;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        add_header Content-Security-Policy "default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' ${KEYCLOAK_ADMIN_PUBLIC_ORIGIN}" always;
+    }
+
     location /auth/ {
         proxy_pass http://keycloak:8080;
         proxy_http_version 1.1;

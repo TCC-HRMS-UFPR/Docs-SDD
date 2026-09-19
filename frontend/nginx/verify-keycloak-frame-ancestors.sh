@@ -1,0 +1,63 @@
+#!/bin/sh
+set -eu
+
+frontend_image=${1:?informe a imagem frontend a validar}
+test_network="volsung-nginx-frame-test-$$"
+test_upstream="volsung-nginx-upstream-$$"
+test_frontend="volsung-nginx-frontend-$$"
+
+cleanup() {
+    docker rm -f "$test_frontend" "$test_upstream" >/dev/null 2>&1 || true
+    docker network rm "$test_network" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT INT TERM
+
+docker network create "$test_network" >/dev/null
+docker run -d --rm \
+    --name "$test_upstream" \
+    --network "$test_network" \
+    --network-alias keycloak \
+    --network-alias backend \
+    -v "$(pwd)/frontend/nginx/test/upstream.conf:/etc/nginx/conf.d/default.conf:ro" \
+    nginx:1.31.3-alpine3.24 >/dev/null
+
+docker run -d --rm \
+    --name "$test_frontend" \
+    --network "$test_network" \
+    -e KEYCLOAK_PUBLIC_URL=https://volsung.example.test/auth \
+    -e KEYCLOAK_ADMIN_PUBLIC_ORIGIN=https://keycloakadmin.example.test \
+    -e KEYCLOAK_REALM=volsung \
+    -e KEYCLOAK_CLIENT_ID=angular-frontend \
+    -e LDAP_ADMIN_UPSTREAM=http://phpldapadmin:8080 \
+    "$frontend_image" >/dev/null
+
+for _ in $(seq 1 20); do
+    if docker exec "$test_frontend" wget -q -O /dev/null http://127.0.0.1:8080/health; then
+        break
+    fi
+    sleep 1
+done
+docker exec "$test_frontend" wget -q -O /dev/null http://127.0.0.1:8080/health \
+    || { docker logs "$test_frontend"; exit 1; }
+
+headers_for() {
+    docker exec "$test_frontend" wget -S -O /dev/null "http://127.0.0.1:8080$1" 2>&1 || true
+}
+
+cookie_headers=$(headers_for /auth/realms/master/protocol/openid-connect/3p-cookies/step1.html)
+printf '%s\n' "$cookie_headers" | grep -F "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://keycloakadmin.example.test" >/dev/null \
+    || { echo "CSP restrita ausente no iframe de cookies" >&2; exit 1; }
+if printf '%s\n' "$cookie_headers" | grep -qi 'X-Frame-Options:'; then
+    echo "iframe de cookies ainda recebeu X-Frame-Options" >&2
+    exit 1
+fi
+
+oidc_headers=$(headers_for /auth/realms/master/.well-known/openid-configuration)
+printf '%s\n' "$oidc_headers" | grep -qi 'X-Frame-Options: SAMEORIGIN' \
+    || { echo "rota OIDC comum perdeu protecao anti-framing" >&2; exit 1; }
+
+admin_headers=$(headers_for /auth/admin/master/console/)
+printf '%s\n' "$admin_headers" | grep -Eq 'HTTP/[0-9.]+ 404' \
+    || { echo "Admin REST/UI ficou acessivel pela origem publica" >&2; exit 1; }
+
+echo "proteção de framing do Keycloak: OK"
