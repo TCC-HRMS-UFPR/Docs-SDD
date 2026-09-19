@@ -1,3 +1,5 @@
+name: volsung
+
 services:
   postgres:
     image: ${POSTGRES_IMAGE:-postgres:17.8-alpine3.23}
@@ -16,12 +18,108 @@ services:
       retries: 10
       start_period: 10s
 
+  postgres-keycloak:
+    image: ${KEYCLOAK_POSTGRES_IMAGE:-postgres:17.8-alpine3.23}
+    environment:
+      POSTGRES_DB: ${KEYCLOAK_POSTGRES_DB:-keycloak}
+      POSTGRES_USER: ${KEYCLOAK_POSTGRES_USER:-keycloak}
+      POSTGRES_PASSWORD: ${KEYCLOAK_POSTGRES_PASSWORD:?KEYCLOAK_POSTGRES_PASSWORD precisa estar definido}
+    volumes:
+      - keycloak-postgres-data:/var/lib/postgresql/data
+    networks:
+      - identity
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  openldap:
+    build:
+      context: ./infra/openldap
+      dockerfile: Dockerfile.dev
+    environment:
+      LDAP_DOMAIN: ${LDAP_DOMAIN:-volsung.asgard-cloud.net}
+      LDAP_ORGANIZATION: ${LDAP_ORGANIZATION:-Volsung}
+      LDAP_ADMIN_PASSWORD: ${LDAP_ADMIN_PASSWORD:?LDAP_ADMIN_PASSWORD precisa estar definido}
+      LDAP_KEYCLOAK_BIND_PASSWORD: ${LDAP_KEYCLOAK_BIND_PASSWORD:?LDAP_KEYCLOAK_BIND_PASSWORD precisa estar definido}
+      LDAP_SEED_ON_INIT: ${LDAP_SEED_ON_INIT:-true}
+      LDAP_SEED_PASSWORD: ${LDAP_SEED_PASSWORD:-}
+    volumes:
+      - openldap-data:/var/lib/ldap
+    networks:
+      - identity
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/ldap-healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.1.0@sha256:c0675d484530e65446f38b28ea2e7854915c33afb0de5356899794410caf03be
+    command: ["start"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres-keycloak:5432/${KEYCLOAK_POSTGRES_DB:-keycloak}
+      KC_DB_USERNAME: ${KEYCLOAK_POSTGRES_USER:-keycloak}
+      KC_DB_PASSWORD: ${KEYCLOAK_POSTGRES_PASSWORD:?KEYCLOAK_POSTGRES_PASSWORD precisa estar definido}
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME:?KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME precisa estar definido}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD:?KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD precisa estar definido}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:?KEYCLOAK_PUBLIC_URL precisa estar definido}
+      KC_HOSTNAME_ADMIN: ${KEYCLOAK_ADMIN_PUBLIC_URL:?KEYCLOAK_ADMIN_PUBLIC_URL precisa estar definido}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "false"
+    depends_on:
+      postgres-keycloak:
+        condition: service_healthy
+    networks:
+      - identity
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "bash -ec '{ printf \"HEAD /auth/health/ready HTTP/1.0\\r\\n\\r\\n\" >&0; grep -q \"HTTP/1.0 200\"; } 0<>/dev/tcp/127.0.0.1/9000'",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+
+  keycloak-config-cli:
+    image: adorsys/keycloak-config-cli:6.5.1-26.1.0@sha256:1b22dfaa9ae0c71f74b0342f9221a6510f272da5def683dbba26a98e6b1b1411
+    restart: "no"
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080/auth
+      KEYCLOAK_USER: ${KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME:?KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME precisa estar definido}
+      KEYCLOAK_PASSWORD: ${KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD:?KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD precisa estar definido}
+      KEYCLOAK_AVAILABILITYCHECK_ENABLED: "true"
+      KEYCLOAK_AVAILABILITYCHECK_TIMEOUT: 120s
+      IMPORT_FILES_LOCATIONS: /config/volsung-realm.json
+      IMPORT_VAR_SUBSTITUTION_ENABLED: "true"
+      LOGGING_LEVEL_ROOT: INFO
+      LOGGING_LEVEL_HTTP: WARN
+      LOGGING_LEVEL_REALMCONFIG: INFO
+      PUBLIC_APP_ORIGIN: ${PUBLIC_APP_ORIGIN:?PUBLIC_APP_ORIGIN precisa estar definido}
+      LDAP_BIND_PASSWORD: ${LDAP_KEYCLOAK_BIND_PASSWORD:?LDAP_KEYCLOAK_BIND_PASSWORD precisa estar definido}
+    volumes:
+      - ./identity/keycloak/config:/config:ro
+    depends_on:
+      openldap:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    networks:
+      - identity
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile.dev
-    ports:
-      - "127.0.0.1:8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: docker,reset
       GRADLE_USER_HOME: /root/.gradle
@@ -29,36 +127,58 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-hrms}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD precisa estar definido}
       SPRING_JPA_OPEN_IN_VIEW: "false"
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:?KEYCLOAK_PUBLIC_URL precisa estar definido}/realms/volsung
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/volsung/protocol/openid-connect/certs
+      VOLSUNG_SECURITY_CORS_ALLOWED_ORIGINS: ${PUBLIC_APP_ORIGIN:?PUBLIC_APP_ORIGIN precisa estar definido}
     volumes:
       - ./backend:/app
       - gradle-cache:/root/.gradle
     depends_on:
       postgres:
         condition: service_healthy
+      keycloak-config-cli:
+        condition: service_completed_successfully
     networks:
       - application
       - data
+      - identity
 
   frontend:
     build:
       context: ./frontend
-      dockerfile: Dockerfile.dev
+      dockerfile: Dockerfile
+    environment:
+      PUBLIC_APP_ORIGIN: ${PUBLIC_APP_ORIGIN:?PUBLIC_APP_ORIGIN precisa estar definido}
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_PUBLIC_URL:?KEYCLOAK_PUBLIC_URL precisa estar definido}
+      KEYCLOAK_REALM: volsung
+      KEYCLOAK_CLIENT_ID: angular-frontend
+      LDAP_ADMIN_UPSTREAM: ${LDAP_ADMIN_UPSTREAM:?LDAP_ADMIN_UPSTREAM precisa estar definido}
     ports:
-      - "127.0.0.1:4200:4200"
-    volumes:
-      - ./frontend:/app
-      - frontend-node-modules:/app/node_modules
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:8082:8082"
     depends_on:
-      - backend
+      backend:
+        condition: service_started
+      keycloak-config-cli:
+        condition: service_completed_successfully
     networks:
       - application
+      - identity
+      - ldap-tools
 
 volumes:
   postgres-data:
+  keycloak-postgres-data:
   gradle-cache:
-  frontend-node-modules:
+  openldap-data:
 
 networks:
   application:
   data:
     internal: true
+  identity:
+    internal: true
+  ldap-tools:
+    name: ${LDAP_TOOLS_NETWORK:?LDAP_TOOLS_NETWORK precisa identificar a rede externa do phpLDAPadmin}
+    external: true

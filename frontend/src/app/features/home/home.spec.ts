@@ -4,8 +4,10 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { provideRouter } from '@angular/router';
 import { providePrimeNG } from 'primeng/config';
 import Aura from '@primeuix/themes/aura';
+import { of } from 'rxjs';
 
 import { HomeComponent } from './home';
+import { AuthService } from '../../core/services/auth.service';
 
 describe('HomeComponent', () => {
   let component: HomeComponent;
@@ -20,6 +22,7 @@ describe('HomeComponent', () => {
         provideHttpClientTesting(),
         providePrimeNG({ theme: { preset: Aura } }),
         provideRouter([]),
+        { provide: AuthService, useValue: { role$: of(''), logout: vi.fn() } },
       ],
     })
     .compileComponents();

@@ -1,0 +1,47 @@
+modulepath /usr/lib/ldap
+moduleload back_mdb
+moduleload pw-sha2
+
+include     /etc/ldap/schema/core.schema
+include     /etc/ldap/schema/cosine.schema
+include     /etc/ldap/schema/inetorgperson.schema
+
+pidfile     /run/slapd/slapd.pid
+argsfile    /run/slapd/slapd.args
+
+access to attrs=userPassword
+    by self write
+    by anonymous auth
+    by * none
+
+access to dn.base="${LDAP_BASE_DN}" attrs=entry
+    by * read
+
+access to dn.subtree="ou=users,${LDAP_BASE_DN}" attrs=entry,objectClass,uid,cn,sn,mail,employeeType,entryUUID
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" read
+    by self read
+    by * none
+
+access to dn.subtree="ou=roles,${LDAP_BASE_DN}" attrs=entry,objectClass,cn,member
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" read
+    by * none
+
+access to *
+    by * none
+
+database mdb
+suffix "${LDAP_BASE_DN}"
+#suffix "dc=volsung,dc=asgard-cloud,dc=net"
+rootdn "${LDAP_ROOTDN}"
+#rootdn "cn=admin,dc=volsung,dc=asgard-cloud,dc=net"
+
+rootpw ${LDAP_ADMIN_PASSWORD_HASH}
+
+directory ${LDAP_DATA_DIR}
+maxsize ${LDAP_MAXSIZE}
+
+index objectClass        eq
+index entryUUID,entryCSN eq
+index uid                eq
+index cn,sn,mail         eq,sub
+index member             eq

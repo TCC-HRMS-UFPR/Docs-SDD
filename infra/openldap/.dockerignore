@@ -1,0 +1,14 @@
+ldap-bkp.ldif
+*.bkp.ldif
+
+*.md
+.git
+.gitignore
+.dockerignore
+
+Dockerfile*
+
+*.swp
+*~
+.DS_Store
+Thumbs.db

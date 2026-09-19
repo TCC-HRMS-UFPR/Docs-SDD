@@ -10,28 +10,36 @@ permissions:
   contents: read
 
 jobs:
+  secret-scan:
+    name: Segurança — segredos e configurações
+    runs-on: ubuntu-latest
+    environment: ci
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Procurar segredos versionados
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
+      - name: Recusar credenciais literais nos arquivos de ambiente
+        shell: bash
+        run: |
+          set -euo pipefail
+          if rg -n --pcre2 '(?i)^[[:space:]]*[A-Z0-9_]*(?:password|secret|token)[A-Z0-9_]*:[[:blank:]]*+(?!\$\{)[^[:space:]#]+' \
+            docker-compose.yml docker-compose.production.yml; then
+            echo "credencial literal encontrada em arquivo de Compose" >&2
+            exit 1
+          fi
+
   backend:
     name: Backend — testes
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:17.8-alpine3.23
-        env:
-          POSTGRES_DB: hrms
-          POSTGRES_USER: hrms
-          POSTGRES_PASSWORD: ci-only-password
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U hrms -d hrms"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      SPRING_PROFILES_ACTIVE: reset
-      SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/hrms
-      SPRING_DATASOURCE_USERNAME: hrms
-      SPRING_DATASOURCE_PASSWORD: ci-only-password
     steps:
       - name: Obter código
         uses: actions/checkout@v6
@@ -41,9 +49,40 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: gradle
+      - name: Criar PostgreSQL efêmero com credencial aleatória
+        shell: bash
+        run: |
+          set -euo pipefail
+          database_password=$(openssl rand -hex 32)
+          echo "::add-mask::$database_password"
+          docker run --detach --rm --name hrms-postgres-ci \
+            --env POSTGRES_DB=hrms \
+            --env POSTGRES_USER=hrms \
+            --env POSTGRES_PASSWORD="$database_password" \
+            --publish 127.0.0.1:5432:5432 \
+            --health-cmd 'pg_isready -U hrms -d hrms' \
+            --health-interval 5s \
+            --health-timeout 5s \
+            --health-retries 12 \
+            postgres:17.8-alpine3.23 > /dev/null
+          for _ in $(seq 1 24); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' hrms-postgres-ci)" = healthy ] && break
+            sleep 2
+          done
+          [ "$(docker inspect -f '{{.State.Health.Status}}' hrms-postgres-ci)" = healthy ]
+          {
+            echo 'SPRING_PROFILES_ACTIVE=reset'
+            echo 'SPRING_DATASOURCE_URL=jdbc:postgresql://127.0.0.1:5432/hrms'
+            echo 'SPRING_DATASOURCE_USERNAME=hrms'
+            echo "SPRING_DATASOURCE_PASSWORD=$database_password"
+          } >> "$GITHUB_ENV"
       - name: Executar testes
         working-directory: backend
         run: sh ./gradlew test --no-daemon
+      - name: Remover PostgreSQL efêmero
+        if: always()
+        shell: bash
+        run: docker rm -f hrms-postgres-ci 2>/dev/null || true
 
   frontend:
     name: Frontend — testes e build
@@ -70,6 +109,7 @@ jobs:
   images:
     name: Imagens — build
     needs:
+      - secret-scan
       - backend
       - frontend
     runs-on: ubuntu-latest
@@ -92,6 +132,143 @@ jobs:
           file: ./frontend/Dockerfile
           push: false
           tags: volsung-frontend:ci-${{ github.sha }}
+      - name: Buildar OpenLDAP
+        uses: docker/build-push-action@v6
+        with:
+          context: ./infra/openldap
+          file: ./infra/openldap/Dockerfile.dev
+          push: false
+          load: true
+          tags: volsung-openldap:ci-${{ github.sha }}
+      - name: Smoke test do OpenLDAP
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          ldap_admin_password=$(openssl rand -hex 32)
+          ldap_bind_password=$(openssl rand -hex 32)
+          ldap_seed_password=$(openssl rand -hex 32)
+          echo "::add-mask::$ldap_admin_password"
+          echo "::add-mask::$ldap_bind_password"
+          echo "::add-mask::$ldap_seed_password"
+
+          docker run -d --name ldap-smoke \
+            -e LDAP_DOMAIN=volsung.asgard-cloud.net \
+            -e LDAP_ORGANIZATION=Volsung \
+            -e LDAP_ADMIN_PASSWORD="$ldap_admin_password" \
+            -e LDAP_KEYCLOAK_BIND_PASSWORD="$ldap_bind_password" \
+            -e LDAP_SEED_ON_INIT=true \
+            -e LDAP_SEED_PASSWORD="$ldap_seed_password" \
+            volsung-openldap:ci-${{ github.sha }} > /dev/null
+
+          for _ in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' ldap-smoke)
+            [ "$status" = healthy ] && break
+            [ "$status" = unhealthy ] && { docker logs ldap-smoke; exit 1; }
+            sleep 2
+          done
+          [ "$(docker inspect -f '{{.State.Health.Status}}' ldap-smoke)" = healthy ] \
+            || { echo "container nao ficou healthy"; docker logs ldap-smoke; exit 1; }
+
+          users=$(docker exec ldap-smoke ldapsearch -x -LLL \
+            -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_admin_password" \
+            -b "dc=volsung,dc=asgard-cloud,dc=net" '(objectClass=inetOrgPerson)' uid \
+            | grep -c '^uid:' || true)
+          [ "$users" -eq 5 ] || { echo "esperado 5 usuarios, veio $users"; exit 1; }
+
+          docker exec ldap-smoke ldapsearch -x -LLL \
+            -D "cn=keycloak-bind,ou=services,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_bind_password" \
+            -b "ou=users,dc=volsung,dc=asgard-cloud,dc=net" '(uid=usuario_gestor)' uid mail \
+            | grep -q '^uid: usuario_gestor$'
+          if docker exec ldap-smoke ldapsearch -x -LLL \
+            -D "cn=keycloak-bind,ou=services,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_bind_password" \
+            -b "ou=users,dc=volsung,dc=asgard-cloud,dc=net" '(uid=usuario_gestor)' userPassword \
+            | grep -q '^userPassword:'; then
+            echo "ACL expôs hash para bind do Keycloak" >&2
+            exit 1
+          fi
+
+          docker exec ldap-smoke ldapwhoami -x \
+            -D "uid=usuario_gestor,ou=users,dc=volsung,dc=asgard-cloud,dc=net" \
+            -w "$ldap_seed_password" > /dev/null
+
+          leaked=$(docker exec ldap-smoke ldapsearch -x -LLL \
+            -b "dc=volsung,dc=asgard-cloud,dc=net" userPassword \
+            | grep -c 'userPassword' || true)
+          [ "$leaked" -eq 0 ] || { echo "ACL falhou: $leaked hashes visiveis para anonimo"; exit 1; }
+
+          docker restart ldap-smoke > /dev/null
+          for _ in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' ldap-smoke)" = healthy ] && break
+            sleep 2
+          done
+          docker logs ldap-smoke 2>&1 | grep -q 'pulando inicializacao' \
+            || { echo "a guarda de re-inicializacao nao disparou"; docker logs ldap-smoke; exit 1; }
+
+          total=$(docker exec ldap-smoke ldapsearch -x -LLL \
+            -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_admin_password" \
+            -b "dc=volsung,dc=asgard-cloud,dc=net" dn | grep -c '^dn:' || true)
+          [ "$total" -eq 16 ] || { echo "esperado 16 entradas apos restart, veio $total"; exit 1; }
+
+          docker rm -f ldap-smoke > /dev/null
+
+          docker run -d --name ldap-prod-smoke \
+            -e LDAP_DOMAIN=volsung.asgard-cloud.net \
+            -e LDAP_ADMIN_PASSWORD="$ldap_admin_password" \
+            -e LDAP_KEYCLOAK_BIND_PASSWORD="$ldap_bind_password" \
+            volsung-openldap:ci-${{ github.sha }} > /dev/null
+          for _ in $(seq 1 30); do
+            [ "$(docker inspect -f '{{.State.Health.Status}}' ldap-prod-smoke)" = healthy ] && break
+            sleep 2
+          done
+          prod_total=$(docker exec ldap-prod-smoke ldapsearch -x -LLL \
+            -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_admin_password" \
+            -b "dc=volsung,dc=asgard-cloud,dc=net" dn | grep -c '^dn:' || true)
+          [ "$prod_total" -eq 6 ] \
+            || { echo "producao deveria ter 6 entradas, veio $prod_total"; exit 1; }
+
+          docker rm -f ldap-prod-smoke > /dev/null
+          echo "smoke test do OpenLDAP: OK"
+      - name: Limpar containers do smoke test
+        if: always()
+        shell: bash
+        run: docker rm -f ldap-smoke ldap-prod-smoke 2>/dev/null || true
+      - name: Validar importação idempotente da configuração de identidade
+        shell: bash
+        run: |
+          set -euo pipefail
+          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          export KEYCLOAK_POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          export LDAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+          export LDAP_KEYCLOAK_BIND_PASSWORD="$(openssl rand -hex 32)"
+          export LDAP_SEED_PASSWORD="$(openssl rand -hex 32)"
+          export KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME=ci-admin
+          export KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+          export PUBLIC_APP_ORIGIN=https://volsung.example.test
+          export KEYCLOAK_PUBLIC_URL=https://volsung.example.test/auth
+          export KEYCLOAK_ADMIN_PUBLIC_URL=https://keycloakadmin.example.test/auth
+          export LDAP_ADMIN_UPSTREAM=http://phpldapadmin:80
+          export LDAP_TOOLS_NETWORK=identity-ci-unused-network
+          for variable in POSTGRES_PASSWORD KEYCLOAK_POSTGRES_PASSWORD LDAP_ADMIN_PASSWORD LDAP_KEYCLOAK_BIND_PASSWORD LDAP_SEED_PASSWORD KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD; do
+            echo "::add-mask::${!variable}"
+          done
+
+          compose=(docker compose -p "identity-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}")
+          "${compose[@]}" config --quiet
+          "${compose[@]}" up --build --wait postgres-keycloak openldap keycloak
+          "${compose[@]}" run --rm keycloak-config-cli
+          "${compose[@]}" run --rm keycloak-config-cli
+          "${compose[@]}" exec -T keycloak bash -ec '
+            /opt/keycloak/bin/kcadm.sh config credentials \
+              --server http://localhost:8080/auth \
+              --realm master \
+              --user "$KC_BOOTSTRAP_ADMIN_USERNAME" \
+              --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" > /dev/null
+            /opt/keycloak/bin/kcadm.sh get clients -r volsung -q clientId=angular-frontend \
+              | grep -q "angular-frontend"
+            /opt/keycloak/bin/kcadm.sh get components -r volsung \
+              | grep -q "ldap"
+          '
 
   publish:
     name: Imagens — publicação no GHCR
@@ -139,6 +316,16 @@ jobs:
           file: ./frontend/Dockerfile
           push: true
           tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-frontend:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Publicar OpenLDAP
+        uses: docker/build-push-action@v6
+        with:
+          context: ./infra/openldap
+          file: ./infra/openldap/Dockerfile.dev
+          push: true
+          tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-openldap:sha-${{ github.sha }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

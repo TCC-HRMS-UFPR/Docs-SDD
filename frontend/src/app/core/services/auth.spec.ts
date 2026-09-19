@@ -1,16 +1,42 @@
 import { TestBed } from '@angular/core/testing';
+import Keycloak from 'keycloak-js';
 
 import { AuthService } from './auth.service';
 
 describe('AuthService', () => {
+  const keycloak = {
+    authenticated: true,
+    resourceAccess: {
+      'spring-backend': { roles: ['GESTOR_RH'] },
+      'another-client': { roles: ['GESTOR_RH'] },
+    } as Record<string, { roles: string[] }>,
+    login: vi.fn().mockResolvedValue(undefined),
+    logout: vi.fn().mockResolvedValue(undefined),
+  };
+
   let service: AuthService;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({});
+    keycloak.login.mockClear();
+    keycloak.logout.mockClear();
+    TestBed.configureTestingModule({
+      providers: [{ provide: Keycloak, useValue: keycloak }],
+    });
     service = TestBed.inject(AuthService);
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
+  it('uses only roles from the spring-backend client', () => {
+    expect(service.hasRhAccess()).toBe(true);
+
+    keycloak.resourceAccess = { 'another-client': { roles: ['GESTOR_RH'] } };
+    expect(service.hasRhAccess()).toBe(false);
+  });
+
+  it('redirects login and logout to a safe URL in the current public origin', async () => {
+    await service.login();
+    await service.logout();
+
+    expect(keycloak.login).toHaveBeenCalledWith({ redirectUri: `${window.location.origin}/dashboard` });
+    expect(keycloak.logout).toHaveBeenCalledWith({ redirectUri: `${window.location.origin}/` });
   });
 });
