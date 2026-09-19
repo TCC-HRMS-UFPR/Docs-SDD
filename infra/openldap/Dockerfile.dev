@@ -1,111 +1,31 @@
 # syntax=docker/dockerfile:1
-# =============================================================================
-#  Dockerfile — imagem OpenLDAP (modo slapd.conf legado, sem cn=config)
-#
-#  Escrito por Claude (Opus 5) em 2026-09-17.
-# =============================================================================
-#
-#  UMA IMAGEM SO PARA DEV E PRODUCAO
-#
-#  Nao existe Dockerfile.dev e Dockerfile.prod. A unica diferenca entre os dois
-#  ambientes e a variavel LDAP_SEED_ON_INIT: ligada em dev, ausente em
-#  producao. Imagem diferente por ambiente significa que o que foi testado nao
-#  e o que roda.
-#
-#  TUDO E EMBUTIDO NA IMAGEM, NADA E MONTADO
-#
-#  O deploy de producao roda
-#      docker compose --project-directory $DEPLOY_DIRECTORY -f .../docker-compose.production.yml
-#  puxando imagens do GHCR, e o compose de producao usa somente imagens de
-#  registry e volumes nomeados — nenhum bind mount. Ou seja: NADA de
-#  infra/openldap/ existe no sistema de arquivos do VPS.
-#
-#  Por isso todo template, script e hook entra na imagem via COPY, e toda a
-#  configuracao chega por variavel de ambiente. Montar o slapd.conf por bind
-#  mount, como o compose de dev fazia, funciona na sua maquina e nao funciona
-#  no servidor.
-#
-#  ------------------------------------------------------------------------
-#  NOMES DE ARQUIVO
-#
-#  Os COPY abaixo apontam para os arquivos com prefixo `_claude.`, para que
-#  esta imagem seja construivel como esta. Ao consolidar nos seus proprios
-#  arquivos, troque o lado esquerdo de cada COPY:
-#
-#      _claude.slapd.conf.tmpl          ->  slapd.conf.template
-#      _claude.entrypoint.sh            ->  entrypoint.sh
-#      _claude.healthcheck.sh           ->  healthcheck.sh
-#      _claude.init-dit.sh              ->  init-dit.sh
-#      seed/_claude.bootstrap.ldif.tmpl ->  seed/bootstrap.ldif.tmpl
-#      seed/_claude.dit.ldif.tmpl       ->  seed/dit.ldif.tmpl
-#
-#  Os caminhos de DESTINO nao podem mudar: o entrypoint.sh procura os
-#  templates exatamente em /usr/local/share/volsung-ldap/.
-#  ------------------------------------------------------------------------
-# =============================================================================
-
-# Versao fixada de proposito. Com `ubuntu:latest`, uma troca de release mudaria
-# a versao do OpenLDAP por baixo de uma tag `sha-<commit>` que deveria ser
-# imutavel — o mesmo commit produziria imagens diferentes em datas diferentes.
-# O CI ja fixa o postgres em 17.8-alpine3.23 pelo mesmo motivo.
 FROM ubuntu:26.04
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8
 
-# -----------------------------------------------------------------------------
-# Pacotes
-# -----------------------------------------------------------------------------
 RUN set -eux; \
-    \
-    # O postinst do slapd, sem isto, gera um banco inicial com um sufixo
-    # aleatorio derivado do hostname do build. O `rm -rf` mais abaixo tambem
-    # resolveria, mas e melhor nao criar do que criar e apagar.
     echo 'slapd slapd/no_configuration boolean true' | debconf-set-selections; \
-    \
     apt-get update; \
     apt-get install -y --no-install-recommends \
         slapd \
         ldap-utils \
         slapd-contrib \
         gettext-base; \
-    \
-    # ---- Verificacoes de build: falhar aqui, nao as 3h da manha no VPS ----
-    #
-    # slapd-contrib fornece o pw-sha2.so. O slapd.conf faz `moduleload pw-sha2`
-    # e, sem o pacote, o slapd aborta lendo a propria configuracao. Este
-    # `test -f` transforma uma mudanca de nome de pacote em erro de build, que
-    # e barato, em vez de erro de runtime em producao, que nao e.
     test -f /usr/lib/ldap/pw-sha2.so; \
-    \
-    # O modulo tambem precisa carregar dentro do proprio slappasswd, offline,
-    # sem slapd rodando — e assim que o entrypoint gera hashes {SHA*}.
     slappasswd -o module-path=/usr/lib/ldap -o module-load=pw-sha2 \
                -h '{SHA256}' -s build-probe > /dev/null; \
-    \
-    # gettext-base fornece o envsubst, que renderiza todos os templates.
     command -v envsubst; \
-    \
-    # util-linux fornece o runuser, que o entrypoint usa para rodar
-    # slapadd/slapcat/slapindex como openldap.
     command -v runuser; \
-    \
-    # Schemas que o slapd.conf inclui. O inetorgperson traz o employeeType,
-    # usado pelos usuarios de teste.
     test -f /etc/ldap/schema/core.schema; \
     test -f /etc/ldap/schema/cosine.schema; \
     test -f /etc/ldap/schema/inetorgperson.schema; \
-    \
-    # ---- Limpeza e diretorios ----
     rm -rf /var/lib/apt/lists/* /var/lib/ldap/* /etc/ldap/slapd.d/*; \
     mkdir -p /var/lib/ldap /run/slapd /docker-entrypoint-init.d \
              /usr/local/share/volsung-ldap; \
     chown openldap:openldap /var/lib/ldap /run/slapd; \
     chmod 0700 /var/lib/ldap
 
-# -----------------------------------------------------------------------------
-# Templates e scripts
-# -----------------------------------------------------------------------------
 COPY slapd.conf.template          /usr/local/share/volsung-ldap/slapd.conf.tmpl
 COPY seed/bootstrap.ldif.template /usr/local/share/volsung-ldap/bootstrap.ldif.tmpl
 COPY seed/dit.ldif.template       /usr/local/share/volsung-ldap/dit.ldif.tmpl
@@ -113,27 +33,6 @@ COPY entrypoint.sh                /usr/local/bin/docker-entrypoint.sh
 COPY healthcheck.sh               /usr/local/bin/ldap-healthcheck.sh
 COPY init-dit.sh                  /docker-entrypoint-init.d/10-init-dit.sh
 
-# -----------------------------------------------------------------------------
-# Normalizacao de fim de linha — NAO REMOVER
-# -----------------------------------------------------------------------------
-# O repositorio NAO tem .gitattributes e o git local esta com
-# core.autocrlf=true. Ou seja: um checkout no Windows entrega estes arquivos
-# com CRLF, e este `sed` e a UNICA protecao que sobrou.
-#
-# Sem ele, dois estragos bem diferentes:
-#
-#   - Nos scripts: o kernel le o shebang como "/bin/sh\r", um interpretador
-#     que nao existe. O container morre com
-#     "exec /usr/local/bin/docker-entrypoint.sh: no such file or directory",
-#     mensagem que nao diz absolutamente nada sobre a causa real.
-#
-#   - Nos templates LDIF: nada quebra, e esse e o problema. O \r vira um byte
-#     final dentro do valor do atributo, entao `cn: Usuário` e gravado no
-#     diretorio como `Usuário\r` e as buscas simplesmente nao casam. Falha
-#     silenciosa, descoberta semanas depois.
-#
-# O `sed 's/\r$//'` e seguro em UTF-8: o byte 0x0D nunca aparece dentro de uma
-# sequencia multibyte, entao os acentos passam intactos.
 RUN set -eux; \
     sed -i 's/\r$//' \
         /usr/local/bin/docker-entrypoint.sh \
@@ -142,29 +41,13 @@ RUN set -eux; \
         /usr/local/share/volsung-ldap/slapd.conf.tmpl \
         /usr/local/share/volsung-ldap/bootstrap.ldif.tmpl \
         /usr/local/share/volsung-ldap/dit.ldif.tmpl; \
-    \
     chmod 0755 /usr/local/bin/docker-entrypoint.sh \
                /usr/local/bin/ldap-healthcheck.sh; \
-    \
-    # O 10-init-dit.sh e carregado com `.` (source) pelo entrypoint, nao
-    # executado — nao precisa de bit de execucao, e dar um sugeriria que da
-    # para roda-lo sozinho, o que nao da.
     chmod 0644 /docker-entrypoint-init.d/10-init-dit.sh \
                /usr/local/share/volsung-ldap/slapd.conf.tmpl \
                /usr/local/share/volsung-ldap/bootstrap.ldif.tmpl \
                /usr/local/share/volsung-ldap/dit.ldif.tmpl
 
-# -----------------------------------------------------------------------------
-# Padroes
-# -----------------------------------------------------------------------------
-# Somente valores nao sensiveis. LDAP_DOMAIN e LDAP_ADMIN_PASSWORD nao tem
-# padrao de proposito: o entrypoint aborta com mensagem clara se faltarem, o
-# que e melhor que subir um diretorio com sufixo de exemplo.
-#
-# LDAP_SEED_ON_INIT=false e o padrao seguro: producao so precisa NAO definir a
-# variavel. Um padrao `true` aqui exigiria lembrar de desligar, e esquecer
-# colocaria cinco contas ficticias — uma delas no grupo ADMIN — no diretorio
-# de producao.
 ENV LDAP_ADMIN_CN=admin \
     LDAP_PASSWORD_SCHEME={SSHA} \
     LDAP_SEED_ON_INIT=false \
@@ -172,21 +55,9 @@ ENV LDAP_ADMIN_CN=admin \
     LDAP_LOG_LEVEL=256 \
     LDAP_MAXSIZE=1073741824
 
-# Sem o 636: nao ha configuracao TLS nesta imagem, e anunciar a porta sugere
-# um LDAPS que nao existe. Quando o TLS entrar, some com esta linha tambem.
 EXPOSE 389
 
-# Sem VOLUME: a diretiva forcaria um volume anonimo em `docker run` sem -v,
-# e volumes anonimos acumulam sem ninguem perceber. Quem monta o volume e o
-# compose.
-
-# start-period generoso porque o primeiro boot faz slapadd antes de abrir a
-# porta. Sem isso, o container e marcado unhealthy durante a propria carga
-# inicial.
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
     CMD ["/usr/local/bin/ldap-healthcheck.sh"]
 
-# ENTRYPOINT e nao CMD: assim `docker run <imagem> sh` cai na escotilha de
-# saida do proprio entrypoint (que faz exec "$@") em vez de substituir a
-# inicializacao inteira sem querer.
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

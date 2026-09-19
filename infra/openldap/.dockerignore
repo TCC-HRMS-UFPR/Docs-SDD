@@ -8,10 +8,7 @@ ldap-bkp.ldif
 
 Dockerfile*
 
-# Lixo de editor e de sistema operacional.
 *.swp
 *~
 .DS_Store
 Thumbs.db
-
-_claude*
