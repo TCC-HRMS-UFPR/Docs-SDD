@@ -247,6 +247,7 @@ jobs:
           export PUBLIC_APP_ORIGIN=https://volsung.example.test
           export KEYCLOAK_PUBLIC_URL=https://volsung.example.test/auth
           export KEYCLOAK_ADMIN_PUBLIC_URL=https://keycloakadmin.example.test/auth
+          export LDAP_DOMAIN=volsung.asgard-cloud.net
           export LDAP_ADMIN_UPSTREAM=http://phpldapadmin:80
           export LDAP_TOOLS_NETWORK=identity-ci-unused-network
           export KEYCLOAK_CONFIG_DIRECTORY="$GITHUB_WORKSPACE"
