@@ -179,14 +179,14 @@ jobs:
 
           root_dse=$(docker exec ldap-smoke ldapsearch -x -LLL \
             -b '' -s base '(objectClass=*)' namingContexts supportedLDAPVersion)
-          printf '%s\n' "$root_dse" | grep -q '^namingContexts: dc=volsung,dc=asgard-cloud,dc=net$' \
+          printf '%s\n' "$root_dse" | grep -Fx 'namingContexts: dc=volsung,dc=asgard-cloud,dc=net' > /dev/null \
             || { echo "Root DSE nao publicou o sufixo LDAP necessario ao painel"; exit 1; }
-          printf '%s\n' "$root_dse" | grep -q '^supportedLDAPVersion: 3$' \
+          printf '%s\n' "$root_dse" | grep -Fx 'supportedLDAPVersion: 3' > /dev/null \
             || { echo "Root DSE nao publicou a versao LDAP esperada"; exit 1; }
 
           if docker exec ldap-smoke ldapsearch -x -LLL \
             -b '' -s base '(objectClass=*)' vendorVersion \
-            | grep -q '^vendorVersion:'; then
+            | grep -E '^vendorVersion:' > /dev/null; then
             echo "ACL publicou versao do fornecedor na Root DSE" >&2
             exit 1
           fi
@@ -200,11 +200,11 @@ jobs:
           docker exec ldap-smoke ldapsearch -x -LLL \
             -D "cn=keycloak-bind,ou=services,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_bind_password" \
             -b "ou=users,dc=volsung,dc=asgard-cloud,dc=net" '(uid=usuario_gestor)' uid mail \
-            | grep -q '^uid: usuario_gestor$'
+            | grep -Fx 'uid: usuario_gestor' > /dev/null
           if docker exec ldap-smoke ldapsearch -x -LLL \
             -D "cn=keycloak-bind,ou=services,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_bind_password" \
             -b "ou=users,dc=volsung,dc=asgard-cloud,dc=net" '(uid=usuario_gestor)' userPassword \
-            | grep -q '^userPassword:'; then
+            | grep -E '^userPassword:' > /dev/null; then
             echo "ACL expôs hash para bind do Keycloak" >&2
             exit 1
           fi
