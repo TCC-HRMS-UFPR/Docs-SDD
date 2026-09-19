@@ -11,3 +11,25 @@ objectClass: organizationalRole
 cn: ${LDAP_ADMIN_CN}
 description: Conta administrativa do diretorio
 userPassword: ${LDAP_ADMIN_PASSWORD_HASH}
+
+dn: ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: organizationalUnit
+ou: users
+
+dn: ou=roles,${LDAP_BASE_DN}
+objectClass: top
+objectClass: organizationalUnit
+ou: roles
+
+dn: ou=services,${LDAP_BASE_DN}
+objectClass: top
+objectClass: organizationalUnit
+ou: services
+
+dn: ${LDAP_KEYCLOAK_BIND_DN}
+objectClass: simpleSecurityObject
+objectClass: organizationalRole
+cn: ${LDAP_KEYCLOAK_BIND_CN}
+description: Conta de busca restrita do Keycloak
+userPassword: ${LDAP_KEYCLOAK_BIND_PASSWORD_HASH}

@@ -113,7 +113,7 @@ own_for_slapd() {
 # A lista explicita tambem evita que um "$" solto dentro do template seja
 # interpretado. Cuidado com a contrapartida: variavel listada e NAO definida
 # vira string vazia, sem erro. Por isso tudo e validado antes de renderizar.
-RENDER_ALLOWLIST='${LDAP_BASE_DN} ${LDAP_ROOTDN} ${LDAP_DC} ${LDAP_DOMAIN} ${LDAP_ORGANIZATION} ${LDAP_ADMIN_CN} ${LDAP_ADMIN_PASSWORD_HASH} ${LDAP_SEED_PASSWORD_HASH} ${LDAP_DATA_DIR} ${LDAP_MAXSIZE}'
+RENDER_ALLOWLIST='${LDAP_BASE_DN} ${LDAP_ROOTDN} ${LDAP_DC} ${LDAP_DOMAIN} ${LDAP_ORGANIZATION} ${LDAP_ADMIN_CN} ${LDAP_ADMIN_PASSWORD_HASH} ${LDAP_KEYCLOAK_BIND_CN} ${LDAP_KEYCLOAK_BIND_DN} ${LDAP_KEYCLOAK_BIND_PASSWORD_HASH} ${LDAP_SEED_PASSWORD_HASH} ${LDAP_DATA_DIR} ${LDAP_MAXSIZE}'
 
 render() {
     # $1 = template de entrada, $2 = arquivo de saida
@@ -195,6 +195,8 @@ LDAP_DC="${LDAP_DOMAIN%%.*}"
 LDAP_ORGANIZATION="${LDAP_ORGANIZATION:-$LDAP_DC}"
 LDAP_ADMIN_CN="${LDAP_ADMIN_CN:-admin}"
 LDAP_ROOTDN="cn=${LDAP_ADMIN_CN},${LDAP_BASE_DN}"
+LDAP_KEYCLOAK_BIND_CN="${LDAP_KEYCLOAK_BIND_CN:-keycloak-bind}"
+LDAP_KEYCLOAK_BIND_DN="cn=${LDAP_KEYCLOAK_BIND_CN},ou=services,${LDAP_BASE_DN}"
 
 # Nao usar ${LDAP_PASSWORD_SCHEME:-{SSHA}} aqui: as chaves do valor colidem com
 # as chaves da propria expansao e o resultado sai deformado ("\{SSHA}"), o que
@@ -219,6 +221,16 @@ else
     die "defina LDAP_ADMIN_PASSWORD ou LDAP_ADMIN_PASSWORD_HASH"
 fi
 
+if [ -n "${LDAP_KEYCLOAK_BIND_PASSWORD_HASH:-}" ]; then
+    log "usando LDAP_KEYCLOAK_BIND_PASSWORD_HASH fornecido"
+elif [ -n "${LDAP_KEYCLOAK_BIND_PASSWORD:-}" ]; then
+    LDAP_KEYCLOAK_BIND_PASSWORD_HASH="$(hash_password "$LDAP_KEYCLOAK_BIND_PASSWORD")"
+else
+    die "defina LDAP_KEYCLOAK_BIND_PASSWORD ou LDAP_KEYCLOAK_BIND_PASSWORD_HASH"
+fi
+
+unset LDAP_ADMIN_PASSWORD LDAP_KEYCLOAK_BIND_PASSWORD
+
 # Placeholder: o dit.ldif.tmpl referencia este token, e uma variavel listada no
 # envsubst e nao definida viraria string vazia. Quem preenche de verdade e o
 # hook init-dit.sh, e so quando a carga de teste esta habilitada.
@@ -227,7 +239,8 @@ LDAP_SEED_PASSWORD_HASH="${LDAP_SEED_PASSWORD_HASH:-}"
 # O envsubst le do AMBIENTE, entao tudo que aparece na lista permitida precisa
 # estar exportado — nao basta ser variavel de shell.
 export LDAP_BASE_DN LDAP_ROOTDN LDAP_DC LDAP_DOMAIN LDAP_ORGANIZATION \
-       LDAP_ADMIN_CN LDAP_ADMIN_PASSWORD_HASH LDAP_SEED_PASSWORD_HASH \
+       LDAP_ADMIN_CN LDAP_ADMIN_PASSWORD_HASH LDAP_KEYCLOAK_BIND_CN \
+       LDAP_KEYCLOAK_BIND_DN LDAP_KEYCLOAK_BIND_PASSWORD_HASH LDAP_SEED_PASSWORD_HASH \
        LDAP_DATA_DIR LDAP_MAXSIZE
 
 # Nunca registrar a senha, nem em hash.

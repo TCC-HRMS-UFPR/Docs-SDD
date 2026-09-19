@@ -17,8 +17,17 @@ access to attrs=userPassword
 access to dn.base="${LDAP_BASE_DN}" attrs=entry
     by * read
 
+access to dn.subtree="ou=users,${LDAP_BASE_DN}" attrs=entry,objectClass,uid,cn,sn,mail,employeeType,entryUUID
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" read
+    by self read
+    by * none
+
+access to dn.subtree="ou=roles,${LDAP_BASE_DN}" attrs=entry,objectClass,cn,member
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" read
+    by * none
+
 access to *
-    by users read
+    by * none
 
 database mdb
 suffix "${LDAP_BASE_DN}"
@@ -26,9 +35,7 @@ suffix "${LDAP_BASE_DN}"
 rootdn "${LDAP_ROOTDN}"
 #rootdn "cn=admin,dc=volsung,dc=asgard-cloud,dc=net"
 
-# password = pass
 rootpw ${LDAP_ADMIN_PASSWORD_HASH}
-#rootpw {SSHA}qZ2F3IMMF5B9qq/UZRNjIukPxjd2Tsz3
 
 directory ${LDAP_DATA_DIR}
 maxsize ${LDAP_MAXSIZE}
