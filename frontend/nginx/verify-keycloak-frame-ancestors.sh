@@ -44,13 +44,25 @@ headers_for() {
     docker exec "$test_frontend" wget -S -O /dev/null "http://127.0.0.1:8080$1" 2>&1 || true
 }
 
-cookie_headers=$(headers_for /auth/realms/master/protocol/openid-connect/3p-cookies/step1.html)
-printf '%s\n' "$cookie_headers" | grep -F "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://keycloakadmin.example.test" >/dev/null \
-    || { echo "CSP restrita ausente no iframe de cookies" >&2; exit 1; }
-if printf '%s\n' "$cookie_headers" | grep -qi 'X-Frame-Options:'; then
-    echo "iframe de cookies ainda recebeu X-Frame-Options" >&2
-    exit 1
-fi
+assert_frameable_keycloak_document() {
+    document_path=$1
+    document_name=$2
+    document_headers=$(headers_for "$document_path")
+
+    printf '%s\n' "$document_headers" | grep -F "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://keycloakadmin.example.test" >/dev/null \
+        || { echo "CSP restrita ausente em $document_name" >&2; exit 1; }
+    if printf '%s\n' "$document_headers" | grep -qi 'X-Frame-Options:'; then
+        echo "$document_name ainda recebeu X-Frame-Options" >&2
+        exit 1
+    fi
+}
+
+assert_frameable_keycloak_document \
+    /auth/realms/master/protocol/openid-connect/3p-cookies/step1.html \
+    'iframe de cookies'
+assert_frameable_keycloak_document \
+    /auth/realms/master/protocol/openid-connect/login-status-iframe.html \
+    'iframe de status de login'
 
 oidc_headers=$(headers_for /auth/realms/master/.well-known/openid-configuration)
 printf '%s\n' "$oidc_headers" | grep -qi 'X-Frame-Options: SAMEORIGIN' \

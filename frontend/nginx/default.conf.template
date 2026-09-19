@@ -46,10 +46,10 @@ server {
         return 404;
     }
 
-    # O console em keycloakadmin precisa verificar cookies em um iframe servido
-    # pela origem pública do Keycloak. Esta é a única exceção ao anti-framing
-    # global: limita ambos os documentos de verificação às duas origens Volsung.
-    location ~ ^/auth/realms/[^/]+/protocol/openid-connect/3p-cookies/step[12]\.html$ {
+    # O console em keycloakadmin precisa verificar sessão e cookies em iframes
+    # servidos pela origem pública do Keycloak. Esta é a única exceção ao
+    # anti-framing global: limita esses documentos às duas origens Volsung.
+    location ~ ^/auth/realms/[^/]+/protocol/openid-connect/(3p-cookies/step[12]|login-status-iframe)\.html$ {
         proxy_pass http://keycloak:8080;
         proxy_http_version 1.1;
         proxy_set_header Host $host;

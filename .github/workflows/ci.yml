@@ -191,6 +191,21 @@ jobs:
             exit 1
           fi
 
+          ldap_admin_metadata=$(docker exec ldap-smoke ldapsearch -x -LLL \
+            -b 'cn=admin,dc=volsung,dc=asgard-cloud,dc=net' -s base \
+            '(objectClass=*)' objectClass entryUUID)
+          printf '%s\n' "$ldap_admin_metadata" | grep -Fx 'objectClass: organizationalRole' > /dev/null \
+            || { echo "Painel LDAP nao consegue identificar a conta administrativa"; exit 1; }
+          printf '%s\n' "$ldap_admin_metadata" | grep -Eq '^entryUUID: [0-9a-f-]+$' \
+            || { echo "Painel LDAP nao recebeu entryUUID da conta administrativa"; exit 1; }
+          if docker exec ldap-smoke ldapsearch -x -LLL \
+            -b 'cn=admin,dc=volsung,dc=asgard-cloud,dc=net' -s base \
+            '(objectClass=*)' userPassword description \
+            | grep -E '^(userPassword|description):' > /dev/null; then
+            echo "ACL publicou atributo indevido da conta administrativa" >&2
+            exit 1
+          fi
+
           users=$(docker exec ldap-smoke ldapsearch -x -LLL \
             -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_admin_password" \
             -b "dc=volsung,dc=asgard-cloud,dc=net" '(objectClass=inetOrgPerson)' uid \

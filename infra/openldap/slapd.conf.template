@@ -17,6 +17,11 @@ access to attrs=userPassword
 access to dn.base="" attrs=entry,objectClass,namingContexts,supportedLDAPVersion,supportedControl,supportedExtension,supportedFeatures,subschemaSubentry
     by * read
 
+access to dn.exact="${LDAP_ROOTDN}" attrs=entry,objectClass,entryUUID
+    by anonymous read
+    by self read
+    by * none
+
 access to dn.base="${LDAP_BASE_DN}" attrs=entry
     by * read
 
