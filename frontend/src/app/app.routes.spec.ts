@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
+import Keycloak from 'keycloak-js';
 
 import { routes } from './app.routes';
 import { authGuard } from './core/guards/auth-guard';
@@ -24,10 +25,17 @@ describe('rotas de admissão', () => {
         {
           provide: AuthService,
           useValue: {
-            isAuthenticated: () => true,
-            hasRhAccess: () => true,
             role$: of('Funcionário de RH'),
             logout: () => undefined,
+            login: () => Promise.resolve(),
+          },
+        },
+        {
+          provide: Keycloak,
+          useValue: {
+            authenticated: true,
+            resourceAccess: { 'spring-backend': { roles: ['FUNCIONARIO_RH'] } },
+            realmAccess: { roles: [] },
           },
         },
       ],

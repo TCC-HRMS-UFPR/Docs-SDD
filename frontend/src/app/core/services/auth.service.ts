@@ -1,47 +1,61 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import Keycloak from 'keycloak-js';
 import { BehaviorSubject } from 'rxjs';
 
-@Injectable({
-  providedIn: 'root'
-})
+const BACKEND_CLIENT_ID = 'spring-backend';
+
+@Injectable({ providedIn: 'root' })
 export class AuthService {
-  private roleSubject = new BehaviorSubject<string>(localStorage.getItem('role') || '');
-  role$ = this.roleSubject.asObservable();
+  private readonly keycloak = inject(Keycloak);
+  private readonly roleSubject = new BehaviorSubject<string>(this.currentRoleLabel());
 
-  login(email: string) {
-    localStorage.setItem('token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.mock');
-    
-    // Perfil padrão mockado
-    let initialRole = 'Perfil Funcionário';
-    
-    if (email.includes('gestor.rh')) {
-      initialRole = 'Perfil Gestor de RH';
-    } else if (email.includes('rh')) {
-      initialRole = 'Funcionário de RH';
-    } else if (email.includes('gestor')) {
-      initialRole = 'Perfil Gestor';
-    }
-    
-    this.updateRole(initialRole);
-    return true;
-  }
+  readonly role$ = this.roleSubject.asObservable();
 
-  updateRole(newRole: string) {
-    localStorage.setItem('role', newRole);
-    this.roleSubject.next(newRole);
+  isAuthenticated(): boolean {
+    return this.keycloak.authenticated === true;
   }
 
   hasRhAccess(): boolean {
-    return ['Funcionário de RH', 'Perfil Gestor de RH'].includes(this.roleSubject.value);
+    return this.hasAnyRole('FUNCIONARIO_RH', 'GESTOR_RH');
   }
 
-  logout() {
-    localStorage.removeItem('token');
-    localStorage.removeItem('role');
-    this.roleSubject.next('');
+  hasAnyRole(...roles: string[]): boolean {
+    const grantedRoles = this.keycloak.resourceAccess?.[BACKEND_CLIENT_ID]?.roles ?? [];
+    return roles.some((role) => grantedRoles.includes(role));
   }
 
-  isAuthenticated(): boolean {
-    return !!localStorage.getItem('token');
+  async login(): Promise<void> {
+    await this.keycloak.login({ redirectUri: this.applicationUrl('/dashboard') });
+  }
+
+  async logout(): Promise<void> {
+    await this.keycloak.logout({ redirectUri: this.applicationUrl('/') });
+  }
+
+  async updatePassword(): Promise<void> {
+    await this.keycloak.login({
+      action: 'UPDATE_PASSWORD',
+      redirectUri: this.applicationUrl('/dashboard'),
+    });
+  }
+
+  private currentRoleLabel(): string {
+    if (this.hasAnyRole('GESTOR_RH')) {
+      return 'Perfil Gestor de RH';
+    }
+    if (this.hasAnyRole('FUNCIONARIO_RH')) {
+      return 'Funcionário de RH';
+    }
+    if (this.hasAnyRole('GESTOR')) {
+      return 'Perfil Gestor';
+    }
+    if (this.hasAnyRole('FUNCIONARIO')) {
+      return 'Perfil Funcionário';
+    }
+    return '';
+  }
+
+  private applicationUrl(path: '/dashboard' | '/'): string {
+    return new URL(path, window.location.origin).toString();
   }
 }

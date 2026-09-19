@@ -1,0 +1,8 @@
+{
+  "keycloak": {
+    "url": "https://volsung.asgard-cloud.net/auth",
+    "realm": "volsung",
+    "clientId": "angular-frontend"
+  },
+  "apiBasePath": "/api"
+}

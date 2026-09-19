@@ -1,30 +1,26 @@
 import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
-import { FormsModule } from '@angular/forms';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [FormsModule],
-  templateUrl: './login.html'
+  templateUrl: './login.html',
 })
 export class LoginComponent {
-  email = '';
-  password = '';
+  private readonly authService = inject(AuthService);
+
+  loading = false;
   errorMessage = '';
-  private authService = inject(AuthService);
-  private router = inject(Router);
 
-  fazerLogin() {
+  async fazerLogin(): Promise<void> {
     this.errorMessage = '';
+    this.loading = true;
 
-    if (this.email && this.password) {
-      this.authService.login(this.email);
-      this.router.navigate(['/dashboard']);
-      return;
+    try {
+      await this.authService.login();
+    } catch {
+      this.errorMessage = 'Não foi possível iniciar o login. Tente novamente.';
+      this.loading = false;
     }
-
-    this.errorMessage = !this.email ? 'Informe seu login' : 'Digite sua senha';
   }
 }
