@@ -249,12 +249,24 @@ jobs:
           export KEYCLOAK_ADMIN_PUBLIC_URL=https://keycloakadmin.example.test/auth
           export LDAP_ADMIN_UPSTREAM=http://phpldapadmin:80
           export LDAP_TOOLS_NETWORK=identity-ci-unused-network
+          export KEYCLOAK_CONFIG_DIRECTORY="$GITHUB_WORKSPACE"
+          export POSTGRES_IMAGE=postgres:17.8-alpine3.23
+          export KEYCLOAK_POSTGRES_IMAGE=postgres:17.8-alpine3.23
+          export GHCR_NAMESPACE=volsung
+          export IMAGE_TAG=sha-0123456789012345678901234567890123456789
           for variable in POSTGRES_PASSWORD KEYCLOAK_POSTGRES_PASSWORD LDAP_ADMIN_PASSWORD LDAP_KEYCLOAK_BIND_PASSWORD LDAP_SEED_PASSWORD KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD; do
             echo "::add-mask::${!variable}"
           done
 
           compose=(docker compose -p "identity-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}")
           "${compose[@]}" config --quiet
+          deployment_project_directory=$(mktemp -d)
+          trap 'rm -rf "$deployment_project_directory"' EXIT
+          realm_mount_source=$(docker compose --project-directory "$deployment_project_directory" \
+            -f docker-compose.production.yml config --format json \
+            | jq -r '.services["keycloak-config-cli"].volumes[] | select(.target == "/config") | .source')
+          [ "$realm_mount_source" = "$GITHUB_WORKSPACE/identity/keycloak/config" ]
+          test -f "$realm_mount_source/volsung-realm.json"
           "${compose[@]}" up --build --wait postgres-keycloak openldap keycloak
           "${compose[@]}" run --rm keycloak-config-cli
           "${compose[@]}" run --rm keycloak-config-cli
