@@ -49,7 +49,6 @@ RUN set -eux; \
                /usr/local/share/volsung-ldap/dit.ldif.tmpl
 
 ENV LDAP_ADMIN_CN=admin \
-    LDAP_PASSWORD_SCHEME={SSHA} \
     LDAP_SEED_ON_INIT=false \
     LDAP_REINDEX_ON_START=true \
     LDAP_LOG_LEVEL=256 \

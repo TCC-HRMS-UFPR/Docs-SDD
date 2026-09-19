@@ -197,18 +197,34 @@ jobs:
             | grep -c 'userPassword' || true)
           [ "$leaked" -eq 0 ] || { echo "ACL falhou: $leaked hashes visiveis para anonimo"; exit 1; }
 
+          docker exec -i ldap-smoke ldapadd -x \
+            -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_admin_password" > /dev/null <<'EOF'
+          dn: cn=ci-restart-marker,ou=services,dc=volsung,dc=asgard-cloud,dc=net
+          objectClass: organizationalRole
+          cn: ci-restart-marker
+          description: Marcador efemero do smoke test de reinicializacao
+          EOF
+
           docker restart ldap-smoke > /dev/null
           for _ in $(seq 1 30); do
-            [ "$(docker inspect -f '{{.State.Health.Status}}' ldap-smoke)" = healthy ] && break
+            if docker exec ldap-smoke ldapsearch -x -LLL \
+              -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_admin_password" \
+              -b "cn=ci-restart-marker,ou=services,dc=volsung,dc=asgard-cloud,dc=net" \
+              -s base dn > /dev/null 2>&1; then
+              break
+            fi
             sleep 2
           done
-          docker logs ldap-smoke 2>&1 | grep -q 'pulando inicializacao' \
-            || { echo "a guarda de re-inicializacao nao disparou"; docker logs ldap-smoke; exit 1; }
+          docker exec ldap-smoke ldapsearch -x -LLL \
+            -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_admin_password" \
+            -b "cn=ci-restart-marker,ou=services,dc=volsung,dc=asgard-cloud,dc=net" \
+            -s base dn > /dev/null \
+            || { echo "marcador de reinicializacao nao foi preservado"; docker logs ldap-smoke; exit 1; }
 
           total=$(docker exec ldap-smoke ldapsearch -x -LLL \
             -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_admin_password" \
             -b "dc=volsung,dc=asgard-cloud,dc=net" dn | grep -c '^dn:' || true)
-          [ "$total" -eq 16 ] || { echo "esperado 16 entradas apos restart, veio $total"; exit 1; }
+          [ "$total" -eq 17 ] || { echo "esperado 17 entradas apos restart, veio $total"; exit 1; }
 
           docker rm -f ldap-smoke > /dev/null
 
