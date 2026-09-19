@@ -13,6 +13,7 @@ jobs:
   secret-scan:
     name: Segurança — segredos e configurações
     runs-on: ubuntu-latest
+    environment: ci
     steps:
       - name: Obter código
         uses: actions/checkout@v6
