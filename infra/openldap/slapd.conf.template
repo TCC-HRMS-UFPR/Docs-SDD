@@ -17,6 +17,13 @@ access to attrs=userPassword
 access to dn.base="" attrs=entry,objectClass,namingContexts,supportedLDAPVersion,supportedControl,supportedExtension,supportedFeatures,subschemaSubentry
     by * read
 
+# O phpLDAPadmin descobre este DN pela Root DSE, mas só pode ler as
+# definições de schema depois de autenticar como administrador do diretório.
+# A conta de busca do Keycloak não precisa — nem recebe — esse acesso.
+access to dn.base="cn=Subschema" attrs=entry,objectClass,attributeTypes,objectClasses,ldapSyntaxes,matchingRules,matchingRuleUse,nameForms,dITContentRules
+    by dn.exact="${LDAP_ROOTDN}" read
+    by * none
+
 access to dn.exact="${LDAP_ROOTDN}" attrs=entry,objectClass,entryUUID
     by anonymous read
     by self read

@@ -206,6 +206,22 @@ jobs:
             exit 1
           fi
 
+          ldap_admin_schema=$(docker exec ldap-smoke ldapsearch -x -LLL \
+            -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_admin_password" \
+            -b 'cn=Subschema' -s base '(objectClass=subschema)' \
+            objectClasses attributeTypes ldapSyntaxes matchingRules matchingRuleUse)
+          printf '%s\n' "$ldap_admin_schema" | grep -E '^objectClasses:' > /dev/null \
+            || { echo "Administrador nao conseguiu ler objectClasses do schema" >&2; exit 1; }
+          printf '%s\n' "$ldap_admin_schema" | grep -E '^attributeTypes:' > /dev/null \
+            || { echo "Administrador nao conseguiu ler attributeTypes do schema" >&2; exit 1; }
+          if docker exec ldap-smoke ldapsearch -x -LLL \
+            -D "cn=keycloak-bind,ou=services,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_bind_password" \
+            -b 'cn=Subschema' -s base '(objectClass=subschema)' objectClasses \
+            | grep -E '^objectClasses:' > /dev/null; then
+            echo "Conta de busca do Keycloak recebeu leitura indevida do schema" >&2
+            exit 1
+          fi
+
           users=$(docker exec ldap-smoke ldapsearch -x -LLL \
             -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$ldap_admin_password" \
             -b "dc=volsung,dc=asgard-cloud,dc=net" '(objectClass=inetOrgPerson)' uid \

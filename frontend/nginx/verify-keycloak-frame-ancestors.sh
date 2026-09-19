@@ -49,7 +49,7 @@ assert_frameable_keycloak_document() {
     document_name=$2
     document_headers=$(headers_for "$document_path")
 
-    printf '%s\n' "$document_headers" | grep -F "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://keycloakadmin.example.test" >/dev/null \
+    printf '%s\n' "$document_headers" | grep -F "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' https://keycloakadmin.example.test" >/dev/null \
         || { echo "CSP restrita ausente em $document_name" >&2; exit 1; }
     if printf '%s\n' "$document_headers" | grep -qi 'X-Frame-Options:'; then
         echo "$document_name ainda recebeu X-Frame-Options" >&2

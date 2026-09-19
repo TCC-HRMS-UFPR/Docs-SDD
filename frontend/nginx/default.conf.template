@@ -64,7 +64,9 @@ server {
         proxy_hide_header Content-Security-Policy;
         add_header X-Content-Type-Options "nosniff" always;
         add_header Referrer-Policy "strict-origin-when-cross-origin" always;
-        add_header Content-Security-Policy "default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' ${KEYCLOAK_ADMIN_PUBLIC_ORIGIN}" always;
+        # O iframe login-status faz fetch same-origin para o seu /init. A
+        # exceção não permite conexões externas nem amplia os demais caminhos.
+        add_header Content-Security-Policy "default-src 'none'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' ${KEYCLOAK_ADMIN_PUBLIC_ORIGIN}" always;
     }
 
     location /auth/ {
