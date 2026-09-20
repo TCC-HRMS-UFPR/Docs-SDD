@@ -42,8 +42,11 @@
       "fullScopeAllowed": false,
       "redirectUris": [
         "$(env:PUBLIC_APP_ORIGIN)/",
+        "$(env:PUBLIC_APP_ORIGIN)/login",
+        "$(env:PUBLIC_APP_ORIGIN)/acesso-negado",
         "$(env:PUBLIC_APP_ORIGIN)/dashboard",
-        "$(env:PUBLIC_APP_ORIGIN)/silent-check-sso.html"
+        "$(env:PUBLIC_APP_ORIGIN)/trocar-senha",
+        "$(env:PUBLIC_APP_ORIGIN)/rh/admissoes/*"
       ],
       "webOrigins": [
         "$(env:PUBLIC_APP_ORIGIN)"
@@ -154,7 +157,7 @@
           "changedSyncPeriod": ["-1"],
           "cachePolicy": ["DEFAULT"],
           "batchSizeForSync": ["1000"],
-          "editMode": ["READ_ONLY"],
+          "editMode": ["WRITABLE"],
           "syncRegistrations": ["false"],
           "vendor": ["other"],
           "usernameLDAPAttribute": ["uid"],
@@ -173,7 +176,8 @@
           "connectionTimeout": ["5000"],
           "readTimeout": ["5000"],
           "connectionTrace": ["false"],
-          "importEnabled": ["true"]
+          "importEnabled": ["true"],
+          "usePasswordModifyExtendedOp": ["true"]
         },
         "subComponents": {
           "org.keycloak.storage.ldap.mappers.LDAPStorageMapper": [

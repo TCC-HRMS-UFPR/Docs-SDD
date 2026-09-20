@@ -21,17 +21,19 @@ export const apiBearerCondition = createInterceptorCondition({
   bearerPrefix: 'Bearer',
 });
 
+export const keycloakInitOptions = {
+  onLoad: 'check-sso' as const,
+  pkceMethod: 'S256' as const,
+  checkLoginIframe: false,
+};
+
 export function createAppConfig(runtimeConfig: RuntimeConfig): ApplicationConfig {
   return {
     providers: [
       provideBrowserGlobalErrorListeners(),
       provideKeycloak({
         config: runtimeConfig.keycloak,
-        initOptions: {
-          onLoad: 'check-sso',
-          pkceMethod: 'S256',
-          silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
-        },
+        initOptions: keycloakInitOptions,
         features: [
           withAutoRefreshToken({
             onInactivityTimeout: 'logout',

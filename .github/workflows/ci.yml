@@ -107,7 +107,11 @@ jobs:
         run: npm run build
       - name: Validar HTML compatível com CSP
         shell: bash
-        run: frontend/scripts/verify-csp-compatible-index.sh frontend/dist/frontend/browser/index.html
+        run: |
+          set -euo pipefail
+          frontend/scripts/verify-csp-compatible-index.sh frontend/dist/frontend/browser/index.html
+          test ! -e frontend/public/silent-check-sso.html
+          test ! -e frontend/dist/frontend/browser/silent-check-sso.html
 
   images:
     name: Imagens — build
@@ -310,6 +314,7 @@ jobs:
           export LDAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
           export LDAP_KEYCLOAK_BIND_PASSWORD="$(openssl rand -hex 32)"
           export LDAP_SEED_PASSWORD="$(openssl rand -hex 32)"
+          export LDAP_UPDATED_PASSWORD="V0lsung!$(openssl rand -hex 16)"
           export KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME=ci-admin
           export KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
           export PUBLIC_APP_ORIGIN=https://volsung.example.test
@@ -324,7 +329,7 @@ jobs:
           export KEYCLOAK_POSTGRES_IMAGE=postgres:17.8-alpine3.23
           export GHCR_NAMESPACE=volsung
           export IMAGE_TAG=sha-0123456789012345678901234567890123456789
-          for variable in POSTGRES_PASSWORD KEYCLOAK_POSTGRES_PASSWORD LDAP_ADMIN_PASSWORD LDAP_KEYCLOAK_BIND_PASSWORD LDAP_SEED_PASSWORD KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD; do
+          for variable in POSTGRES_PASSWORD KEYCLOAK_POSTGRES_PASSWORD LDAP_ADMIN_PASSWORD LDAP_KEYCLOAK_BIND_PASSWORD LDAP_SEED_PASSWORD LDAP_UPDATED_PASSWORD KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD; do
             echo "::add-mask::${!variable}"
           done
 
@@ -346,8 +351,17 @@ jobs:
               --realm master \
               --user "$KC_BOOTSTRAP_ADMIN_USERNAME" \
               --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" > /dev/null
-            /opt/keycloak/bin/kcadm.sh get clients -r volsung -q clientId=angular-frontend \
-              | grep -q "angular-frontend"
+            angular_client=$(/opt/keycloak/bin/kcadm.sh get clients -r volsung -q clientId=angular-frontend)
+            printf "%s\n" "$angular_client" | grep -q "angular-frontend"
+            for redirect_uri in \
+              https://volsung.example.test/ \
+              https://volsung.example.test/login \
+              https://volsung.example.test/acesso-negado \
+              https://volsung.example.test/dashboard \
+              https://volsung.example.test/trocar-senha \
+              'https://volsung.example.test/rh/admissoes/*'; do
+              printf "%s\n" "$angular_client" | grep -F "$redirect_uri" > /dev/null
+            done
             ldap_components=$(/opt/keycloak/bin/kcadm.sh get components -r volsung)
             printf "%s\n" "$ldap_components" | grep -q "\"providerId\" : \"ldap\""
             for mapper in username "first name" "last name" email roles; do
@@ -358,6 +372,8 @@ jobs:
             IFS="\"" read -r -a ldap_provider_parts <<< "$ldap_provider_line"
             ldap_provider_id="${ldap_provider_parts[3]}"
             test -n "$ldap_provider_id"
+            printf "%s\n" "$ldap_provider" | grep -q "\"editMode\" : \[ \"WRITABLE\" \]"
+            printf "%s\n" "$ldap_provider" | grep -q "\"usePasswordModifyExtendedOp\" : \[ \"true\" \]"
             /opt/keycloak/bin/kcadm.sh create \
               "user-storage/$ldap_provider_id/sync?action=triggerFullSync" -r volsung
             for username in usuario_funcionario usuario_gestor usuario_funcionario_rh usuario_gestor_rh usuario_admin; do
@@ -365,6 +381,39 @@ jobs:
                 | grep -q "\"username\" : \"$username\""
             done
           '
+          "${compose[@]}" exec -T -e LDAP_UPDATED_PASSWORD="$LDAP_UPDATED_PASSWORD" keycloak bash -ec '
+            /opt/keycloak/bin/kcadm.sh config credentials \
+              --server http://localhost:8080/auth \
+              --realm master \
+              --user "$KC_BOOTSTRAP_ADMIN_USERNAME" \
+              --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" > /dev/null
+            /opt/keycloak/bin/kcadm.sh set-password -r volsung \
+              --username usuario_funcionario \
+              --new-password "$LDAP_UPDATED_PASSWORD"
+          '
+          test_user_dn="uid=usuario_funcionario,ou=users,dc=volsung,dc=asgard-cloud,dc=net"
+          "${compose[@]}" exec -T openldap ldapwhoami -x \
+            -D "$test_user_dn" -w "$LDAP_UPDATED_PASSWORD" > /dev/null
+          if "${compose[@]}" exec -T openldap ldapwhoami -x \
+            -D "$test_user_dn" -w "$LDAP_SEED_PASSWORD" > /dev/null 2>&1; then
+            echo "senha LDAP anterior continuou válida após a alteração pelo Keycloak" >&2
+            exit 1
+          fi
+          password_attribute=$("${compose[@]}" exec -T openldap ldapsearch -x -LLL \
+            -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$LDAP_ADMIN_PASSWORD" \
+            -b "$test_user_dn" -s base '(objectClass=*)' userPassword)
+          if printf '%s\n' "$password_attribute" | grep -F "userPassword: $LDAP_UPDATED_PASSWORD" > /dev/null; then
+            echo "OpenLDAP armazenou senha atualizada em texto claro" >&2
+            exit 1
+          fi
+          bind_visible_password=$("${compose[@]}" exec -T openldap ldapsearch -x -LLL \
+            -D "cn=keycloak-bind,ou=services,dc=volsung,dc=asgard-cloud,dc=net" \
+            -w "$LDAP_KEYCLOAK_BIND_PASSWORD" \
+            -b "$test_user_dn" -s base '(objectClass=*)' userPassword)
+          if printf '%s\n' "$bind_visible_password" | grep -E '^userPassword:' > /dev/null; then
+            echo "conta de serviço do Keycloak leu hash de senha LDAP" >&2
+            exit 1
+          fi
 
   publish:
     name: Imagens — publicação no GHCR

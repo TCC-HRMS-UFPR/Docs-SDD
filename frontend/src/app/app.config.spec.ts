@@ -7,7 +7,7 @@ import {
   includeBearerTokenInterceptor,
 } from 'keycloak-angular';
 
-import { apiBearerCondition } from './app.config';
+import { apiBearerCondition, keycloakInitOptions } from './app.config';
 
 describe('interceptor OIDC', () => {
   const keycloak = {
@@ -46,5 +46,16 @@ describe('interceptor OIDC', () => {
     const externalRequest = httpTesting.expectOne('https://viacep.com.br/ws/80000000/json/');
     expect(externalRequest.request.headers.has('Authorization')).toBe(false);
     externalRequest.flush({});
+  });
+});
+
+describe('inicialização OIDC', () => {
+  it('usa check-sso por redirecionamento de primeira parte, sem iframes de terceiros', () => {
+    expect(keycloakInitOptions).toEqual({
+      onLoad: 'check-sso',
+      pkceMethod: 'S256',
+      checkLoginIframe: false,
+    });
+    expect(keycloakInitOptions).not.toHaveProperty('silentCheckSsoRedirectUri');
   });
 });

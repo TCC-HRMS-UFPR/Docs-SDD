@@ -10,7 +10,8 @@ pidfile     /run/slapd/slapd.pid
 argsfile    /run/slapd/slapd.args
 
 access to attrs=userPassword
-    by self write
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" =xw
+    by self =xw
     by anonymous auth
     by * none
 
