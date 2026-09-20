@@ -47,6 +47,13 @@ identidade concentrada no Keycloak. O realm é aplicado de forma declarativa e
 idempotente por `keycloak-config-cli`; o banco do Keycloak é separado do banco
 transacional do HRMS.
 
+As páginas de autenticação do realm usam o tema `volsung`, compilado com
+Keycloakify/Angular e Tailwind. O artefato JAR é incorporado durante o build da
+imagem `volsung-keycloak`; login, recuperação/troca de senha, ações obrigatórias
+e TOTP/2FA preservam os formulários e fluxos do Keycloak. O Admin Console não
+recebe esse tema e continua acessível somente pela origem administrativa sob
+Cloudflare Access.
+
 ## Segurança de borda e acessos internos
 
 A Cloudflare fica na frente da aplicação pública, protegendo o domínio com WAF e filtrando tráfego antes que ele alcance a VPS. A origem continua protegida pelo firewall da VPS e pelas regras do Ubuntu.
@@ -81,7 +88,8 @@ O runner online do GitHub Actions executa o trabalho de integração:
 1. Faz o checkout do código.
 2. Executa scanner de segredos, testes do frontend e do backend com
    credenciais efêmeras.
-3. Gera as imagens Docker e valida OpenLDAP, Compose e a importação idempotente
+3. Gera as imagens Docker — inclusive `volsung-keycloak`, que contém o JAR do
+   tema de autenticação — e valida OpenLDAP, Compose e a importação idempotente
    do realm Keycloak.
 4. Publica as imagens no GitHub Container Registry (GHCR).
 
@@ -112,7 +120,7 @@ Com isso, o build acontece no GitHub Actions e a VPS recebe imagens já testadas
 | Nginx | Entrada HTTP(S), frontend Angular e proxy para a API |
 | Angular | Interface web do Volsung |
 | Spring Boot | API e regras de negócio do HRMS |
-| Keycloak | Login, tokens e controle de acesso |
+| Keycloak | Login, tokens, controle de acesso e tema de autenticação Volsung |
 | OpenLDAP | Diretório de usuários e grupos |
 | PostgreSQL | Dados transacionais do Volsung |
 | Docker Compose | Execução e organização dos serviços |

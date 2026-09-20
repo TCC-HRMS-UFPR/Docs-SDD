@@ -13,3 +13,26 @@ docker compose --env-file .env run --rm keycloak-config-cli
 ```
 
 O comando deve terminar com sucesso em duas execuções consecutivas. Não inclua `--remove-orphans`, `down -v` ou qualquer remoção de volume nesse procedimento.
+
+## Tema de autenticação
+
+O tema `volsung` personaliza exclusivamente as páginas do tipo `login`: login,
+erros, recuperação e atualização de senha, ações obrigatórias e fluxos TOTP/2FA.
+Ele não altera o Admin Console, o Account Console ou os e-mails.
+
+As fontes ficam em `theme/` como um subprojeto Angular isolado. O Keycloakify
+gera um JAR, e o `Dockerfile` o incorpora em
+`/opt/keycloak/providers/volsung-keycloak-theme.jar` durante o build da imagem
+`volsung-keycloak`. A imagem é a única forma de entrega do tema: não monte um
+JAR ou diretório de providers gravável na VPS.
+
+Para validar a imagem localmente, com Docker disponível:
+
+```sh
+docker build -t volsung-keycloak:local identity/keycloak
+```
+
+O `loginTheme` é declarado em `config/volsung-realm.json` e aplicado pelo
+`keycloak-config-cli` depois que o Keycloak saudável já carregou o provider.
+O rollback é feito com a tag SHA anterior da imagem, sem remover volumes ou
+alterar dados/credenciais.

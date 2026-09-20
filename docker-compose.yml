@@ -58,8 +58,11 @@ services:
       start_period: 15s
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.1.0@sha256:c0675d484530e65446f38b28ea2e7854915c33afb0de5356899794410caf03be
-    command: ["start"]
+    build:
+      context: ./identity/keycloak
+      dockerfile: Dockerfile
+    image: volsung-keycloak:local
+    command: ["start", "--optimized"]
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://postgres-keycloak:5432/${KEYCLOAK_POSTGRES_DB:-keycloak}

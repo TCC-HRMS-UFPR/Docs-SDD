@@ -2,6 +2,7 @@
   "realm": "volsung",
   "enabled": true,
   "displayName": "Volsung HRMS",
+  "loginTheme": "volsung",
   "sslRequired": "external",
   "registrationAllowed": false,
   "registrationEmailAsUsername": false,

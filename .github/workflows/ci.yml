@@ -143,6 +143,20 @@ jobs:
       - name: Validar proteção de framing do Keycloak
         shell: bash
         run: frontend/nginx/verify-keycloak-frame-ancestors.sh "volsung-frontend:ci-${{ github.sha }}"
+      - name: Buildar Keycloak com tema Volsung
+        uses: docker/build-push-action@v7
+        with:
+          context: ./identity/keycloak
+          file: ./identity/keycloak/Dockerfile
+          push: false
+          load: true
+          tags: volsung-keycloak:ci-${{ github.sha }}
+      - name: Verificar provider do tema na imagem Keycloak
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --entrypoint bash "volsung-keycloak:ci-${{ github.sha }}" -ec \
+            'test -f /opt/keycloak/providers/volsung-keycloak-theme.jar'
       - name: Buildar OpenLDAP
         uses: docker/build-push-action@v7
         with:
@@ -351,6 +365,18 @@ jobs:
               --realm master \
               --user "$KC_BOOTSTRAP_ADMIN_USERNAME" \
               --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" > /dev/null
+            test -f /opt/keycloak/providers/volsung-keycloak-theme.jar
+            realm=$(/opt/keycloak/bin/kcadm.sh get realms/volsung)
+            printf "%s\n" "$realm" | grep -q "\"loginTheme\" : \"volsung\""
+            fetch_keycloak_resource() {
+              exec 3<>/dev/tcp/127.0.0.1/8080
+              printf "GET %s HTTP/1.0\r\nHost: volsung.example.test\r\nConnection: close\r\n\r\n" "$1" >&3
+              cat <&3
+            }
+            login_page=$(fetch_keycloak_resource \
+              "/auth/realms/volsung/protocol/openid-connect/auth?client_id=angular-frontend&redirect_uri=https%3A%2F%2Fvolsung.example.test%2F&response_type=code&scope=openid&code_challenge=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code_challenge_method=S256")
+            printf "%s" "$login_page" | grep -Eq "HTTP/1.[01] 200"
+            printf "%s" "$login_page" | grep -a -Eq "src=\"/auth/resources/[^\"]+/login/volsung/dist/assets/index-[^\"]+\\.js\""
             angular_client=$(/opt/keycloak/bin/kcadm.sh get clients -r volsung -q clientId=angular-frontend)
             printf "%s\n" "$angular_client" | grep -q "angular-frontend"
             for redirect_uri in \
@@ -461,6 +487,16 @@ jobs:
           file: ./frontend/Dockerfile
           push: true
           tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-frontend:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Publicar Keycloak com tema Volsung
+        uses: docker/build-push-action@v7
+        with:
+          context: ./identity/keycloak
+          file: ./identity/keycloak/Dockerfile
+          push: true
+          tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-keycloak:sha-${{ github.sha }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

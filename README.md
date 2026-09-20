@@ -47,6 +47,7 @@ O detalhamento das responsabilidades, fluxos de autenticação e operação est�
 ```text
 ├── backend/                 # API Spring Boot
 ├── frontend/                # Aplicação Angular
+├── identity/keycloak/       # Realm como código e tema de autenticação
 ├── doc/modelagem/           # Requisitos, histórias de usuário e diagramas
 ├── ARCHITECTURE.md          # Arquitetura e diretrizes operacionais
 ├── CONTRIBUTORS.md          # Pessoas colaboradoras

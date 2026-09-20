@@ -1,0 +1,9 @@
+.git
+.gitignore
+README.md
+config
+theme/node_modules
+theme/dist
+theme/dist_keycloak
+theme/coverage
+
