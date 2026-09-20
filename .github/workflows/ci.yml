@@ -348,8 +348,22 @@ jobs:
               --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" > /dev/null
             /opt/keycloak/bin/kcadm.sh get clients -r volsung -q clientId=angular-frontend \
               | grep -q "angular-frontend"
-            /opt/keycloak/bin/kcadm.sh get components -r volsung \
-              | grep -q "ldap"
+            ldap_components=$(/opt/keycloak/bin/kcadm.sh get components -r volsung)
+            printf "%s\n" "$ldap_components" | grep -q "\"providerId\" : \"ldap\""
+            for mapper in username "first name" "last name" email roles; do
+              printf "%s\n" "$ldap_components" | grep -q "\"name\" : \"$mapper\""
+            done
+            ldap_provider=$(/opt/keycloak/bin/kcadm.sh get components -r volsung -q name=openldap)
+            ldap_provider_line=$(printf "%s\n" "$ldap_provider" | grep -m 1 "\"id\" :")
+            IFS="\"" read -r -a ldap_provider_parts <<< "$ldap_provider_line"
+            ldap_provider_id="${ldap_provider_parts[3]}"
+            test -n "$ldap_provider_id"
+            /opt/keycloak/bin/kcadm.sh create \
+              "user-storage/$ldap_provider_id/sync?action=triggerFullSync" -r volsung
+            for username in usuario_funcionario usuario_gestor usuario_funcionario_rh usuario_gestor_rh usuario_admin; do
+              /opt/keycloak/bin/kcadm.sh get users -r volsung -q username="$username" \
+                | grep -q "\"username\" : \"$username\""
+            done
           '
 
   publish:
