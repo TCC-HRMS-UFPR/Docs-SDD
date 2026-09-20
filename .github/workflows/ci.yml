@@ -23,7 +23,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Procurar segredos versionados
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
@@ -124,16 +124,16 @@ jobs:
       - name: Obter código
         uses: actions/checkout@v6
       - name: Configurar Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
       - name: Buildar backend
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./backend/Dockerfile
           push: false
           tags: volsung-backend:ci-${{ github.sha }}
       - name: Buildar frontend
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
@@ -144,7 +144,7 @@ jobs:
         shell: bash
         run: frontend/nginx/verify-keycloak-frame-ancestors.sh "volsung-frontend:ci-${{ github.sha }}"
       - name: Buildar OpenLDAP
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./infra/openldap
           file: ./infra/openldap/Dockerfile.dev
@@ -427,7 +427,7 @@ jobs:
       - name: Obter código
         uses: actions/checkout@v6
       - name: Configurar Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
       - name: Normalizar namespace do GHCR
         id: ghcr_namespace
         shell: bash
@@ -439,13 +439,13 @@ jobs:
           [[ "$namespace" =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]]
           printf 'value=%s\n' "$namespace" >> "$GITHUB_OUTPUT"
       - name: Autenticar no GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publicar backend
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./backend
           file: ./backend/Dockerfile
@@ -455,7 +455,7 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
       - name: Publicar frontend
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
@@ -465,7 +465,7 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
       - name: Publicar OpenLDAP
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: ./infra/openldap
           file: ./infra/openldap/Dockerfile.dev
