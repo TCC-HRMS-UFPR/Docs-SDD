@@ -1,17 +1,15 @@
 import { Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { AsyncPipe } from '@angular/common';
 import { AuthService } from '../../core/services/auth.service';
-import { SidebarComponent } from '../../layout/sidebar/sidebar'; 
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, SidebarComponent], 
+  imports: [AsyncPipe],
   templateUrl: './home.html'
 })
 export class HomeComponent {
   private authService = inject(AuthService);
-  
-  currentRole$ = this.authService.role$;
-  
+
+  readonly role$ = this.authService.role$;
 }

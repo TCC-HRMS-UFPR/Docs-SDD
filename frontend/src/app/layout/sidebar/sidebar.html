@@ -1,34 +1,20 @@
 <aside class="w-64 bg-slate-900 text-white flex flex-col h-full">
-  <div class="p-6 font-bold text-xl flex items-center gap-2 border-b border-slate-800">
-    <span class="bg-blue-600 text-white p-1 rounded">💼</span> HRMS
+  <div class="p-6 font-bold text-xl border-b border-slate-800">
+    <span class="bg-blue-600 text-white p-1 rounded">HRMS</span>
   </div>
-  
+
   <nav class="flex-1 p-4 space-y-2 overflow-y-auto">
-    <div class="text-xs font-semibold text-slate-500 mb-2 mt-4 uppercase">Geral</div>
-    <a href="javascript:void(0)" class="block px-4 py-2 rounded-lg bg-blue-600 text-white">Página Inicial</a>
-    <a href="javascript:void(0)" class="block px-4 py-2 rounded-lg hover:bg-slate-800 text-slate-300">Meus Holerites</a>
-    <a href="javascript:void(0)" class="block px-4 py-2 rounded-lg hover:bg-slate-800 text-slate-300">Meu Contrato</a>
-    <a routerLink="/trocar-senha" routerLinkActive="bg-blue-600 text-white" class="block px-4 py-2 rounded-lg hover:bg-slate-800 text-slate-300">Trocar senha</a>
-    
-    <!-- Gestor/Gestor RH -->
-    @if ((currentRole$ | async) === 'Perfil Gestor' || (currentRole$ | async) === 'Perfil Gestor de RH') {
-      <div class="text-xs font-semibold text-slate-500 mb-2 mt-6 uppercase">Gestão</div>
-      <a href="javascript:void(0)" class="block px-4 py-2 rounded-lg hover:bg-slate-800 text-slate-300">Aprovar Férias</a>
-    }
-    
-    <!-- Funcionário ou gestor RH -->
-    @if ((currentRole$ | async) === 'Funcionário de RH' || (currentRole$ | async) === 'Perfil Gestor de RH') {
-      <div class="text-xs font-semibold text-slate-500 mb-2 mt-6 uppercase">Operações RH</div>
-      <a href="javascript:void(0)" class="block px-4 py-2 rounded-lg hover:bg-slate-800 text-slate-300">Funcionários</a>
-      <a href="javascript:void(0)" class="block px-4 py-2 rounded-lg hover:bg-slate-800 text-slate-300">Folha de Pagamento</a>
+    @if (secoes$ | async; as secoes) {
+      @for (secao of secoes; track secao.titulo) {
+        <div class="text-xs font-semibold text-slate-500 mb-2 mt-4 uppercase">{{ secao.titulo }}</div>
+        @for (item of secao.itens; track item.rota) {
+          <a [routerLink]="item.rota" routerLinkActive="bg-blue-600 text-white"
+            class="block px-4 py-2 rounded-lg hover:bg-slate-800 text-slate-300">{{ item.rotulo }}</a>
+        }
+      }
     }
 
-    <!-- Mostra para gestor RH -->
-    @if ((currentRole$ | async) === 'Perfil Gestor de RH') {
-      <div class="text-xs font-semibold text-slate-500 mb-2 mt-6 uppercase">Administração</div>
-      <a href="javascript:void(0)" class="block px-4 py-2 rounded-lg hover:bg-slate-800 text-slate-300">Configurações</a>
-    }
-
-    <button type="button" (click)="sair()" class="w-full text-left block px-4 py-2 rounded-lg hover:bg-slate-800 text-slate-300">Sair</button>
+    <button type="button" (click)="sair()"
+      class="w-full text-left block px-4 py-2 rounded-lg hover:bg-slate-800 text-slate-300 mt-6">Sair</button>
   </nav>
 </aside>
