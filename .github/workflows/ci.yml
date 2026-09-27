@@ -452,9 +452,17 @@ jobs:
           '
           test_user_dn="uid=usuario_funcionario,ou=users,dc=volsung,dc=asgard-cloud,dc=net"
           provisioned_user_dn="uid=colaborador-ci-999,ou=users,dc=volsung,dc=asgard-cloud,dc=net"
-          provisioned_identity=$("${compose[@]}" exec -T openldap ldapsearch -x -LLL \
-            -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$LDAP_ADMIN_PASSWORD" \
-            -b "$provisioned_user_dn" -s base '(objectClass=*)' uid cn sn mail)
+          provisioned_identity=""
+          for attempt in $(seq 1 10); do
+            if provisioned_identity=$("${compose[@]}" exec -T openldap ldapsearch -x -LLL \
+              -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$LDAP_ADMIN_PASSWORD" \
+              -b "$provisioned_user_dn" -s base '(objectClass=*)' uid cn sn mail 2>/dev/null); then
+              break
+            fi
+            [ "$attempt" -eq 10 ] || sleep 1
+          done
+          [ -n "$provisioned_identity" ] \
+            || { echo "identidade criada no Keycloak não foi materializada no LDAP" >&2; exit 1; }
           printf '%s\n' "$provisioned_identity" | grep -Fx 'uid: colaborador-ci-999' > /dev/null
           printf '%s\n' "$provisioned_identity" \
             | grep -Fx 'mail: colaborador-ci-999@volsung.asgard-cloud.net' > /dev/null
