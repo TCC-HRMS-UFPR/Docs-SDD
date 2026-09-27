@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -23,14 +24,20 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "contratos_trabalho")
+@Table(
+        name = "contratos_trabalho",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_contratos_trabalho_matricula",
+                columnNames = "matricula"
+        )
+)
 public class ContratoTrabalho {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 40)
+    @Column(length = 40)
     private String matricula;
 
     @Enumerated(EnumType.STRING)
@@ -66,4 +73,38 @@ public class ContratoTrabalho {
 
     @OneToMany(mappedBy = "contrato")
     private final List<AlteracaoContratual> alteracoes = new ArrayList<>();
+
+    public void salvarComoRascunho(
+            TipoContrato tipoContrato,
+            LocalDate dataAdmissao,
+            LocalDate dataTerminoPrevista,
+            BigDecimal remuneracaoAtual,
+            Boolean clausulaAssecuratoria,
+            Colaborador colaborador,
+            Cargo cargo,
+            Departamento departamento,
+            JornadaTrabalho jornadaTrabalho
+    ) {
+        this.tipoContrato = tipoContrato;
+        this.dataAdmissao = dataAdmissao;
+        this.dataTerminoPrevista = dataTerminoPrevista;
+        this.remuneracaoAtual = remuneracaoAtual;
+        this.clausulaAssecuratoria = clausulaAssecuratoria;
+        this.colaborador = colaborador;
+        this.cargo = cargo;
+        this.departamento = departamento;
+        this.jornadaTrabalho = jornadaTrabalho;
+        this.status = StatusContrato.EM_ADMISSAO;
+    }
+
+    public void efetivar(String matricula) {
+        this.matricula = matricula;
+        this.status = StatusContrato.ATIVO;
+    }
+
+    public void cancelarRascunho() {
+        if (this.status == StatusContrato.EM_ADMISSAO) {
+            this.status = StatusContrato.CANCELADO;
+        }
+    }
 }

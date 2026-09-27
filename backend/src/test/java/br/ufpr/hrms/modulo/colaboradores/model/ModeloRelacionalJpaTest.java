@@ -71,10 +71,16 @@ class ModeloRelacionalJpaTest {
     void persistsTheStructuralHierarchyAndTheFutureAdmissionRelations() {
         Empresa empresa = empresaRepository.saveAndFlush(empresa());
         Estabelecimento estabelecimento = estabelecimentoRepository.saveAndFlush(estabelecimento(empresa));
-        Departamento departamento = departamentoRepository.saveAndFlush(departamento(estabelecimento));
+        Colaborador colaborador = colaboradorRepository.saveAndFlush(colaborador());
+        Departamento departamentoRaiz = departamentoRepository.saveAndFlush(departamento(estabelecimento));
+        departamentoRaiz.setGestorResponsavel(colaborador);
+        departamentoRaiz = departamentoRepository.saveAndFlush(departamentoRaiz);
+        Departamento departamento = departamento(estabelecimento);
+        departamento.setDepartamentoPai(departamentoRaiz);
+        departamento.setGestorResponsavel(colaborador);
+        departamento = departamentoRepository.saveAndFlush(departamento);
         Cargo cargo = cargoRepository.saveAndFlush(cargo());
         JornadaTrabalho jornada = jornadaRepository.saveAndFlush(jornada());
-        Colaborador colaborador = colaboradorRepository.saveAndFlush(colaborador());
 
         ContratoTrabalho contrato = contratoRepository.saveAndFlush(
                 contrato(colaborador, cargo, departamento, jornada));
@@ -100,6 +106,10 @@ class ModeloRelacionalJpaTest {
         assertThat(contratoRecuperado.getCargo().getId()).isEqualTo(cargo.getId());
         assertThat(contratoRecuperado.getDepartamento().getEstabelecimento().getEmpresa().getId())
                 .isEqualTo(empresa.getId());
+        assertThat(contratoRecuperado.getDepartamento().getDepartamentoPai().getId())
+                .isEqualTo(departamentoRaiz.getId());
+        assertThat(contratoRecuperado.getDepartamento().getGestorResponsavel().getId())
+                .isEqualTo(colaborador.getId());
         assertThat(contratoRecuperado.getJornadaTrabalho().getId()).isEqualTo(jornada.getId());
         assertThat(dependenteRecuperado.getColaborador().getId()).isEqualTo(colaborador.getId());
         assertThat(alteracaoRecuperada.getContrato().getId()).isEqualTo(contrato.getId());

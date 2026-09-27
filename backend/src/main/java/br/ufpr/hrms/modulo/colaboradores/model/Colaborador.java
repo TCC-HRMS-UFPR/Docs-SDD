@@ -21,10 +21,16 @@ import lombok.NoArgsConstructor;
 @Entity
 @Table(
         name = "colaboradores",
-        uniqueConstraints = @jakarta.persistence.UniqueConstraint(
-                name = "uk_colaboradores_cpf",
-                columnNames = "cpf"
-        )
+        uniqueConstraints = {
+                @jakarta.persistence.UniqueConstraint(
+                        name = "uk_colaboradores_cpf",
+                        columnNames = "cpf"
+                ),
+                @jakarta.persistence.UniqueConstraint(
+                        name = "uk_colaboradores_email_corporativo",
+                        columnNames = "email_corporativo"
+                )
+        }
 )
 public class Colaborador {
 
@@ -70,6 +76,9 @@ public class Colaborador {
     @Column(nullable = false, length = 2)
     private String uf;
 
+    @Column(name = "email_corporativo", length = 254)
+    private String emailCorporativo;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
     private StatusColaborador status;
@@ -111,5 +120,41 @@ public class Colaborador {
 
     public void marcarComoCancelada() {
         this.status = StatusColaborador.CANCELADA;
+    }
+
+    public void efetivar() {
+        this.status = StatusColaborador.ATIVO;
+    }
+
+    public void definirEmailCorporativo(String emailCorporativo) {
+        this.emailCorporativo = emailCorporativo;
+    }
+
+    public void reiniciarAdmissao(
+            String nomeCompleto,
+            LocalDate dataNascimento,
+            Sexo sexo,
+            EstadoCivil estadoCivil,
+            String cep,
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String uf
+    ) {
+        this.nomeCompleto = nomeCompleto;
+        this.dataNascimento = dataNascimento;
+        this.sexo = sexo;
+        this.estadoCivil = estadoCivil;
+        this.cep = cep;
+        this.logradouro = logradouro;
+        this.numero = numero;
+        this.complemento = complemento;
+        this.bairro = bairro;
+        this.cidade = cidade;
+        this.uf = uf;
+        this.emailCorporativo = null;
+        this.status = StatusColaborador.ADMISSAO_EM_ANDAMENTO;
     }
 }
