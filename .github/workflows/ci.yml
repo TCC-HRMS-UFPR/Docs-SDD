@@ -402,14 +402,9 @@ jobs:
             printf "%s\n" "$ldap_provider" | grep -q "\"editMode\" : \[ \"WRITABLE\" \]"
             printf "%s\n" "$ldap_provider" | grep -q "\"syncRegistrations\" : \[ \"true\" \]"
             printf "%s\n" "$ldap_provider" | grep -q "\"usePasswordModifyExtendedOp\" : \[ \"true\" \]"
-            printf "%s\n" "$ldap_components" | jq -e '
-              [
-                .[]
-                | select(.name == "roles" and .providerId == "group-ldap-mapper")
-                | .config.mode[]?
-              ]
-              | index("LDAP_ONLY") != null
-            ' > /dev/null
+            ldap_roles_mapper=$(/opt/keycloak/bin/kcadm.sh get components -r volsung -q name=roles)
+            printf "%s\n" "$ldap_roles_mapper" | grep -q '"providerId" : "group-ldap-mapper"'
+            printf "%s\n" "$ldap_roles_mapper" | grep -q '"mode" : \[ "LDAP_ONLY" \]'
             /opt/keycloak/bin/kcadm.sh create \
               "user-storage/$ldap_provider_id/sync?action=triggerFullSync" -r volsung
             for username in usuario_funcionario usuario_gestor usuario_funcionario_rh usuario_gestor_rh usuario_admin; do
