@@ -1,9 +1,17 @@
 package br.ufpr.hrms.config;
 
 import br.ufpr.hrms.exception.FaixaSalarialInvalidaException;
+import br.ufpr.hrms.exception.HierarquiaDepartamentoInvalidaException;
 import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
 import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoCancelavelException;
+import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoEditavelException;
+import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoEfetivavelException;
+import br.ufpr.hrms.modulo.admissao.exception.ContratoAdmissaoInvalidoException;
 import br.ufpr.hrms.modulo.admissao.exception.CpfJaCadastradoException;
+import br.ufpr.hrms.modulo.admissao.exception.DependentesDuplicadosException;
+import br.ufpr.hrms.modulo.admissao.exception.EmailCorporativoJaCadastradoException;
+import br.ufpr.hrms.modulo.admissao.exception.ProvisionamentoIdentidadeException;
+import br.ufpr.hrms.modulo.colaboradores.exception.CargoComContratoAtivoException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -20,9 +28,21 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 
+    @ExceptionHandler(EmailCorporativoJaCadastradoException.class)
+    public ResponseEntity<ProblemDetail> handleEmailCorporativoJaCadastrado(EmailCorporativoJaCadastradoException exception) {
+        return problem(HttpStatus.CONFLICT, "E-mail corporativo já cadastrado", exception.getMessage());
+    }
+
     @ExceptionHandler(FaixaSalarialInvalidaException.class)
     public ResponseEntity<ProblemDetail> handleFaixaSalarialInvalida(FaixaSalarialInvalidaException exception) {
         return problem(HttpStatus.BAD_REQUEST, "Faixa salarial inválida", exception.getMessage());
+    }
+
+    @ExceptionHandler(HierarquiaDepartamentoInvalidaException.class)
+    public ResponseEntity<ProblemDetail> handleHierarquiaDepartamentoInvalida(
+            HierarquiaDepartamentoInvalidaException exception
+    ) {
+        return problem(HttpStatus.BAD_REQUEST, "Hierarquia de departamentos inválida", exception.getMessage());
     }
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)
@@ -33,6 +53,36 @@ public class ApiExceptionHandler {
     @ExceptionHandler(AdmissaoNaoCancelavelException.class)
     public ResponseEntity<ProblemDetail> handleAdmissaoNaoCancelavel(AdmissaoNaoCancelavelException exception) {
         return problem(HttpStatus.CONFLICT, "Admissão não pode ser cancelada", exception.getMessage());
+    }
+
+    @ExceptionHandler(AdmissaoNaoEditavelException.class)
+    public ResponseEntity<ProblemDetail> handleAdmissaoNaoEditavel(AdmissaoNaoEditavelException exception) {
+        return problem(HttpStatus.CONFLICT, "Admissão não pode ser alterada", exception.getMessage());
+    }
+
+    @ExceptionHandler(AdmissaoNaoEfetivavelException.class)
+    public ResponseEntity<ProblemDetail> handleAdmissaoNaoEfetivavel(AdmissaoNaoEfetivavelException exception) {
+        return problem(HttpStatus.CONFLICT, "Admissão não pode ser efetivada", exception.getMessage());
+    }
+
+    @ExceptionHandler(ContratoAdmissaoInvalidoException.class)
+    public ResponseEntity<ProblemDetail> handleContratoAdmissaoInvalido(ContratoAdmissaoInvalidoException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Contrato de admissão inválido", exception.getMessage());
+    }
+
+    @ExceptionHandler(ProvisionamentoIdentidadeException.class)
+    public ResponseEntity<ProblemDetail> handleProvisionamentoIdentidade(ProvisionamentoIdentidadeException exception) {
+        return problem(HttpStatus.BAD_GATEWAY, "Provisionamento de identidade indisponível", exception.getMessage());
+    }
+
+    @ExceptionHandler(CargoComContratoAtivoException.class)
+    public ResponseEntity<ProblemDetail> handleCargoComContratoAtivo(CargoComContratoAtivoException exception) {
+        return problem(HttpStatus.CONFLICT, "Cargo possui contratos ativos", exception.getMessage());
+    }
+
+    @ExceptionHandler(DependentesDuplicadosException.class)
+    public ResponseEntity<ProblemDetail> handleDependentesDuplicados(DependentesDuplicadosException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Dependentes duplicados", exception.getMessage());
     }
 
     private ResponseEntity<ProblemDetail> problem(HttpStatus status, String title, String detail) {
