@@ -33,12 +33,39 @@ access to dn.exact="${LDAP_ROOTDN}" attrs=entry,objectClass,entryUUID
 access to dn.base="${LDAP_BASE_DN}" attrs=entry
     by * read
 
-access to dn.subtree="ou=users,${LDAP_BASE_DN}" attrs=entry,objectClass,uid,cn,sn,mail,employeeType,entryUUID
+access to dn.base="ou=users,${LDAP_BASE_DN}" attrs=children
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" write
+    by * none
+
+access to dn.base="ou=users,${LDAP_BASE_DN}" attrs=entry,objectClass
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" read
+    by * none
+
+# A conta de serviço do Keycloak pode criar e manter a projeção mínima de
+# identidade. Ela não lê `userPassword`: a alteração de senha usa a ACL
+# específica acima, com acesso somente de comparação/escrita.
+access to dn.onelevel="ou=users,${LDAP_BASE_DN}" attrs=entry,objectClass,uid,cn,sn,mail,employeeType
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" write
+    by self read
+    by * none
+
+access to dn.onelevel="ou=users,${LDAP_BASE_DN}" attrs=entryUUID
     by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" read
     by self read
     by * none
 
-access to dn.subtree="ou=roles,${LDAP_BASE_DN}" attrs=entry,objectClass,cn,member
+# Os grupos de perfil são pré-criados pelo diretório. O Keycloak só pode
+# alterar a associação de membros; nomes e estrutura dos grupos continuam
+# protegidos da conta de serviço.
+access to dn.base="ou=roles,${LDAP_BASE_DN}" attrs=entry,objectClass
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" read
+    by * none
+
+access to dn.onelevel="ou=roles,${LDAP_BASE_DN}" attrs=member
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" write
+    by * none
+
+access to dn.onelevel="ou=roles,${LDAP_BASE_DN}" attrs=entry,objectClass,cn
     by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" read
     by * none
 
