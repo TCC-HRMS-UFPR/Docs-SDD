@@ -45,6 +45,18 @@ export const routes: Routes = [
   { path: 'login', component: LoginComponent },
   { path: 'acesso-negado', component: AcessoNegadoComponent, canActivate: [authGuard] },
 
+  // Admissão funcional (vinda da main), mantida fora do layout com painel
+  {
+    path: 'rh/admissoes/nova',
+    component: AdmissaoDadosPessoaisComponent,
+    canActivate: [authGuard, rhAccessGuard],
+  },
+  {
+    path: 'rh/admissoes/:id/dependentes',
+    component: AdmissaoDependentesComponent,
+    canActivate: [authGuard, rhAccessGuard],
+  },
+
   {
     path: '',
     component: PainelLayoutComponent,
@@ -53,18 +65,6 @@ export const routes: Routes = [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: 'dashboard', component: HomeComponent },
       { path: 'trocar-senha', component: TrocarSenhaComponent },
-
-      // Admissão funcional (vinda da main)
-      {
-        path: 'rh/admissoes/nova',
-        component: AdmissaoDadosPessoaisComponent,
-        canActivate: [authGuard, rhAccessGuard],
-      },
-      {
-        path: 'rh/admissoes/:id/dependentes',
-        component: AdmissaoDependentesComponent,
-        canActivate: [authGuard, rhAccessGuard],
-      },
 
       // Telas comuns a todo mundo logado
       { path: 'funcionario/cadastro', component: MeuCadastroComponent },
