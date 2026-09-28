@@ -26,6 +26,7 @@ describe('rotas de admissão', () => {
           provide: AuthService,
           useValue: {
             role$: of('Funcionário de RH'),
+            perfisEfetivos$: of(['FUNCIONARIO_RH']),
             logout: () => undefined,
             login: () => Promise.resolve(),
           },

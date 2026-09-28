@@ -6,14 +6,13 @@ import { CardModule } from 'primeng/card';
 import { TagModule } from 'primeng/tag';
 import { AuthService } from '../../core/services/auth.service';
 import { ApiStatusService } from '../../core/services/api-status.service';
-import { SidebarComponent } from '../../layout/sidebar/sidebar';
 
 type ApiConnectionState = 'loading' | 'online' | 'offline';
 
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, ButtonModule, CardModule, TagModule, SidebarComponent],
+  imports: [CommonModule, ButtonModule, CardModule, TagModule],
   templateUrl: './home.html',
 })
 export class HomeComponent implements OnInit {

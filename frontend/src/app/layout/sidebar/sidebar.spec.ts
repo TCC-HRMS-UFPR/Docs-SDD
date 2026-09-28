@@ -14,7 +14,7 @@ describe('SidebarComponent', () => {
       imports: [SidebarComponent],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { role$: of(''), logout: vi.fn() } },
+        { provide: AuthService, useValue: { role$: of(''), perfisEfetivos$: of([]), logout: vi.fn() } },
       ]
     })
     .compileComponents();

@@ -24,7 +24,7 @@ describe('AdmissaoDadosPessoaisComponent', () => {
         provideHttpClientTesting(),
         providePrimeNG({ theme: { preset: Aura } }),
         provideRouter([{ path: 'dashboard', component: DashboardStubComponent }]),
-        { provide: AuthService, useValue: { role$: of(''), logout: vi.fn() } },
+        { provide: AuthService, useValue: { role$: of(''), perfisEfetivos$: of([]), logout: vi.fn() } },
       ],
     }).compileComponents();
 

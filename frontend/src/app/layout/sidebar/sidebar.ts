@@ -1,7 +1,9 @@
 import { Component, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
 import { RouterLink, RouterLinkActive } from '@angular/router';
+import { map } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
+import { filtrarMenu } from '../../core/navigation/menu';
 
 @Component({
   selector: 'app-sidebar',
@@ -11,7 +13,10 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class SidebarComponent {
   private authService = inject(AuthService);
-  currentRole$ = this.authService.role$;
+
+  readonly secoes$ = this.authService.perfisEfetivos$.pipe(
+    map((perfis) => filtrarMenu(perfis))
+  );
 
   sair(): void {
     void this.authService.logout();
