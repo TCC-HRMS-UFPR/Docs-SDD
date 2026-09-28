@@ -4,8 +4,11 @@ import br.ufpr.hrms.modulo.colaboradores.DTO.CargoDTO;
 import br.ufpr.hrms.modulo.colaboradores.DTO.CargoMapper;
 import br.ufpr.hrms.exception.FaixaSalarialInvalidaException;
 import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
+import br.ufpr.hrms.modulo.colaboradores.exception.CargoComContratoAtivoException;
 import br.ufpr.hrms.modulo.colaboradores.model.Cargo;
+import br.ufpr.hrms.modulo.colaboradores.model.StatusContrato;
 import br.ufpr.hrms.modulo.colaboradores.repository.CargoRepository;
+import br.ufpr.hrms.modulo.colaboradores.repository.ContratoTrabalhoRepository;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -14,10 +17,16 @@ import java.util.stream.Collectors;
 public class CargoService {
 
     private final CargoRepository repository;
+    private final ContratoTrabalhoRepository contratoTrabalhoRepository;
     private final CargoMapper mapper;
 
-    public CargoService(CargoRepository repository, CargoMapper mapper) {
+    public CargoService(
+            CargoRepository repository,
+            ContratoTrabalhoRepository contratoTrabalhoRepository,
+            CargoMapper mapper
+    ) {
         this.repository = repository;
+        this.contratoTrabalhoRepository = contratoTrabalhoRepository;
         this.mapper = mapper;
     }
 
@@ -48,6 +57,11 @@ public class CargoService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Cargo"));
 
         validarFaixaSalarial(dto);
+        if (Boolean.TRUE.equals(cargoExistente.getAtivo())
+                && !Boolean.TRUE.equals(dto.ativo())
+                && contratoTrabalhoRepository.existsByCargoIdAndStatus(id, StatusContrato.ATIVO)) {
+            throw new CargoComContratoAtivoException();
+        }
         cargoExistente.setTitulo(dto.titulo());
         cargoExistente.setCbo(dto.cbo());
         cargoExistente.setPisoSalarial(dto.pisoSalarial());

@@ -19,7 +19,7 @@
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
-  "loginWithEmailAllowed": false,
+  "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "eventsEnabled": false,
   "adminEventsEnabled": false,
@@ -87,6 +87,24 @@
       "fullScopeAllowed": false,
       "redirectUris": [],
       "webOrigins": []
+    },
+    {
+      "clientId": "hrms-admission-service",
+      "name": "HRMS admission provisioning service",
+      "description": "Conta técnica restrita ao provisionamento de admissões",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "fullScopeAllowed": false,
+      "secret": "$(env:KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET)",
+      "redirectUris": [],
+      "webOrigins": []
     }
   ],
   "roles": {
@@ -112,6 +130,12 @@
           "ADMIN"
         ]
       }
+    ],
+    "realm-management": [
+      {
+        "client": "hrms-admission-service",
+        "roles": ["manage-users"]
+      }
     ]
   },
   "groups": [
@@ -124,25 +148,34 @@
     {
       "name": "GESTOR",
       "clientRoles": {
-        "spring-backend": ["GESTOR"]
+        "spring-backend": ["FUNCIONARIO", "GESTOR"]
       }
     },
     {
       "name": "FUNCIONARIO_RH",
       "clientRoles": {
-        "spring-backend": ["FUNCIONARIO_RH"]
+        "spring-backend": ["FUNCIONARIO", "FUNCIONARIO_RH"]
       }
     },
     {
       "name": "GESTOR_RH",
       "clientRoles": {
-        "spring-backend": ["GESTOR_RH"]
+        "spring-backend": ["FUNCIONARIO", "GESTOR", "FUNCIONARIO_RH", "GESTOR_RH"]
       }
     },
     {
       "name": "ADMIN",
       "clientRoles": {
         "spring-backend": ["ADMIN"]
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "service-account-hrms-admission-service",
+      "enabled": true,
+      "clientRoles": {
+        "realm-management": ["manage-users"]
       }
     }
   ],
@@ -159,7 +192,7 @@
           "cachePolicy": ["DEFAULT"],
           "batchSizeForSync": ["1000"],
           "editMode": ["WRITABLE"],
-          "syncRegistrations": ["false"],
+          "syncRegistrations": ["true"],
           "vendor": ["other"],
           "usernameLDAPAttribute": ["uid"],
           "rdnLDAPAttribute": ["uid"],
@@ -199,8 +232,8 @@
               "config": {
                 "ldap.attribute": ["cn"],
                 "user.model.attribute": ["firstName"],
-                "read.only": ["true"],
-                "always.read.value.from.ldap": ["true"],
+                "read.only": ["false"],
+                "always.read.value.from.ldap": ["false"],
                 "is.mandatory.in.ldap": ["true"]
               }
             },
@@ -210,8 +243,8 @@
               "config": {
                 "ldap.attribute": ["sn"],
                 "user.model.attribute": ["lastName"],
-                "read.only": ["true"],
-                "always.read.value.from.ldap": ["true"],
+                "read.only": ["false"],
+                "always.read.value.from.ldap": ["false"],
                 "is.mandatory.in.ldap": ["true"]
               }
             },
@@ -221,8 +254,8 @@
               "config": {
                 "ldap.attribute": ["mail"],
                 "user.model.attribute": ["email"],
-                "read.only": ["true"],
-                "always.read.value.from.ldap": ["true"],
+                "read.only": ["false"],
+                "always.read.value.from.ldap": ["false"],
                 "is.mandatory.in.ldap": ["false"]
               }
             },
@@ -237,7 +270,7 @@
                 "membership.ldap.attribute": ["member"],
                 "membership.attribute.type": ["DN"],
                 "membership.user.ldap.attribute": ["uid"],
-                "mode": ["READ_ONLY"],
+                "mode": ["LDAP_ONLY"],
                 "user.roles.retrieve.strategy": ["LOAD_GROUPS_BY_MEMBER_ATTRIBUTE"],
                 "mapped.group.attributes": [""],
                 "drop.non.existing.groups.during.sync": ["false"],

@@ -6,6 +6,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
@@ -30,4 +31,12 @@ public class Departamento {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Estabelecimento estabelecimento;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "departamento_pai_id")
+    private Departamento departamentoPai;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "gestor_responsavel_id")
+    private Colaborador gestorResponsavel;
 }

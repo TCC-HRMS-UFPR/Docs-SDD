@@ -33,3 +33,41 @@ objectClass: organizationalRole
 cn: ${LDAP_KEYCLOAK_BIND_CN}
 description: Conta de busca restrita do Keycloak
 userPassword: ${LDAP_KEYCLOAK_BIND_PASSWORD_HASH}
+
+# `groupOfNames` exige ao menos um membro. A conta técnica é apenas um
+# marcador estrutural: ela não está em `ou=users` e, portanto, não representa
+# um colaborador nem recebe papel de aplicação.
+dn: cn=FUNCIONARIO,ou=roles,${LDAP_BASE_DN}
+objectClass: top
+objectClass: groupOfNames
+cn: FUNCIONARIO
+member: ${LDAP_KEYCLOAK_BIND_DN}
+${LDAP_SEED_ROLE_MEMBER_FUNCIONARIO}
+
+dn: cn=GESTOR,ou=roles,${LDAP_BASE_DN}
+objectClass: top
+objectClass: groupOfNames
+cn: GESTOR
+member: ${LDAP_KEYCLOAK_BIND_DN}
+${LDAP_SEED_ROLE_MEMBER_GESTOR}
+
+dn: cn=FUNCIONARIO_RH,ou=roles,${LDAP_BASE_DN}
+objectClass: top
+objectClass: groupOfNames
+cn: FUNCIONARIO_RH
+member: ${LDAP_KEYCLOAK_BIND_DN}
+${LDAP_SEED_ROLE_MEMBER_FUNCIONARIO_RH}
+
+dn: cn=GESTOR_RH,ou=roles,${LDAP_BASE_DN}
+objectClass: top
+objectClass: groupOfNames
+cn: GESTOR_RH
+member: ${LDAP_KEYCLOAK_BIND_DN}
+${LDAP_SEED_ROLE_MEMBER_GESTOR_RH}
+
+dn: cn=ADMIN,ou=roles,${LDAP_BASE_DN}
+objectClass: top
+objectClass: groupOfNames
+cn: ADMIN
+member: ${LDAP_KEYCLOAK_BIND_DN}
+${LDAP_SEED_ROLE_MEMBER_ADMIN}

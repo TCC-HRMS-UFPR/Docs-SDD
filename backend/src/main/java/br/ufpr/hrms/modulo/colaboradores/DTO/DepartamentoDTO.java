@@ -13,5 +13,9 @@ public record DepartamentoDTO(
     String centroCusto,
 
     @NotNull(message = "O estabelecimento do departamento é obrigatório")
-    Long estabelecimentoId
+    Long estabelecimentoId,
+
+    Long departamentoPaiId,
+
+    Long gestorResponsavelId
 ) {}
