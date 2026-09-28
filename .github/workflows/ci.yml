@@ -407,10 +407,27 @@ jobs:
             printf "%s\n" "$ldap_roles_mapper" | grep -q '"mode" : \[ "LDAP_ONLY" \]'
             /opt/keycloak/bin/kcadm.sh create \
               "user-storage/$ldap_provider_id/sync?action=triggerFullSync" -r volsung
+            ldap_sync_marker=""
+            for attempt in $(seq 1 30); do
+              ldap_provider=$(/opt/keycloak/bin/kcadm.sh get components -r volsung -q name=openldap)
+              ldap_sync_marker=$(printf "%s\n" "$ldap_provider" \
+                | sed -n "s/.*\\\"lastSync\\\" : \\[ \\\"\\([^\\\"]*\\)\\\" \\].*/\\1/p" | head -n 1)
+              [ -n "$ldap_sync_marker" ] && break
+              [ "$attempt" -eq 30 ] || sleep 1
+            done
+            [ -n "$ldap_sync_marker" ] \
+              || { echo "sincronização LDAP não concluiu no Keycloak após 30 segundos" >&2; exit 1; }
             for username in usuario_funcionario usuario_gestor usuario_funcionario_rh usuario_gestor_rh usuario_admin; do
               /opt/keycloak/bin/kcadm.sh get users -r volsung -q username="$username" \
                 | grep -q "\"username\" : \"$username\""
             done
+          '
+          "${compose[@]}" exec -T -e LDAP_UPDATED_PASSWORD="$LDAP_UPDATED_PASSWORD" keycloak bash -ec '
+            /opt/keycloak/bin/kcadm.sh config credentials \
+              --server http://localhost:8080/auth \
+              --realm master \
+              --user "$KC_BOOTSTRAP_ADMIN_USERNAME" \
+              --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" > /dev/null
             provisioned_user_id=$(/opt/keycloak/bin/kcadm.sh create users -r volsung \
               -s username=colaborador-ci-999 \
               -s enabled=true \
@@ -440,29 +457,32 @@ jobs:
               printf "%s\n" "$gestor_rh_roles" | grep -q "\"$role\""
             done
           '
-          "${compose[@]}" exec -T -e LDAP_UPDATED_PASSWORD="$LDAP_UPDATED_PASSWORD" keycloak bash -ec '
-            /opt/keycloak/bin/kcadm.sh config credentials \
-              --server http://localhost:8080/auth \
-              --realm master \
-              --user "$KC_BOOTSTRAP_ADMIN_USERNAME" \
-              --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" > /dev/null
-            /opt/keycloak/bin/kcadm.sh set-password -r volsung \
-              --username usuario_funcionario \
-              --new-password "$LDAP_UPDATED_PASSWORD"
-          '
           test_user_dn="uid=usuario_funcionario,ou=users,dc=volsung,dc=asgard-cloud,dc=net"
           provisioned_user_dn="uid=colaborador-ci-999,ou=users,dc=volsung,dc=asgard-cloud,dc=net"
           provisioned_identity=""
-          for attempt in $(seq 1 10); do
+          ldap_search_exit=0
+          for attempt in $(seq 1 30); do
             if provisioned_identity=$("${compose[@]}" exec -T openldap ldapsearch -x -LLL \
               -D "cn=admin,dc=volsung,dc=asgard-cloud,dc=net" -w "$LDAP_ADMIN_PASSWORD" \
               -b "$provisioned_user_dn" -s base '(objectClass=*)' uid cn sn mail 2>/dev/null); then
-              break
+              [ -n "$provisioned_identity" ] && break
+            else
+              ldap_search_exit=$?
             fi
-            [ "$attempt" -eq 10 ] || sleep 1
+            [ "$attempt" -eq 30 ] || sleep 1
           done
-          [ -n "$provisioned_identity" ] \
-            || { echo "identidade criada no Keycloak não foi materializada no LDAP" >&2; exit 1; }
+          if [ -z "$provisioned_identity" ]; then
+            case "$ldap_search_exit" in
+              32) ldap_search_diagnosis="DN da identidade não encontrado no OpenLDAP" ;;
+              49) ldap_search_diagnosis="falha de autenticação da consulta LDAP" ;;
+              81|85|91) ldap_search_diagnosis="OpenLDAP indisponível durante a consulta" ;;
+              0) ldap_search_diagnosis="consulta LDAP sem atributos para a identidade" ;;
+              *) ldap_search_diagnosis="falha de execução da consulta LDAP (código ${ldap_search_exit})" ;;
+            esac
+            echo "identidade criada no Keycloak não foi materializada no LDAP após 30 segundos: ${ldap_search_diagnosis}" >&2
+            "${compose[@]}" ps openldap >&2
+            exit 1
+          fi
           printf '%s\n' "$provisioned_identity" | grep -Fx 'uid: colaborador-ci-999' > /dev/null
           printf '%s\n' "$provisioned_identity" \
             | grep -Fx 'mail: colaborador-ci-999@volsung.asgard-cloud.net' > /dev/null
@@ -474,6 +494,16 @@ jobs:
             '(objectClass=*)' member)
           printf '%s\n' "$provisioned_membership" \
             | grep -Fx "member: $provisioned_user_dn" > /dev/null
+          "${compose[@]}" exec -T -e LDAP_UPDATED_PASSWORD="$LDAP_UPDATED_PASSWORD" keycloak bash -ec '
+            /opt/keycloak/bin/kcadm.sh config credentials \
+              --server http://localhost:8080/auth \
+              --realm master \
+              --user "$KC_BOOTSTRAP_ADMIN_USERNAME" \
+              --password "$KC_BOOTSTRAP_ADMIN_PASSWORD" > /dev/null
+            /opt/keycloak/bin/kcadm.sh set-password -r volsung \
+              --username usuario_funcionario \
+              --new-password "$LDAP_UPDATED_PASSWORD"
+          '
           "${compose[@]}" exec -T openldap ldapwhoami -x \
             -D "$test_user_dn" -w "$LDAP_UPDATED_PASSWORD" > /dev/null
           if "${compose[@]}" exec -T openldap ldapwhoami -x \
