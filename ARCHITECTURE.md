@@ -13,29 +13,46 @@ O Volsung é o HRMS da Asgard Cloud. A aplicação é composta por um frontend A
 
 ## Fluxo de acesso
 
-O usuário acessa o Volsung pelo navegador. A requisição passa primeiro pela Cloudflare, onde o domínio é gerenciado e protegido pelo WAF. Em seguida, ela chega à VPS.
+O usuário acessa o Volsung pelo navegador. A requisição passa primeiro pela Cloudflare, onde o domínio é gerenciado e protegido pelo WAF. O Cloudflare Tunnel é a única entrada remota para a VPS; ele encaminha somente para listeners loopback do Nginx.
 
 Na VPS, o firewall do provedor e o firewall do Ubuntu filtram o tráfego antes de ele chegar ao Nginx. O Nginx entrega os arquivos do Angular e encaminha as chamadas da API para o Spring Boot. O backend consulta o PostgreSQL apenas pela rede interna da aplicação.
 
 O fluxo é, portanto:
 
 1. Navegador do usuário.
-2. Cloudflare — DNS, WAF e proteção da borda.
+2. Cloudflare — DNS, WAF, Tunnel e proteção da borda.
 3. Firewall da VPS.
 4. Firewall do Ubuntu.
-5. Nginx.
-6. Angular ou API Spring Boot.
+5. Nginx em `127.0.0.1`.
+6. Angular, Keycloak ou API Spring Boot na rede Docker interna.
 7. PostgreSQL, quando a operação precisa de dados.
 
 O PostgreSQL não fica exposto à internet. Da mesma forma, o backend não deve ser acessado diretamente pelo público: o Nginx é a entrada da aplicação.
 
 ## Autenticação
 
-O login é centralizado no Keycloak. Quando alguém abre o Volsung, o Angular direciona o usuário ao Keycloak para autenticação. O Keycloak consulta o OpenLDAP para validar o usuário e seus grupos.
+O login é centralizado no Keycloak. O Angular usa Authorization Code com PKCE
+S256 e encaminha o navegador para o caminho `/auth` do mesmo hostname HTTPS
+público; o Nginx faz o proxy interno para o Keycloak. O Keycloak consulta o
+OpenLDAP com uma conta de busca restrita e autentica o usuário no diretório.
 
-Depois do login, o Keycloak entrega os tokens de acesso para o frontend. Em cada chamada à API, o Angular envia o token e o Spring Boot valida se o usuário está autenticado e se possui o papel necessário para aquela operação.
+Depois do login, o Keycloak entrega tokens de acesso ao frontend sem client
+secret. Em chamadas relativas a `/api`, o Angular envia o Bearer. O Spring
+Boot valida assinatura, issuer público, audience `spring-backend` e lê somente
+`resource_access.spring-backend.roles` para autorização. Guards do Angular
+melhoram a navegação, mas não substituem a decisão do servidor.
 
-Essa separação evita que o Volsung armazene senhas de usuários e mantém regras de acesso concentradas no Keycloak.
+Essa separação evita que o Volsung armazene senhas de usuários e mantém a
+identidade concentrada no Keycloak. O realm é aplicado de forma declarativa e
+idempotente por `keycloak-config-cli`; o banco do Keycloak é separado do banco
+transacional do HRMS.
+
+As páginas de autenticação do realm usam o tema `volsung`, compilado com
+Keycloakify/Angular e Tailwind. O artefato JAR é incorporado durante o build da
+imagem `volsung-keycloak`; login, recuperação/troca de senha, ações obrigatórias
+e TOTP/2FA preservam os formulários e fluxos do Keycloak. O Admin Console não
+recebe esse tema e continua acessível somente pela origem administrativa sob
+Cloudflare Access.
 
 ## Segurança de borda e acessos internos
 
@@ -43,13 +60,22 @@ A Cloudflare fica na frente da aplicação pública, protegendo o domínio com W
 
 Serviços que não precisam estar expostos publicamente são acessados pelo **Cloudflare Zero Trust**. O **Cloudflare Tunnel** cria uma conexão segura entre a VPS e a Cloudflare, sem abrir portas públicas para esses serviços. O **Cloudflare Access** controla quem pode acessá-los, com autenticação e políticas de acesso.
 
-Esse fluxo é usado para recursos administrativos e internos, como acesso remoto à infraestrutura, painéis de administração ou serviços de suporte que não fazem parte da aplicação pública.
+Esse fluxo é usado para recursos administrativos e internos. Em especial,
+`keycloakadmin` chega somente a `127.0.0.1:8081` e `ldapadmin` somente a
+`127.0.0.1:8082`; ambos exigem política explícita de Cloudflare Access. O
+phpLDAPadmin permanece em Compose externo, sem porta, e o Nginx o alcança por
+rede Docker interna. O listener público da aplicação nega `/auth/admin/`:
+`KC_HOSTNAME_ADMIN` determina URLs do console, mas não substitui esse bloqueio
+do proxy para a Admin REST API.
 
 ## Docker
 
 Os componentes do Volsung são executados em containers Docker e organizados com Docker Compose. Isso mantém os serviços separados e torna a implantação reproduzível.
 
-O Nginx fica na borda da stack. O frontend, backend, Keycloak, OpenLDAP e PostgreSQL se comunicam pela rede interna definida pelo Compose. Apenas os serviços que precisam receber tráfego externo são publicados; banco, LDAP e portas internas da API permanecem restritos.
+O Nginx fica na borda da stack. O frontend, backend, Keycloak, OpenLDAP e
+PostgreSQL se comunicam pela rede interna definida pelo Compose. Apenas o
+Nginx possui listeners no host, em loopback (`8080`, `8081`, `8082`); banco,
+LDAP, Keycloak e API não possuem `ports:`.
 
 ## Entrega contínua com GitHub Actions
 
@@ -60,8 +86,11 @@ O processo de entrega possui duas camadas.
 O runner online do GitHub Actions executa o trabalho de integração:
 
 1. Faz o checkout do código.
-2. Executa os testes do frontend e do backend.
-3. Gera as imagens Docker.
+2. Executa scanner de segredos, testes do frontend e do backend com
+   credenciais efêmeras.
+3. Gera as imagens Docker — inclusive `volsung-keycloak`, que contém o JAR do
+   tema de autenticação — e valida OpenLDAP, Compose e a importação idempotente
+   do realm Keycloak.
 4. Publica as imagens no GitHub Container Registry (GHCR).
 
 Essa camada constrói e valida o que será entregue, sem depender diretamente da VPS de produção.
@@ -73,8 +102,10 @@ O runner self-hosted fica no ambiente da VPS e cuida apenas da atualização da 
 O fluxo é simples:
 
 1. O runner faz `docker pull` das imagens publicadas no GHCR.
-2. O runner executa `docker compose up -d`.
-3. O Docker recria apenas os containers necessários com a nova versão.
+2. O runner inicia somente as dependências necessárias, executa o
+   `keycloak-config-cli` e falha se a configuração declarativa não convergir.
+3. O runner atualiza backend e frontend sem `--remove-orphans` ou remoção de
+   volumes.
 
 Com isso, o build acontece no GitHub Actions e a VPS recebe imagens já testadas e versionadas.
 
@@ -89,7 +120,7 @@ Com isso, o build acontece no GitHub Actions e a VPS recebe imagens já testadas
 | Nginx | Entrada HTTP(S), frontend Angular e proxy para a API |
 | Angular | Interface web do Volsung |
 | Spring Boot | API e regras de negócio do HRMS |
-| Keycloak | Login, tokens e controle de acesso |
+| Keycloak | Login, tokens, controle de acesso e tema de autenticação Volsung |
 | OpenLDAP | Diretório de usuários e grupos |
 | PostgreSQL | Dados transacionais do Volsung |
 | Docker Compose | Execução e organização dos serviços |
@@ -98,8 +129,10 @@ Com isso, o build acontece no GitHub Actions e a VPS recebe imagens já testadas
 
 ## Boas práticas operacionais
 
-- O banco de dados e o OpenLDAP não devem ter portas públicas.
+- O banco de dados, OpenLDAP, Keycloak e backend não devem ter portas públicas.
 - O acesso administrativo deve acontecer pelo Cloudflare Zero Trust sempre que possível.
+- `keycloakadmin` e `ldapadmin` devem ter Cloudflare Access configurado antes
+  de qualquer uso externo.
 - Segredos, senhas, tokens e credenciais não devem ficar no repositório nem nas imagens Docker.
 - Imagens publicadas no GHCR devem ser versionadas para permitir rollback.
 - Backups do PostgreSQL devem ser executados e testados periodicamente.

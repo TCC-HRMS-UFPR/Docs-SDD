@@ -42,6 +42,7 @@ jobs:
     env:
       DEPLOY_DIRECTORY: ${{ vars.DEPLOY_DIRECTORY }}
       IMAGE_TAG: ${{ github.event_name == 'workflow_run' && format('sha-{0}', github.event.workflow_run.head_sha) || inputs.image_tag }}
+      KEYCLOAK_CONFIG_DIRECTORY: ${{ github.workspace }}
     steps:
       - name: Obter configuração da branch padrão
         uses: actions/checkout@v6
@@ -70,12 +71,24 @@ jobs:
           compose=(docker compose --project-directory "$DEPLOY_DIRECTORY" --env-file "$DEPLOY_DIRECTORY/.env" -f "$GITHUB_WORKSPACE/docker-compose.production.yml")
           IMAGE_TAG="$IMAGE_TAG" "${compose[@]}" config --quiet
           IMAGE_TAG="$IMAGE_TAG" "${compose[@]}" pull
-      - name: Aplicar containers
+      - name: Subir dependências internas da identidade
         shell: bash
         run: |
           set -euo pipefail
           compose=(docker compose --project-directory "$DEPLOY_DIRECTORY" --env-file "$DEPLOY_DIRECTORY/.env" -f "$GITHUB_WORKSPACE/docker-compose.production.yml")
-          IMAGE_TAG="$IMAGE_TAG" "${compose[@]}" up -d --remove-orphans
+          IMAGE_TAG="$IMAGE_TAG" "${compose[@]}" up -d postgres postgres-keycloak openldap keycloak
+      - name: Aplicar configuração idempotente do Keycloak
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose --project-directory "$DEPLOY_DIRECTORY" --env-file "$DEPLOY_DIRECTORY/.env" -f "$GITHUB_WORKSPACE/docker-compose.production.yml")
+          IMAGE_TAG="$IMAGE_TAG" "${compose[@]}" run --rm keycloak-config-cli
+      - name: Aplicar aplicação sem remover serviços externos ao escopo
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose --project-directory "$DEPLOY_DIRECTORY" --env-file "$DEPLOY_DIRECTORY/.env" -f "$GITHUB_WORKSPACE/docker-compose.production.yml")
+          IMAGE_TAG="$IMAGE_TAG" "${compose[@]}" up -d backend frontend
           "${compose[@]}" ps
       - name: Verificar proxy local
         shell: bash

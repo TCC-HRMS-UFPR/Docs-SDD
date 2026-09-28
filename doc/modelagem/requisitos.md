@@ -92,7 +92,7 @@ Descrição: Permite cadastrar verbas de proventos ou descontos, definindo suas 
 Descrição: Permite gerenciar as tabelas de cargos, jornadas padrão de trabalho e tipos de contrato aceitos pela empresa.
 
 **RF028 – Cadastrar Cargos**
-Descrição: Permite gerenciar o catálogo de cargos da empresa, definindo nomes, descrições e faixas salariais de referência. O cargo cadastrado atua como o vinculador direto do perfil de usuário no sistema. Modificações ou criações de cargos alteram ou definem as permissões de acesso, visualização de telas e alçadas de aprovação que aquele profissional terá na plataforma.
+Descrição: Permite gerenciar o catálogo de cargos da empresa, definindo nomes, classificações ocupacionais e faixas salariais de referência.
 
 **RF029 – Fechar Folha de pagamento**
 Descrição: Encerra oficialmente a competência mensal calculada pelo RH. Esta ação trava o mês contra novas edições e publica automaticamente os holerites no portal de todos os funcionários.

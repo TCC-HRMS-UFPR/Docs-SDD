@@ -1,68 +1,81 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import Keycloak from 'keycloak-js';
 import { BehaviorSubject, map, Observable } from 'rxjs';
-import { expandirPerfis, Perfil, perfilDeRoleLegada, temPerfil } from '../auth/roles';
+import { Perfil, PERFIS } from '../auth/roles';
 
-@Injectable({
-  providedIn: 'root'
-})
+const BACKEND_CLIENT_ID = 'spring-backend';
+
+@Injectable({ providedIn: 'root' })
 export class AuthService {
-  private roleSubject = new BehaviorSubject<string>(localStorage.getItem('role') || '');
-  role$ = this.roleSubject.asObservable();
+  private readonly keycloak = inject(Keycloak);
+  private readonly roleSubject = new BehaviorSubject<string>(this.currentRoleLabel());
 
-  /** Perfis efetivos do usuário logado (principal + herdados). */
+  readonly role$ = this.roleSubject.asObservable();
+
+  /**
+   * Perfis efetivos do usuário, conforme as roles já concedidas pelo Keycloak.
+   * A herança é feita lá (papéis compostos do cliente spring-backend), então
+   * aqui apenas filtramos os perfis conhecidos presentes no token.
+   */
   readonly perfisEfetivos$: Observable<Perfil[]> = this.role$.pipe(
-    map((role) => {
-      const perfil = perfilDeRoleLegada(role);
-      return perfil ? expandirPerfis(perfil) : [];
-    })
+    map(() => this.perfisEfetivos()),
   );
 
-  login(email: string) {
-    localStorage.setItem('token', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.mock');
-    
-    // Perfil padrão mockado
-    let initialRole = 'Perfil Funcionário';
-    
-    if (email.includes('gestor.rh')) {
-      initialRole = 'Perfil Gestor de RH';
-    } else if (email.includes('rh')) {
-      initialRole = 'Funcionário de RH';
-    } else if (email.includes('gestor')) {
-      initialRole = 'Perfil Gestor';
-    }
-    
-    this.updateRole(initialRole);
-    return true;
-  }
-
-  updateRole(newRole: string) {
-    localStorage.setItem('role', newRole);
-    this.roleSubject.next(newRole);
-  }
-
-  logout() {
-    localStorage.removeItem('token');
-    localStorage.removeItem('role');
-    this.roleSubject.next('');
-  }
-
   isAuthenticated(): boolean {
-    return !!localStorage.getItem('token');
+    return this.keycloak.authenticated === true;
   }
 
-  /** Perfil principal atual (normalizado) ou null se deslogado. */
-  perfilAtual(): Perfil | null {
-    return perfilDeRoleLegada(this.roleSubject.value);
+  hasRhAccess(): boolean {
+    return this.hasAnyRole('FUNCIONARIO_RH', 'GESTOR_RH');
   }
 
-  /** Perfis efetivos (principal + herdados) do usuário atual. */
+  hasAnyRole(...roles: string[]): boolean {
+    const grantedRoles = this.keycloak.resourceAccess?.[BACKEND_CLIENT_ID]?.roles ?? [];
+    return roles.some((role) => grantedRoles.includes(role));
+  }
+
+  /** Perfis (da lista conhecida) que o token realmente concede. */
   perfisEfetivos(): Perfil[] {
-    const perfil = this.perfilAtual();
-    return perfil ? expandirPerfis(perfil) : [];
+    return PERFIS.filter((perfil) => this.hasAnyRole(perfil));
   }
 
-  /** Verifica se o usuário tem ao menos um dos perfis exigidos (considera herança). */
+  /** Verifica se o usuário possui ao menos um dos perfis exigidos. */
   temAlgumDosPerfis(exigidos: Perfil[]): boolean {
-    return temPerfil(this.perfisEfetivos(), exigidos);
+    return this.hasAnyRole(...exigidos);
+  }
+
+  async login(): Promise<void> {
+    await this.keycloak.login({ redirectUri: this.applicationUrl('/dashboard') });
+  }
+
+  async logout(): Promise<void> {
+    await this.keycloak.logout({ redirectUri: this.applicationUrl('/') });
+  }
+
+  async updatePassword(): Promise<void> {
+    await this.keycloak.login({
+      action: 'UPDATE_PASSWORD',
+      redirectUri: this.applicationUrl('/dashboard'),
+    });
+  }
+
+  private currentRoleLabel(): string {
+    if (this.hasAnyRole('GESTOR_RH')) {
+      return 'Perfil Gestor de RH';
+    }
+    if (this.hasAnyRole('FUNCIONARIO_RH')) {
+      return 'Funcionário de RH';
+    }
+    if (this.hasAnyRole('GESTOR')) {
+      return 'Perfil Gestor';
+    }
+    if (this.hasAnyRole('FUNCIONARIO')) {
+      return 'Perfil Funcionário';
+    }
+    return '';
+  }
+
+  private applicationUrl(path: '/dashboard' | '/'): string {
+    return new URL(path, window.location.origin).toString();
   }
 }

@@ -16,7 +16,7 @@ export const MENU_LATERAL: SecaoMenu[] = [
   {
     titulo: 'Geral',
     itens: [
-      { rotulo: 'Página inicial', rota: '/painel', perfis: ['FUNCIONARIO'] },
+      { rotulo: 'Página inicial', rota: '/dashboard', perfis: ['FUNCIONARIO'] },
       { rotulo: 'Meu cadastro', rota: '/funcionario/cadastro', perfis: ['FUNCIONARIO'] },
       { rotulo: 'Holerites', rota: '/funcionario/holerites', perfis: ['FUNCIONARIO'] },
       { rotulo: 'Informes de rendimento', rota: '/funcionario/informes', perfis: ['FUNCIONARIO'] },
@@ -36,7 +36,7 @@ export const MENU_LATERAL: SecaoMenu[] = [
   {
     titulo: 'Operações RH',
     itens: [
-      { rotulo: 'Admissão', rota: '/rh/admissao', perfis: ['FUNCIONARIO_RH'] },
+      { rotulo: 'Admissão', rota: '/rh/admissoes/nova', perfis: ['FUNCIONARIO_RH'] },
       { rotulo: 'Recibo de férias', rota: '/rh/ferias/recibo', perfis: ['FUNCIONARIO_RH'] },
       { rotulo: 'Rescisão', rota: '/rh/rescisao', perfis: ['FUNCIONARIO_RH'] },
       { rotulo: 'Jornada', rota: '/rh/jornada', perfis: ['FUNCIONARIO_RH'] },

@@ -1,14 +1,19 @@
 package br.ufpr.hrms.modulo.colaboradores.model;
 
-import jakarta.persistence.*;
-import java.math.BigDecimal; 
-import lombok.Data;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.AllArgsConstructor;
+import lombok.Setter;
 
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
-@AllArgsConstructor
 @Entity
 @Table(name = "cargos")
 public class Cargo {
@@ -19,7 +24,7 @@ public class Cargo {
     @Column(nullable = false)
     private String titulo;
 
-    @Column(length = 6)
+    @Column(length = 7)
     private String cbo;
 
     @Column(nullable = false)
@@ -29,5 +34,4 @@ public class Cargo {
     private BigDecimal tetoSalarial;
 
     private Boolean ativo = true;
-    
 }

@@ -1,0 +1,90 @@
+modulepath /usr/lib/ldap
+moduleload back_mdb
+moduleload pw-sha2
+
+include     /etc/ldap/schema/core.schema
+include     /etc/ldap/schema/cosine.schema
+include     /etc/ldap/schema/inetorgperson.schema
+
+pidfile     /run/slapd/slapd.pid
+argsfile    /run/slapd/slapd.args
+
+access to attrs=userPassword
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" =xw
+    by self =xw
+    by anonymous auth
+    by * none
+
+access to dn.base="" attrs=entry,objectClass,namingContexts,supportedLDAPVersion,supportedControl,supportedExtension,supportedFeatures,subschemaSubentry
+    by * read
+
+# O phpLDAPadmin descobre este DN pela Root DSE, mas só pode ler as
+# definições de schema depois de autenticar como administrador do diretório.
+# A conta de busca do Keycloak não precisa — nem recebe — esse acesso.
+access to dn.base="cn=Subschema" attrs=entry,objectClass,attributeTypes,objectClasses,ldapSyntaxes,matchingRules,matchingRuleUse,nameForms,dITContentRules
+    by dn.exact="${LDAP_ROOTDN}" read
+    by * none
+
+access to dn.exact="${LDAP_ROOTDN}" attrs=entry,objectClass,entryUUID
+    by anonymous read
+    by self read
+    by * none
+
+access to dn.base="${LDAP_BASE_DN}" attrs=entry
+    by * read
+
+access to dn.base="ou=users,${LDAP_BASE_DN}" attrs=children
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" write
+    by * none
+
+access to dn.base="ou=users,${LDAP_BASE_DN}" attrs=entry,objectClass
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" read
+    by * none
+
+# A conta de serviço do Keycloak pode criar e manter a projeção mínima de
+# identidade. Ela não lê `userPassword`: a alteração de senha usa a ACL
+# específica acima, com acesso somente de comparação/escrita.
+access to dn.onelevel="ou=users,${LDAP_BASE_DN}" attrs=entry,objectClass,uid,cn,sn,mail,employeeType
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" write
+    by self read
+    by * none
+
+access to dn.onelevel="ou=users,${LDAP_BASE_DN}" attrs=entryUUID
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" read
+    by self read
+    by * none
+
+# Os grupos de perfil são pré-criados pelo diretório. O Keycloak só pode
+# alterar a associação de membros; nomes e estrutura dos grupos continuam
+# protegidos da conta de serviço.
+access to dn.base="ou=roles,${LDAP_BASE_DN}" attrs=entry,objectClass
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" read
+    by * none
+
+access to dn.onelevel="ou=roles,${LDAP_BASE_DN}" attrs=member
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" write
+    by * none
+
+access to dn.onelevel="ou=roles,${LDAP_BASE_DN}" attrs=entry,objectClass,cn
+    by dn.exact="${LDAP_KEYCLOAK_BIND_DN}" read
+    by * none
+
+access to *
+    by * none
+
+database mdb
+suffix "${LDAP_BASE_DN}"
+#suffix "dc=volsung,dc=asgard-cloud,dc=net"
+rootdn "${LDAP_ROOTDN}"
+#rootdn "cn=admin,dc=volsung,dc=asgard-cloud,dc=net"
+
+rootpw ${LDAP_ADMIN_PASSWORD_HASH}
+
+directory ${LDAP_DATA_DIR}
+maxsize ${LDAP_MAXSIZE}
+
+index objectClass        eq
+index entryUUID,entryCSN eq
+index uid                eq
+index cn,sn,mail         eq,sub
+index member             eq

@@ -4,7 +4,10 @@ import { HomeComponent } from './features/home/home';
 import { TrocarSenhaComponent } from './features/trocar-senha/trocar-senha';
 import { PainelLayoutComponent } from './layout/painel/painel';
 import { AcessoNegadoComponent } from './features/acesso-negado/acesso-negado';
+import { AdmissaoDadosPessoaisComponent } from './features/admissao-dados-pessoais/admissao-dados-pessoais';
+import { AdmissaoDependentesComponent } from './features/admissao-dependentes/admissao-dependentes';
 import { authGuard } from './core/guards/auth-guard';
+import { rhAccessGuard } from './core/guards/rh-access-guard';
 import { canMatchPerfis, guardDePerfis } from './core/guards/role-guard';
 
 import { MeuCadastroComponent } from './features/funcionario/meu-cadastro/meu-cadastro';
@@ -23,7 +26,6 @@ import { FuncionariosRhComponent } from './features/funcionarios/rh/rh';
 
 import { FeriasAprovacoesComponent } from './features/gestao/ferias-aprovacoes/ferias-aprovacoes';
 
-import { AdmissaoComponent } from './features/rh/admissao/admissao';
 import { ReciboFeriasComponent } from './features/rh/recibo-ferias/recibo-ferias';
 import { RescisaoComponent } from './features/rh/rescisao/rescisao';
 import { JornadaComponent } from './features/rh/jornada/jornada';
@@ -41,16 +43,28 @@ import { LogsComponent } from './features/rh-admin/logs/logs';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
-  { path: 'acesso-negado', component: AcessoNegadoComponent },
+  { path: 'acesso-negado', component: AcessoNegadoComponent, canActivate: [authGuard] },
 
   {
     path: '',
     component: PainelLayoutComponent,
     canActivate: [authGuard],
     children: [
-      { path: '', redirectTo: 'painel', pathMatch: 'full' },
-      { path: 'painel', component: HomeComponent },
+      { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
+      { path: 'dashboard', component: HomeComponent },
       { path: 'trocar-senha', component: TrocarSenhaComponent },
+
+      // Admissão funcional (vinda da main)
+      {
+        path: 'rh/admissoes/nova',
+        component: AdmissaoDadosPessoaisComponent,
+        canActivate: [authGuard, rhAccessGuard],
+      },
+      {
+        path: 'rh/admissoes/:id/dependentes',
+        component: AdmissaoDependentesComponent,
+        canActivate: [authGuard, rhAccessGuard],
+      },
 
       // Telas comuns a todo mundo logado
       { path: 'funcionario/cadastro', component: MeuCadastroComponent },
@@ -96,7 +110,6 @@ export const routes: Routes = [
         path: 'rh',
         canActivate: [guardDePerfis('FUNCIONARIO_RH')],
         children: [
-          { path: 'admissao', component: AdmissaoComponent },
           { path: 'ferias/recibo', component: ReciboFeriasComponent },
           { path: 'rescisao', component: RescisaoComponent },
           { path: 'jornada', component: JornadaComponent },

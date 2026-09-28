@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { AsyncPipe } from '@angular/common';
-import { Router, RouterOutlet } from '@angular/router';
+import { RouterOutlet } from '@angular/router';
 import { SidebarComponent } from '../sidebar/sidebar';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -12,12 +12,10 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class PainelLayoutComponent {
   private authService = inject(AuthService);
-  private router = inject(Router);
 
   readonly role$ = this.authService.role$;
 
-  sair() {
-    this.authService.logout();
-    this.router.navigate(['/login']);
+  sair(): void {
+    void this.authService.logout();
   }
 }

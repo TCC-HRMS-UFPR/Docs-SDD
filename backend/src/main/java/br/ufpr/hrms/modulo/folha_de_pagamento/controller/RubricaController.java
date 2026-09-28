@@ -5,12 +5,14 @@ import br.ufpr.hrms.modulo.folha_de_pagamento.service.RubricaService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/rubricas")
+@PreAuthorize("hasRole('GESTOR_RH')")
 public class RubricaController {
 
     private final RubricaService service;

@@ -1,0 +1,217 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --color-volsung-canvas: #f8fafc;
+  --color-volsung-surface: #ffffff;
+  --color-volsung-ink: #1f2937;
+  --color-volsung-muted: #64748b;
+  --color-volsung-border: #dbe3ef;
+  --color-volsung-primary: #1e4fd8;
+  --color-volsung-primary-hover: #193fae;
+  --color-volsung-accent: #7a3fd8;
+  --color-volsung-success: #0e8a55;
+  --color-volsung-warning: #b7791f;
+  --color-volsung-danger: #c53030;
+}
+
+:root {
+  color: var(--color-volsung-ink);
+  font-family: var(--font-sans);
+}
+
+body,
+.login-pf body {
+  min-width: 320px;
+  margin: 0;
+  background:
+    radial-gradient(circle at 12% 8%, rgb(122 63 216 / 14%), transparent 28rem),
+    radial-gradient(circle at 88% 92%, rgb(30 79 216 / 14%), transparent 30rem),
+    var(--color-volsung-canvas);
+  color: var(--color-volsung-ink);
+}
+
+.login-pf-page {
+  min-height: 100vh;
+  padding: 3rem 1rem;
+}
+
+#kc-header,
+#kc-header-wrapper {
+  max-width: 28rem;
+  margin: 0 auto 1.25rem;
+  color: var(--color-volsung-ink);
+  font-family: var(--font-sans);
+  font-size: 1.35rem;
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  text-align: center;
+  text-transform: none;
+}
+
+#kc-header-wrapper::before {
+  display: block;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: 0 auto 0.75rem;
+  border: 0.35rem solid var(--color-volsung-primary);
+  border-radius: 0.85rem 0.85rem 1.4rem 1.4rem;
+  box-shadow: inset 0 0 0 0.35rem var(--color-volsung-surface), 0 0.4rem 1rem rgb(30 79 216 / 18%);
+  content: '';
+}
+
+.card-pf,
+#kc-content {
+  border: 1px solid var(--color-volsung-border);
+  border-radius: 1.25rem;
+  background: var(--color-volsung-surface);
+  box-shadow: 0 1.25rem 3.5rem rgb(31 41 55 / 10%);
+}
+
+.card-pf {
+  padding: 2rem;
+}
+
+#kc-content-wrapper,
+#kc-content-wrapper .subtitle,
+#kc-form-options,
+#kc-info-wrapper {
+  color: var(--color-volsung-muted);
+  font-family: var(--font-sans);
+}
+
+#kc-content-wrapper h1,
+#kc-content-wrapper h2,
+#kc-page-title,
+.login-pf-page .login-pf-header h1 {
+  margin-bottom: 1.5rem;
+  color: var(--color-volsung-ink);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.control-label,
+label {
+  color: var(--color-volsung-ink);
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.form-control,
+input[type='text'],
+input[type='password'],
+input[type='email'],
+input[type='tel'] {
+  min-height: 2.75rem;
+  border: 1px solid var(--color-volsung-border);
+  border-radius: 0.7rem;
+  background: var(--color-volsung-surface);
+  color: var(--color-volsung-ink);
+  box-shadow: none;
+  font-family: var(--font-sans);
+}
+
+.form-control:focus,
+input:focus {
+  border-color: var(--color-volsung-primary);
+  outline: 3px solid rgb(30 79 216 / 18%);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+.btn-primary,
+input[type='submit'],
+button[type='submit'] {
+  min-height: 2.75rem;
+  border: 1px solid var(--color-volsung-primary);
+  border-radius: 0.7rem;
+  background: var(--color-volsung-primary);
+  color: #fff;
+  font-family: var(--font-sans);
+  font-weight: 700;
+  text-shadow: none;
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+input[type='submit']:hover,
+input[type='submit']:focus,
+button[type='submit']:hover,
+button[type='submit']:focus {
+  border-color: var(--color-volsung-primary-hover);
+  background: var(--color-volsung-primary-hover);
+  color: #fff;
+}
+
+a,
+.login-pf-page a {
+  color: var(--color-volsung-primary);
+  font-weight: 650;
+}
+
+a:hover,
+a:focus {
+  color: var(--color-volsung-primary-hover);
+}
+
+.alert,
+.alert-error,
+.alert-danger,
+.alert-warning,
+.alert-success {
+  border-radius: 0.7rem;
+  font-family: var(--font-sans);
+}
+
+.alert-error,
+.alert-danger {
+  border-color: color-mix(in srgb, var(--color-volsung-danger) 32%, white);
+  background: #fff5f5;
+  color: #8f2323;
+}
+
+.alert-warning {
+  border-color: color-mix(in srgb, var(--color-volsung-warning) 34%, white);
+  background: #fffbeb;
+  color: #80571c;
+}
+
+.alert-success {
+  border-color: color-mix(in srgb, var(--color-volsung-success) 34%, white);
+  background: #f0fdf4;
+  color: #166534;
+}
+
+#kc-otp-login-form .form-group,
+#kc-totp-settings-form .form-group,
+#kc-passwd-update-form .form-group,
+#kc-reset-password-form .form-group {
+  margin-bottom: 1.15rem;
+}
+
+#kc-info-wrapper {
+  margin-top: 1.25rem;
+  border-radius: 0 0 1.25rem 1.25rem;
+  background: #f1f5f9;
+}
+
+.volsung-preview {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  background: var(--color-volsung-canvas);
+  color: var(--color-volsung-muted);
+  font-family: var(--font-sans);
+}
+
+@media (max-width: 480px) {
+  .login-pf-page {
+    padding: 1.5rem 0.75rem;
+  }
+
+  .card-pf {
+    padding: 1.4rem;
+  }
+}

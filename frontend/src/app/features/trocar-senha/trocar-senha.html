@@ -1,10 +1,10 @@
 <main class="min-h-screen bg-slate-50 flex items-center justify-center p-6">
   <section class="w-full max-w-lg bg-white rounded-xl shadow-lg border border-slate-100 p-8">
-    <div class="mb-8">
-      <p class="text-sm font-semibold text-blue-600 mb-2">HRMS</p>
-      <h1 class="text-2xl font-bold text-slate-800">Alterar senha</h1>
-      <p class="text-sm text-slate-500 mt-1">Defina uma nova senha para acessar o sistema.</p>
-    </div>
+    <p class="text-sm font-semibold text-blue-600 mb-2">HRMS</p>
+    <h1 class="text-2xl font-bold text-slate-800">Alterar senha</h1>
+    <p class="text-sm text-slate-500 mt-1 mb-8">
+      A senha é administrada pelo provedor central de identidade.
+    </p>
 
     @if (errorMessage) {
       <p class="mb-5 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700" role="alert">
@@ -12,35 +12,13 @@
       </p>
     }
 
-    @if (successMessage) {
-      <p class="mb-5 rounded-lg bg-green-50 border border-green-200 px-4 py-3 text-sm text-green-700" role="status">
-        {{ successMessage }}
-      </p>
-    }
-
-    <form (ngSubmit)="alterarSenha()" #form="ngForm" novalidate>
-      <label class="block text-sm font-medium text-slate-700 mb-2" for="current-password">Senha atual</label>
-      <input id="current-password" type="password" name="currentPassword" [(ngModel)]="currentPassword"
-        class="w-full px-4 py-3 mb-5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-
-      <label class="block text-sm font-medium text-slate-700 mb-2" for="new-password">Nova senha</label>
-      <input id="new-password" type="password" name="newPassword" [(ngModel)]="newPassword"
-        class="w-full px-4 py-3 mb-5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-
-      <label class="block text-sm font-medium text-slate-700 mb-2" for="confirm-password">Confirmar nova senha</label>
-      <input id="confirm-password" type="password" name="confirmPassword" [(ngModel)]="confirmPassword"
-        class="w-full px-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
-
-      <div class="flex gap-3 mt-8">
-        <button type="button" (click)="cancelar()"
-          class="flex-1 py-3 border border-slate-300 text-slate-700 font-semibold rounded-lg hover:bg-slate-50">
-          Cancelar
-        </button>
-        <button type="submit" [disabled]="!canSubmit || form.invalid"
-          class="flex-1 py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50">
-          Alterar senha
-        </button>
-      </div>
-    </form>
+    <button
+      type="button"
+      class="w-full py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 disabled:opacity-50"
+      [disabled]="loading"
+      (click)="alterarSenha()"
+    >
+      {{ loading ? 'Redirecionando…' : 'Alterar senha no provedor de identidade' }}
+    </button>
   </section>
 </main>

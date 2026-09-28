@@ -1,0 +1,62 @@
+# syntax=docker/dockerfile:1
+FROM ubuntu:26.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8
+
+RUN set -eux; \
+    echo 'slapd slapd/no_configuration boolean true' | debconf-set-selections; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends \
+        slapd \
+        ldap-utils \
+        slapd-contrib \
+        gettext-base; \
+    test -f /usr/lib/ldap/pw-sha2.so; \
+    slappasswd -o module-path=/usr/lib/ldap -o module-load=pw-sha2 \
+               -h '{SHA256}' -s build-probe > /dev/null; \
+    command -v envsubst; \
+    command -v runuser; \
+    test -f /etc/ldap/schema/core.schema; \
+    test -f /etc/ldap/schema/cosine.schema; \
+    test -f /etc/ldap/schema/inetorgperson.schema; \
+    rm -rf /var/lib/apt/lists/* /var/lib/ldap/* /etc/ldap/slapd.d/*; \
+    mkdir -p /var/lib/ldap /run/slapd /docker-entrypoint-init.d \
+             /usr/local/share/volsung-ldap; \
+    chown openldap:openldap /var/lib/ldap /run/slapd; \
+    chmod 0700 /var/lib/ldap
+
+COPY slapd.conf.template          /usr/local/share/volsung-ldap/slapd.conf.tmpl
+COPY seed/bootstrap.ldif.template /usr/local/share/volsung-ldap/bootstrap.ldif.tmpl
+COPY seed/dit.ldif.template       /usr/local/share/volsung-ldap/dit.ldif.tmpl
+COPY entrypoint.sh                /usr/local/bin/docker-entrypoint.sh
+COPY healthcheck.sh               /usr/local/bin/ldap-healthcheck.sh
+COPY init-dit.sh                  /docker-entrypoint-init.d/10-init-dit.sh
+
+RUN set -eux; \
+    sed -i 's/\r$//' \
+        /usr/local/bin/docker-entrypoint.sh \
+        /usr/local/bin/ldap-healthcheck.sh \
+        /docker-entrypoint-init.d/10-init-dit.sh \
+        /usr/local/share/volsung-ldap/slapd.conf.tmpl \
+        /usr/local/share/volsung-ldap/bootstrap.ldif.tmpl \
+        /usr/local/share/volsung-ldap/dit.ldif.tmpl; \
+    chmod 0755 /usr/local/bin/docker-entrypoint.sh \
+               /usr/local/bin/ldap-healthcheck.sh; \
+    chmod 0644 /docker-entrypoint-init.d/10-init-dit.sh \
+               /usr/local/share/volsung-ldap/slapd.conf.tmpl \
+               /usr/local/share/volsung-ldap/bootstrap.ldif.tmpl \
+               /usr/local/share/volsung-ldap/dit.ldif.tmpl
+
+ENV LDAP_ADMIN_CN=admin \
+    LDAP_SEED_ON_INIT=false \
+    LDAP_REINDEX_ON_START=true \
+    LDAP_LOG_LEVEL=256 \
+    LDAP_MAXSIZE=1073741824
+
+EXPOSE 389
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+    CMD ["/usr/local/bin/ldap-healthcheck.sh"]
+
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

@@ -1,0 +1,160 @@
+package br.ufpr.hrms.modulo.colaboradores.model;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Entity
+@Table(
+        name = "colaboradores",
+        uniqueConstraints = {
+                @jakarta.persistence.UniqueConstraint(
+                        name = "uk_colaboradores_cpf",
+                        columnNames = "cpf"
+                ),
+                @jakarta.persistence.UniqueConstraint(
+                        name = "uk_colaboradores_email_corporativo",
+                        columnNames = "email_corporativo"
+                )
+        }
+)
+public class Colaborador {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "nome_completo", nullable = false, length = 150)
+    private String nomeCompleto;
+
+    @Column(nullable = false, length = 11)
+    private String cpf;
+
+    @Column(name = "data_nascimento", nullable = false)
+    private LocalDate dataNascimento;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Sexo sexo;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "estado_civil", nullable = false, length = 20)
+    private EstadoCivil estadoCivil;
+
+    @Column(nullable = false, length = 8)
+    private String cep;
+
+    @Column(nullable = false, length = 160)
+    private String logradouro;
+
+    @Column(nullable = false, length = 20)
+    private String numero;
+
+    @Column(length = 100)
+    private String complemento;
+
+    @Column(nullable = false, length = 100)
+    private String bairro;
+
+    @Column(nullable = false, length = 100)
+    private String cidade;
+
+    @Column(nullable = false, length = 2)
+    private String uf;
+
+    @Column(name = "email_corporativo", length = 254)
+    private String emailCorporativo;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    private StatusColaborador status;
+
+    @OneToMany(mappedBy = "colaborador")
+    private final List<ContratoTrabalho> contratos = new ArrayList<>();
+
+    @OneToMany(mappedBy = "colaborador")
+    private final List<Dependente> dependentes = new ArrayList<>();
+
+    public Colaborador(
+            String nomeCompleto,
+            String cpf,
+            LocalDate dataNascimento,
+            Sexo sexo,
+            EstadoCivil estadoCivil,
+            String cep,
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String uf
+    ) {
+        this.nomeCompleto = nomeCompleto;
+        this.cpf = cpf;
+        this.dataNascimento = dataNascimento;
+        this.sexo = sexo;
+        this.estadoCivil = estadoCivil;
+        this.cep = cep;
+        this.logradouro = logradouro;
+        this.numero = numero;
+        this.complemento = complemento;
+        this.bairro = bairro;
+        this.cidade = cidade;
+        this.uf = uf;
+        this.status = StatusColaborador.ADMISSAO_EM_ANDAMENTO;
+    }
+
+    public void marcarComoCancelada() {
+        this.status = StatusColaborador.CANCELADA;
+    }
+
+    public void efetivar() {
+        this.status = StatusColaborador.ATIVO;
+    }
+
+    public void definirEmailCorporativo(String emailCorporativo) {
+        this.emailCorporativo = emailCorporativo;
+    }
+
+    public void reiniciarAdmissao(
+            String nomeCompleto,
+            LocalDate dataNascimento,
+            Sexo sexo,
+            EstadoCivil estadoCivil,
+            String cep,
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String uf
+    ) {
+        this.nomeCompleto = nomeCompleto;
+        this.dataNascimento = dataNascimento;
+        this.sexo = sexo;
+        this.estadoCivil = estadoCivil;
+        this.cep = cep;
+        this.logradouro = logradouro;
+        this.numero = numero;
+        this.complemento = complemento;
+        this.bairro = bairro;
+        this.cidade = cidade;
+        this.uf = uf;
+        this.emailCorporativo = null;
+        this.status = StatusColaborador.ADMISSAO_EM_ANDAMENTO;
+    }
+}

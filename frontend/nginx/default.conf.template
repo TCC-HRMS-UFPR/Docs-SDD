@@ -1,0 +1,123 @@
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    location = /health {
+        access_log off;
+        add_header Cache-Control "no-store";
+        return 204;
+    }
+
+    location = /assets/runtime-config.json {
+        include /etc/nginx/snippets/spa-security-headers.conf;
+        add_header Cache-Control "no-store";
+        try_files $uri =404;
+    }
+
+    location = /api {
+        return 308 /api/;
+    }
+
+    location /api/ {
+        proxy_pass http://backend:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+    }
+
+    location = /auth {
+        return 308 /auth/;
+    }
+
+    # KC_HOSTNAME_ADMIN apenas define URLs administrativas. O bloqueio no
+    # listener público impede que a Admin REST API contorne o Cloudflare Access.
+    location ^~ /auth/admin/ {
+        return 404;
+    }
+
+    # O console em keycloakadmin precisa verificar sessão e cookies em iframes
+    # servidos pela origem pública do Keycloak. Esta é a única exceção ao
+    # anti-framing global: limita esses documentos às duas origens Volsung.
+    location ~ ^/auth/realms/[^/]+/protocol/openid-connect/(3p-cookies/step[12]|login-status-iframe)\.html$ {
+        proxy_pass http://keycloak:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+
+        # Keycloak deixa esses documentos frameáveis. Não propagar nem herdar
+        # proteções que os impediriam, mas restringir explicitamente os pais.
+        proxy_hide_header X-Frame-Options;
+        proxy_hide_header Content-Security-Policy;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+        # O iframe login-status faz fetch same-origin para o seu /init. A
+        # exceção não permite conexões externas nem amplia os demais caminhos.
+        add_header Content-Security-Policy "default-src 'none'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self' ${KEYCLOAK_ADMIN_PUBLIC_ORIGIN}" always;
+    }
+
+    location /auth/ {
+        proxy_pass http://keycloak:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+    }
+
+    location / {
+        include /etc/nginx/snippets/spa-security-headers.conf;
+        try_files $uri $uri/ /index.html;
+    }
+}
+
+# O Cloudflare Tunnel é a única origem remota destes listeners loopback.
+# A política Cloudflare Access é obrigatória nos hosts keycloakadmin e ldapadmin.
+server {
+    listen 8081;
+    server_name _;
+    server_tokens off;
+
+    location = / {
+        return 308 /auth/;
+    }
+
+    location /auth/ {
+        proxy_pass http://keycloak:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+    }
+}
+
+server {
+    listen 8082;
+    server_name _;
+    server_tokens off;
+
+    resolver 127.0.0.11 ipv6=off valid=10s;
+
+    location / {
+        set $ldap_admin_upstream ${LDAP_ADMIN_UPSTREAM};
+        proxy_pass $ldap_admin_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+    }
+}

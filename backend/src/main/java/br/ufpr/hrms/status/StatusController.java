@@ -1,0 +1,18 @@
+package br.ufpr.hrms.status;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/status")
+public class StatusController {
+
+    @GetMapping
+    public StatusResponse getStatus() {
+        return new StatusResponse("UP");
+    }
+
+    public record StatusResponse(String status) {
+    }
+}
