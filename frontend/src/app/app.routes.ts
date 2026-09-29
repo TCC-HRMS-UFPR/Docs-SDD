@@ -35,8 +35,6 @@ import { FolhaPagamentoComponent } from './features/rh/folha-pagamento/folha-pag
 
 import { RubricasComponent } from './features/rh-admin/rubricas/rubricas';
 import { CargosComponent } from './features/rh-admin/cargos/cargos';
-import { DepartamentosComponent } from './features/rh-admin/departamentos/departamentos';
-import { EstabelecimentosComponent } from './features/rh-admin/estabelecimentos/estabelecimentos';
 import { EmpresaComponent } from './features/rh-admin/empresa/empresa';
 import { FolhaFechamentoComponent } from './features/rh-admin/folha-fechamento/folha-fechamento';
 import { LogsComponent } from './features/rh-admin/logs/logs';
@@ -46,7 +44,7 @@ export const routes: Routes = [
   { path: 'acesso-negado', component: AcessoNegadoComponent, canActivate: [authGuard] },
 
   // Admissão funcional (vinda da main), mantida fora do layout com painel
-  /*{
+  {
     path: 'rh/admissoes/nova',
     component: AdmissaoDadosPessoaisComponent,
     canActivate: [authGuard, rhAccessGuard],
@@ -55,7 +53,7 @@ export const routes: Routes = [
     path: 'rh/admissoes/:id/dependentes',
     component: AdmissaoDependentesComponent,
     canActivate: [authGuard, rhAccessGuard],
-  },*/
+  },
 
   {
     path: '',
@@ -126,8 +124,20 @@ export const routes: Routes = [
         children: [
           //{ path: 'rubricas', component: RubricasComponent },
           { path: 'cargos', component: CargosComponent },
-          { path: 'departamentos', component: DepartamentosComponent },
-          { path: 'estabelecimentos', component: EstabelecimentosComponent },
+          {
+            path: 'departamentos',
+            loadComponent: () =>
+              import('./features/rh-admin/departamentos/departamentos').then(
+                (module) => module.DepartamentosComponent,
+              ),
+          },
+          {
+            path: 'estabelecimentos',
+            loadComponent: () =>
+              import('./features/rh-admin/estabelecimentos/estabelecimentos').then(
+                (module) => module.EstabelecimentosComponent,
+              ),
+          },
           //{ path: 'empresa', component: EmpresaComponent },
           //{ path: 'folha/fechamento', component: FolhaFechamentoComponent },
           //{ path: 'logs', component: LogsComponent },

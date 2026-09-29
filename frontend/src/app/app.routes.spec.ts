@@ -1,14 +1,16 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Route } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { of } from 'rxjs';
 import Keycloak from 'keycloak-js';
+import { of } from 'rxjs';
 
 import { routes } from './app.routes';
 import { authGuard } from './core/guards/auth-guard';
 import { rhAccessGuard } from './core/guards/rh-access-guard';
 import { AuthService } from './core/services/auth.service';
 import { AdmissaoDependentesComponent } from './features/admissao-dependentes/admissao-dependentes';
+import { DepartamentosComponent } from './features/rh-admin/departamentos/departamentos';
+import { EstabelecimentosComponent } from './features/rh-admin/estabelecimentos/estabelecimentos';
 
 describe('rotas de admissão', () => {
   it('configura a rota de dependentes com os mesmos guards da admissão inicial', () => {
@@ -50,5 +52,31 @@ describe('rotas de admissão', () => {
 
     expect(component.admissaoId).toBe('7');
     expect(harness.routeNativeElement?.textContent).toContain('Passo 2 de 4');
+  });
+});
+
+describe('rotas do Gestor de RH', () => {
+  function rotaGestorRh(): Route | undefined {
+    const painel = routes.find((route) => route.path === '');
+    return painel?.children?.find((route) => route.path === 'gestor-rh');
+  }
+
+  it('carrega os cadastros de departamentos e estabelecimentos sob demanda', async () => {
+    const rotasAdministrativas = rotaGestorRh()?.children;
+    const rotaDepartamentos = rotasAdministrativas?.find((route) => route.path === 'departamentos');
+    const rotaEstabelecimentos = rotasAdministrativas?.find(
+      (route) => route.path === 'estabelecimentos',
+    );
+
+    expect(await rotaDepartamentos?.loadComponent?.()).toBe(DepartamentosComponent);
+    expect(await rotaEstabelecimentos?.loadComponent?.()).toBe(EstabelecimentosComponent);
+  });
+
+  it('mantém a área administrativa protegida por perfil', () => {
+    const route = rotaGestorRh();
+
+    expect(route).toBeDefined();
+    expect(route?.canActivate).toHaveLength(1);
+    expect(route?.canActivate?.[0]).toEqual(expect.any(Function));
   });
 });

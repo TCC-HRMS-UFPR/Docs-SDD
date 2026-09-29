@@ -1,0 +1,61 @@
+<div class="overflow-x-auto">
+  <p-table
+    [value]="registros()"
+    [loading]="carregando()"
+    [tableStyle]="{ 'min-width': '54rem' }"
+    styleClass="text-sm"
+  >
+    <ng-template pTemplate="header">
+      <tr>
+        <th>Nome</th>
+        @if (rotuloPai(); as rotuloPai) {
+          <th>{{ rotuloPai }}</th>
+        }
+        <th>Centro de custo</th>
+        <th>Estabelecimento</th>
+        <th>Gestor responsável</th>
+        <th class="text-right">Ações</th>
+      </tr>
+    </ng-template>
+
+    <ng-template pTemplate="body" let-registro>
+      <tr>
+        <td class="font-semibold text-volsung-ink">{{ registro.nomeDepartamento }}</td>
+        @if (rotuloPai()) {
+          <td>{{ registro.nomeDepartamentoPai ?? '-' }}</td>
+        }
+        <td>{{ registro.centroCusto }}</td>
+        <td>{{ registro.nomeEstabelecimento }}</td>
+        <td>{{ registro.nomeGestorResponsavel }}</td>
+        <td class="text-right">
+          <div class="flex justify-end gap-1">
+            <p-button
+              icon="pi pi-pencil"
+              severity="secondary"
+              variant="text"
+              [rounded]="true"
+              aria-label="Editar"
+              (onClick)="editar.emit(registro)"
+            />
+            <p-button
+              icon="pi pi-trash"
+              severity="danger"
+              variant="text"
+              [rounded]="true"
+              aria-label="Excluir"
+              (onClick)="excluir.emit(registro)"
+            />
+          </div>
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template pTemplate="emptymessage">
+      <tr>
+        <td [attr.colspan]="colspan()" class="py-8 text-center text-volsung-muted">
+          Nenhum registro encontrado.
+        </td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>
