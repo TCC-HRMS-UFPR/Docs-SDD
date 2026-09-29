@@ -51,6 +51,10 @@ describe('GerenciasComponent', () => {
       }),
     );
 
+    TestBed.overrideComponent(DepartamentoFormComponent, {
+      set: { imports: [], template: '' },
+    });
+
     await TestBed.configureTestingModule({
       imports: [GerenciasComponent],
       providers: [provideHttpClient(), providePrimeNG({ theme: { preset: Aura } })],
@@ -60,7 +64,10 @@ describe('GerenciasComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    fixture.destroy();
+    localStorage.clear();
+  });
 
   function crud(): DepartamentoCrudComponent {
     return fixture.debugElement.query(By.directive(DepartamentoCrudComponent)).componentInstance;

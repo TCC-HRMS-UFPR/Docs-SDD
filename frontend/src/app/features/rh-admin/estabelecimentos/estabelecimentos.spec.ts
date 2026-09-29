@@ -30,6 +30,10 @@ describe('EstabelecimentosComponent', () => {
       JSON.stringify({ registros: [], gestores: [] }),
     );
 
+    TestBed.overrideComponent(EstabelecimentoFormComponent, {
+      set: { imports: [], template: '' },
+    });
+
     await TestBed.configureTestingModule({
       imports: [EstabelecimentosComponent],
       providers: [provideHttpClient(), providePrimeNG({ theme: { preset: Aura } })],
@@ -39,7 +43,10 @@ describe('EstabelecimentosComponent', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => localStorage.clear());
+  afterEach(() => {
+    fixture.destroy();
+    localStorage.clear();
+  });
 
   function formulario(): EstabelecimentoFormComponent {
     return fixture.debugElement.query(By.directive(EstabelecimentoFormComponent)).componentInstance;
