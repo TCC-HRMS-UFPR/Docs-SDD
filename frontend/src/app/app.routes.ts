@@ -46,7 +46,7 @@ export const routes: Routes = [
   { path: 'acesso-negado', component: AcessoNegadoComponent, canActivate: [authGuard] },
 
   // Admissão funcional (vinda da main), mantida fora do layout com painel
-  {
+  /*{
     path: 'rh/admissoes/nova',
     component: AdmissaoDadosPessoaisComponent,
     canActivate: [authGuard, rhAccessGuard],
@@ -55,7 +55,7 @@ export const routes: Routes = [
     path: 'rh/admissoes/:id/dependentes',
     component: AdmissaoDependentesComponent,
     canActivate: [authGuard, rhAccessGuard],
-  },
+  },*/
 
   {
     path: '',
@@ -67,70 +67,70 @@ export const routes: Routes = [
       { path: 'trocar-senha', component: TrocarSenhaComponent },
 
       // Telas comuns a todo mundo logado
-      { path: 'funcionario/cadastro', component: MeuCadastroComponent },
-      { path: 'funcionario/holerites', component: HoleritesComponent },
-      { path: 'funcionario/informes', component: InformesRendimentoComponent },
-      { path: 'funcionario/historico', component: HistoricoEmpresaComponent },
+      //{ path: 'funcionario/cadastro', component: MeuCadastroComponent },
+      //{ path: 'funcionario/holerites', component: HoleritesComponent },
+      //{ path: 'funcionario/informes', component: InformesRendimentoComponent },
+      //{ path: 'funcionario/historico', component: HistoricoEmpresaComponent },
 
       // Férias do funcionário
-      { path: 'ferias/solicitar', component: FeriasSolicitarComponent },
-      { path: 'ferias/solicitacoes', component: FeriasSolicitacoesComponent },
-      { path: 'ferias/calendario', component: FeriasCalendarioComponent },
-      { path: 'ferias/quitadas', component: FeriasQuitadasComponent },
+      //{ path: 'ferias/solicitar', component: FeriasSolicitarComponent },
+      //{ path: 'ferias/solicitacoes', component: FeriasSolicitacoesComponent },
+      //{ path: 'ferias/calendario', component: FeriasCalendarioComponent },
+      //{ path: 'ferias/quitadas', component: FeriasQuitadasComponent },
 
       // Gotcha: /funcionarios muda de componente conforme o perfil.
       // A ordem importa: roles mais específicas primeiro.
       {
-        path: 'funcionarios',
+        path: 'funcionario',
         canMatch: [canMatchPerfis('FUNCIONARIO_RH', 'GESTOR_RH')],
         component: FuncionariosRhComponent,
       },
       {
-        path: 'funcionarios',
+        path: 'funcionario',
         canMatch: [canMatchPerfis('GESTOR')],
         component: EquipeComponent,
       },
       {
-        path: 'funcionarios',
+        path: 'funcionario',
         canMatch: [canMatchPerfis('FUNCIONARIO')],
         component: OrganogramaComponent,
       },
 
       // Gestão (Gestor e Gestor de RH)
       {
-        path: 'gestao',
+        path: 'gestor',
         canActivate: [guardDePerfis('GESTOR')],
         children: [
-          { path: 'ferias/aprovacoes', component: FeriasAprovacoesComponent },
+          //{ path: 'ferias/aprovacoes', component: FeriasAprovacoesComponent },
         ],
       },
 
       // RH operacional (Funcionário de RH e Gestor de RH)
       {
-        path: 'rh',
+        path: 'funcionario-rh',
         canActivate: [guardDePerfis('FUNCIONARIO_RH')],
         children: [
-          { path: 'ferias/recibo', component: ReciboFeriasComponent },
-          { path: 'rescisao', component: RescisaoComponent },
-          { path: 'jornada', component: JornadaComponent },
-          { path: 'contratos/templates', component: ContratosTemplatesComponent },
-          { path: 'contratos/rubricas', component: ContratosRubricasComponent },
-          { path: 'folha', component: FolhaPagamentoComponent },
+          //{ path: 'ferias/recibo', component: ReciboFeriasComponent },
+          //{ path: 'rescisao', component: RescisaoComponent },
+          //{ path: 'jornada', component: JornadaComponent },
+          //{ path: 'contratos/templates', component: ContratosTemplatesComponent },
+          //{ path: 'contratos/rubricas', component: ContratosRubricasComponent },
+          //{ path: 'folha', component: FolhaPagamentoComponent },
         ],
       },
 
       // Administração (só Gestor de RH)
       {
-        path: 'rh-admin',
+        path: 'gestor-rh',
         canActivate: [guardDePerfis('GESTOR_RH')],
         children: [
-          { path: 'rubricas', component: RubricasComponent },
+          //{ path: 'rubricas', component: RubricasComponent },
           { path: 'cargos', component: CargosComponent },
           { path: 'departamentos', component: DepartamentosComponent },
           { path: 'estabelecimentos', component: EstabelecimentosComponent },
-          { path: 'empresa', component: EmpresaComponent },
-          { path: 'folha/fechamento', component: FolhaFechamentoComponent },
-          { path: 'logs', component: LogsComponent },
+          //{ path: 'empresa', component: EmpresaComponent },
+          //{ path: 'folha/fechamento', component: FolhaFechamentoComponent },
+          //{ path: 'logs', component: LogsComponent },
         ],
       },
     ],
