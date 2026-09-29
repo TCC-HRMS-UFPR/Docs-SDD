@@ -1,0 +1,30 @@
+<p-dialog
+  [header]="titulo()"
+  [visible]="visivel()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(28rem, calc(100vw - 2rem))' }"
+  (visibleChange)="cancelar.emit()"
+>
+  <p class="leading-6 text-volsung-muted">{{ mensagem() }}</p>
+
+  <ng-template #footer>
+    <div class="flex justify-end gap-3">
+      <p-button
+        label="Cancelar"
+        severity="secondary"
+        variant="text"
+        [disabled]="excluindo()"
+        (onClick)="cancelar.emit()"
+      />
+      <p-button
+        label="Excluir"
+        severity="danger"
+        [loading]="excluindo()"
+        [disabled]="excluindo()"
+        (onClick)="confirmar.emit()"
+      />
+    </div>
+  </ng-template>
+</p-dialog>

@@ -1,0 +1,78 @@
+<p-dialog
+  [header]="tituloDialogo"
+  [visible]="visivel()"
+  [modal]="true"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: 'min(34rem, calc(100vw - 2rem))' }"
+  (visibleChange)="cancelar.emit()"
+>
+  <form class="space-y-5" [formGroup]="form" (ngSubmit)="aoSalvar()" novalidate>
+    <div>
+      <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="nomeEstabelecimento">
+        Nome
+      </label>
+      <input
+        id="nomeEstabelecimento"
+        class="w-full"
+        [class.p-invalid]="campoInvalido('nomeEstabelecimento')"
+        formControlName="nomeEstabelecimento"
+        pInputText
+        autocomplete="off"
+      />
+      @if (campoInvalido('nomeEstabelecimento')) {
+        <small class="mt-1 block text-sm text-red-600">Informe o nome.</small>
+      }
+    </div>
+
+    <div>
+      <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cnpj">CNPJ</label>
+      <input
+        id="cnpj"
+        class="w-full"
+        [class.p-invalid]="campoInvalido('cnpj')"
+        formControlName="cnpj"
+        pInputText
+        inputmode="numeric"
+        maxlength="14"
+        autocomplete="off"
+        placeholder="Somente números"
+        (input)="aoDigitarCnpj($event)"
+      />
+      @if (campoInvalido('cnpj')) {
+        <small class="mt-1 block text-sm text-red-600">Informe exatamente 14 dígitos.</small>
+      }
+    </div>
+
+    <div>
+      <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="empresaId"
+        >Empresa</label
+      >
+      <p-select
+        inputId="empresaId"
+        class="w-full"
+        [invalid]="campoInvalido('empresaId')"
+        formControlName="empresaId"
+        [options]="empresas()"
+        optionLabel="razaoSocial"
+        optionValue="id"
+        placeholder="Selecione"
+      />
+      @if (campoInvalido('empresaId')) {
+        <small class="mt-1 block text-sm text-red-600">Selecione a empresa.</small>
+      }
+    </div>
+
+    <div class="flex justify-end gap-3 pt-2">
+      <p-button
+        type="button"
+        label="Cancelar"
+        severity="secondary"
+        variant="text"
+        [disabled]="salvando()"
+        (onClick)="cancelar.emit()"
+      />
+      <p-button type="submit" label="Salvar" [loading]="salvando()" [disabled]="salvando()" />
+    </div>
+  </form>
+</p-dialog>

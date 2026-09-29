@@ -1,0 +1,63 @@
+<div class="mx-auto max-w-6xl">
+  <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <p class="mb-2 text-sm font-semibold text-volsung-accent">ESTRUTURA ORGANIZACIONAL</p>
+      <h1 class="text-3xl font-bold text-volsung-ink">{{ config().titulo }}</h1>
+      <p class="mt-2 text-volsung-muted">{{ config().subtitulo }}</p>
+    </div>
+
+    <p-button [label]="config().rotuloNovo" icon="pi pi-plus" (onClick)="abrirCriacao()" />
+  </header>
+
+  @if (mensagemSucesso()) {
+    <p-message severity="success" styleClass="mb-6 w-full">{{ mensagemSucesso() }}</p-message>
+  }
+
+  @if (mensagemErro()) {
+    <p-message severity="error" styleClass="mb-6 w-full">{{ mensagemErro() }}</p-message>
+  }
+
+  <section class="rounded-lg border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7">
+    <div class="mb-5 max-w-md">
+      <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="busca-departamento">
+        Pesquisar
+      </label>
+      <input
+        id="busca-departamento"
+        class="w-full"
+        placeholder="Pesquisar por nome ou centro de custo"
+        pInputText
+        (input)="aoBuscar($event)"
+      />
+    </div>
+
+    <app-departamento-tabela
+      [registros]="linhas()"
+      [carregando]="carregando()"
+      [rotuloPai]="config().rotuloPai"
+      (editar)="abrirEdicao($event)"
+      (excluir)="solicitarExclusao($event)"
+    />
+  </section>
+
+  <app-departamento-form
+    [visivel]="formAberto()"
+    [salvando]="salvando()"
+    [config]="config()"
+    [departamento]="departamentoEditando()"
+    [opcoesEstabelecimentos]="estabelecimentos()"
+    [opcoesGestores]="gestores()"
+    [opcoesPai]="opcoesPai()"
+    (salvar)="aoSalvar($event)"
+    (cancelar)="formAberto.set(false)"
+  />
+
+  <app-confirmacao-exclusao
+    [visivel]="excluindoAlvo() !== null"
+    [excluindo]="excluindo()"
+    [titulo]="'Excluir ' + config().rotuloEntidade + '?'"
+    [mensagem]="textoConfirmacaoExclusao()"
+    (confirmar)="confirmarExclusao()"
+    (cancelar)="cancelarExclusao()"
+  />
+</div>
