@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, effect, inject, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  effect,
+  inject,
+  input,
+  output,
+  untracked,
+} from '@angular/core';
 import {
   NonNullableFormBuilder,
   ReactiveFormsModule,
@@ -47,10 +55,12 @@ export class EstabelecimentoFormComponent {
       const visivel = this.visivel();
       const estabelecimento = this.estabelecimento();
       if (visivel) {
-        this.form.reset();
-        if (estabelecimento) {
-          this.form.patchValue(estabelecimento);
-        }
+        untracked(() => {
+          this.form.reset();
+          if (estabelecimento) {
+            this.form.patchValue(estabelecimento);
+          }
+        });
       }
     });
   }
