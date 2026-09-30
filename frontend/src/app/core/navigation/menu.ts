@@ -51,8 +51,8 @@ export const MENU_LATERAL: SecaoMenu[] = [
     itens: [
       //{ rotulo: 'Rubricas', rota: '/rh-admin/rubricas', perfis: ['GESTOR_RH'] },
       //{ rotulo: 'Cargos', rota: '/rh-admin/cargos', perfis: ['GESTOR_RH'] },
-      { rotulo: 'Departamentos', rota: '/rh-admin/departamentos', perfis: ['GESTOR_RH'] },
-      { rotulo: 'Estabelecimentos', rota: '/rh-admin/estabelecimentos', perfis: ['GESTOR_RH'] },
+      { rotulo: 'Departamentos', rota: '/gestor-rh/departamentos', perfis: ['GESTOR_RH'] },
+      { rotulo: 'Estabelecimentos', rota: '/gestor-rh/estabelecimentos', perfis: ['GESTOR_RH'] },
       //{ rotulo: 'Empresa', rota: '/rh-admin/empresa', perfis: ['GESTOR_RH'] },
       //{ rotulo: 'Fechamento de folha', rota: '/rh-admin/folha/fechamento', perfis: ['GESTOR_RH'] },
       //{ rotulo: 'Auditoria e logs', rota: '/rh-admin/logs', perfis: ['GESTOR_RH'] },

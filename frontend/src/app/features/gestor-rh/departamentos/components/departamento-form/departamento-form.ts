@@ -7,6 +7,7 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -90,7 +91,7 @@ export class DepartamentoFormComponent {
       const departamento = this.departamento();
 
       if (visivel) {
-        this.prepararFormulario(departamento);
+        untracked(() => this.prepararFormulario(departamento));
       }
     });
   }
