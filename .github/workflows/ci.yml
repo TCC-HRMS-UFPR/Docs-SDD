@@ -9,6 +9,12 @@ on:
 permissions:
   contents: read
 
+# Mantém somente a execução mais recente por PR/branch; a publicação da versão
+# mais nova continua aguardando todas as validações do respectivo commit.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   secret-scan:
     name: Segurança — segredos e configurações
@@ -132,6 +138,8 @@ jobs:
           file: ./backend/Dockerfile
           push: false
           tags: volsung-backend:ci-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-backend
+          cache-to: type=gha,mode=max,scope=volsung-backend
       - name: Buildar frontend
         uses: docker/build-push-action@v7
         with:
@@ -140,6 +148,8 @@ jobs:
           push: false
           load: true
           tags: volsung-frontend:ci-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-frontend
+          cache-to: type=gha,mode=max,scope=volsung-frontend
       - name: Validar proteção de framing do Keycloak
         shell: bash
         run: frontend/nginx/verify-keycloak-frame-ancestors.sh "volsung-frontend:ci-${{ github.sha }}"
@@ -151,6 +161,8 @@ jobs:
           push: false
           load: true
           tags: volsung-keycloak:ci-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-keycloak
+          cache-to: type=gha,mode=max,scope=volsung-keycloak
       - name: Verificar provider do tema na imagem Keycloak
         shell: bash
         run: |
@@ -165,6 +177,8 @@ jobs:
           push: false
           load: true
           tags: volsung-openldap:ci-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-openldap
+          cache-to: type=gha,mode=max,scope=volsung-openldap
       - name: Smoke test do OpenLDAP
         shell: bash
         run: |
@@ -563,6 +577,8 @@ jobs:
           file: ./backend/Dockerfile
           push: true
           tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-backend:sha-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-backend
+          cache-to: type=gha,mode=max,scope=volsung-backend
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -573,6 +589,8 @@ jobs:
           file: ./frontend/Dockerfile
           push: true
           tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-frontend:sha-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-frontend
+          cache-to: type=gha,mode=max,scope=volsung-frontend
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -583,6 +601,8 @@ jobs:
           file: ./identity/keycloak/Dockerfile
           push: true
           tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-keycloak:sha-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-keycloak
+          cache-to: type=gha,mode=max,scope=volsung-keycloak
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -593,6 +613,8 @@ jobs:
           file: ./infra/openldap/Dockerfile.dev
           push: true
           tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-openldap:sha-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-openldap
+          cache-to: type=gha,mode=max,scope=volsung-openldap
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
