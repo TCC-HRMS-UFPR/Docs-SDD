@@ -1,5 +1,6 @@
 package br.ufpr.hrms.modulo.colaboradores.model;
 
+import java.math.BigDecimal;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
@@ -36,6 +37,21 @@ public class AlteracaoContratual {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     private Departamento departamento;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    private JornadaTrabalho jornadaTrabalho;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 40)
+    private TipoContrato tipoContrato;
+
+    private LocalDate dataTerminoPrevista;
+
+    @Column(nullable = false, precision = 19, scale = 2)
+    private BigDecimal remuneracaoAtual;
+
+    @Column(nullable = false)
+    private Boolean clausulaAssecuratoria;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 40)

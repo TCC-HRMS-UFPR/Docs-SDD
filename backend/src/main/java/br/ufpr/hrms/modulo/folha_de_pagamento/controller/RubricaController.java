@@ -12,7 +12,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/rubricas")
-@PreAuthorize("hasRole('GESTOR_RH')")
 public class RubricaController {
 
     private final RubricaService service;
@@ -22,21 +21,25 @@ public class RubricaController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('FUNCIONARIO_RH', 'GESTOR_RH')")
     public ResponseEntity<List<RubricaDTO>> listar() {
         return ResponseEntity.ok(service.listarTodos());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('FUNCIONARIO_RH', 'GESTOR_RH')")
     public ResponseEntity<RubricaDTO> buscar(@PathVariable Long id) {
         return ResponseEntity.ok(service.buscarPorId(id));
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('GESTOR_RH')")
     public ResponseEntity<RubricaDTO> criar(@Valid @RequestBody RubricaDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.criar(dto));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('GESTOR_RH')")
     public ResponseEntity<RubricaDTO> atualizar(@PathVariable Long id, @Valid @RequestBody RubricaDTO dto) {
         return ResponseEntity.ok(service.atualizar(id, dto));
     }

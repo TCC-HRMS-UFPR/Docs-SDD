@@ -1,6 +1,7 @@
 package br.ufpr.hrms.modulo.colaboradores.service;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -68,11 +69,23 @@ class CargoServiceTest {
         verify(repository, never()).save(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void keepsTheCurrentActiveStateWhenItIsOmittedFromAnUpdate() {
+        Cargo cargo = new Cargo();
+        cargo.setAtivo(true);
+        when(repository.findById(7L)).thenReturn(Optional.of(cargo));
+
+        service.atualizar(7L, dto("3000.00", "5000.00", null));
+
+        assertThat(cargo.getAtivo()).isTrue();
+        verify(repository).save(cargo);
+    }
+
     private CargoDTO dto(String piso, String teto) {
         return dto(piso, teto, true);
     }
 
-    private CargoDTO dto(String piso, String teto, boolean ativo) {
+    private CargoDTO dto(String piso, String teto, Boolean ativo) {
         return new CargoDTO(
                 null,
                 "Analista de RH",

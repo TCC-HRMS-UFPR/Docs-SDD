@@ -1,0 +1,143 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { providePrimeNG } from 'primeng/config';
+import Aura from '@primeuix/themes/aura';
+import { of } from 'rxjs';
+
+import { AdmissaoContratoComponent } from './admissao-contrato';
+import { AuthService } from '../../core/services/auth.service';
+
+describe('AdmissaoContratoComponent', () => {
+  let component: AdmissaoContratoComponent;
+  let fixture: ComponentFixture<AdmissaoContratoComponent>;
+  let httpTesting: HttpTestingController;
+  let router: Router;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AdmissaoContratoComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        providePrimeNG({ theme: { preset: Aura } }),
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: { role$: of(''), perfisEfetivos$: of([]), logout: vi.fn() },
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: { snapshot: { paramMap: convertToParamMap({ id: '7' }) } },
+        },
+      ],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AdmissaoContratoComponent);
+    component = fixture.componentInstance;
+    httpTesting = TestBed.inject(HttpTestingController);
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    httpTesting.verify();
+  });
+
+  it('envia apenas valores contratuais válidos ao avançar para a revisão', () => {
+    carregarFormulario(httpTesting);
+    component.form.setValue({
+      cargoId: 8,
+      departamentoId: 9,
+      jornadaTrabalhoId: 10,
+      tipoContrato: 'CLT_PRAZO_INDETERMINADO',
+      dataAdmissao: '2026-10-01',
+      dataTerminoPrevista: '',
+      remuneracaoAtual: 3500,
+      clausulaAssecuratoria: false,
+      rubricaIds: [11],
+      emailCorporativo: 'maria.souza@asgard-cloud.net',
+    });
+
+    component.salvar();
+
+    const request = httpTesting.expectOne('/api/admissoes/7/contrato');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({
+      cargoId: 8,
+      departamentoId: 9,
+      jornadaTrabalhoId: 10,
+      tipoContrato: 'CLT_PRAZO_INDETERMINADO',
+      dataAdmissao: '2026-10-01',
+      dataTerminoPrevista: null,
+      remuneracaoAtual: 3500,
+      clausulaAssecuratoria: false,
+      rubricaIds: [11],
+      emailCorporativo: 'maria.souza@asgard-cloud.net',
+    });
+    request.flush({ id: 12 });
+
+    expect(router.navigate).toHaveBeenCalledWith(['/rh/admissoes', 7, 'revisao']);
+  });
+});
+
+function carregarFormulario(httpTesting: HttpTestingController): void {
+  httpTesting.expectOne('/api/admissoes/7').flush(admissaoEmAndamento());
+  httpTesting.expectOne('/api/cargos').flush([
+    {
+      id: 8,
+      titulo: 'Pessoa Desenvolvedora',
+      cbo: '3171-05',
+      pisoSalarial: 3000,
+      tetoSalarial: 5000,
+      ativo: true,
+    },
+  ]);
+  httpTesting.expectOne('/api/departamentos').flush([
+    {
+      id: 9,
+      nomeDepartamento: 'Tecnologia',
+      centroCusto: 'TI',
+      estabelecimentoId: 1,
+      departamentoPaiId: null,
+      gestorResponsavelId: null,
+    },
+  ]);
+  httpTesting
+    .expectOne('/api/jornadas-trabalho')
+    .flush([{ id: 10, descricao: '44 horas', horasSemanais: 44, horasMensais: 220, ativo: true }]);
+  httpTesting.expectOne('/api/rubricas').flush([
+    {
+      id: 11,
+      codigoESocial: null,
+      descricao: 'Salário-base',
+      tipo: 'PROVENTO',
+      tipoValor: 'VALOR_FIXO',
+      ativo: true,
+    },
+  ]);
+}
+
+function admissaoEmAndamento() {
+  return {
+    id: 7,
+    status: 'ADMISSAO_EM_ANDAMENTO',
+    nomeCompleto: 'Maria de Souza',
+    cpf: '11144477735',
+    dataNascimento: '1995-06-15',
+    sexo: 'FEMININO',
+    estadoCivil: 'SOLTEIRO',
+    cep: '01001000',
+    logradouro: 'Praça da Sé',
+    numero: '100',
+    complemento: null,
+    bairro: 'Sé',
+    cidade: 'São Paulo',
+    uf: 'SP',
+    emailCorporativo: null,
+    dependentes: [],
+    contrato: null,
+  };
+}

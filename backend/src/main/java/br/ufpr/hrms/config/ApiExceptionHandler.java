@@ -12,11 +12,16 @@ import br.ufpr.hrms.modulo.admissao.exception.DependentesDuplicadosException;
 import br.ufpr.hrms.modulo.admissao.exception.EmailCorporativoJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.exception.ProvisionamentoIdentidadeException;
 import br.ufpr.hrms.modulo.colaboradores.exception.CargoComContratoAtivoException;
+import br.ufpr.hrms.modulo.colaboradores.exception.AlteracaoContratualInvalidaException;
+import br.ufpr.hrms.modulo.documentos.exception.ArmazenamentoDocumentosIndisponivelException;
+import br.ufpr.hrms.modulo.documentos.exception.DocumentoAdmissaoInvalidoException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import jakarta.validation.ConstraintViolationException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -80,9 +85,36 @@ public class ApiExceptionHandler {
         return problem(HttpStatus.CONFLICT, "Cargo possui contratos ativos", exception.getMessage());
     }
 
+    @ExceptionHandler(AlteracaoContratualInvalidaException.class)
+    public ResponseEntity<ProblemDetail> handleAlteracaoContratualInvalida(AlteracaoContratualInvalidaException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Alteração contratual inválida", exception.getMessage());
+    }
+
     @ExceptionHandler(DependentesDuplicadosException.class)
     public ResponseEntity<ProblemDetail> handleDependentesDuplicados(DependentesDuplicadosException exception) {
         return problem(HttpStatus.BAD_REQUEST, "Dependentes duplicados", exception.getMessage());
+    }
+
+    @ExceptionHandler(DocumentoAdmissaoInvalidoException.class)
+    public ResponseEntity<ProblemDetail> handleDocumentoAdmissaoInvalido(DocumentoAdmissaoInvalidoException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Documento de admissão inválido", exception.getMessage());
+    }
+
+    @ExceptionHandler(ArmazenamentoDocumentosIndisponivelException.class)
+    public ResponseEntity<ProblemDetail> handleArmazenamentoDocumentosIndisponivel(
+            ArmazenamentoDocumentosIndisponivelException exception
+    ) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Armazenamento de documentos indisponível", exception.getMessage());
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ProblemDetail> handleConstraintViolation(ConstraintViolationException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Dados inválidos", "Um ou mais parâmetros são inválidos.");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Void> handleAccessDenied() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     }
 
     private ResponseEntity<ProblemDetail> problem(HttpStatus status, String title, String detail) {

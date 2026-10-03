@@ -31,6 +31,10 @@ public class AuditoriaService {
         ));
     }
 
+    public String identificadorAtorAtual() {
+        return atorAtual();
+    }
+
     private String atorAtual() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated() || authentication.getName() == null) {

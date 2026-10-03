@@ -15,11 +15,11 @@
         </div>
         <span
           class="w-fit rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-volsung-primary"
-          >Passo 1 de 4</span
+          >Passo 1 de 5</span
         >
       </header>
 
-      <ol class="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Etapas da admissão">
+      <ol class="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Etapas da admissão">
         <li
           class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-volsung-primary"
         >
@@ -45,7 +45,7 @@
             class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
             >3</span
           >
-          Contrato
+          Documentos
         </li>
         <li
           class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
@@ -54,11 +54,31 @@
             class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
             >4</span
           >
+          Contrato
+        </li>
+        <li
+          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+            >5</span
+          >
           Revisão
         </li>
       </ol>
 
-      @if (admissaoCriada(); as admissaoId) {
+      @if (carregandoAdmissao()) {
+        <div class="flex justify-center py-8" aria-live="polite">
+          <p-progress-spinner aria-label="Carregando dados pessoais da admissão" />
+        </div>
+      }
+
+      @if (admissaoExistente()) {
+        <p-message severity="info" styleClass="mb-6 w-full">
+          Você está corrigindo os dados pessoais da admissão {{ admissaoCriada() }}. O CPF permanece
+          bloqueado para preservar a identificação e a rastreabilidade do processo.
+        </p-message>
+      } @else if (admissaoCriada(); as admissaoId) {
         <p-message severity="success" styleClass="mb-6 w-full">
           Dados pessoais salvos. A admissão {{ admissaoId }} está em andamento.
         </p-message>
@@ -354,11 +374,13 @@
             (onClick)="abrirCancelamento()"
           />
           <p-button
-            label="Avançar para dependentes"
+            [label]="
+              admissaoExistente() ? 'Salvar e avançar para dependentes' : 'Avançar para dependentes'
+            "
             icon="pi pi-arrow-right"
             iconPos="right"
             [loading]="salvando()"
-            [disabled]="!podeAvancarParaDependentes()"
+            [disabled]="!podeAvancarParaDependentes() || carregandoAdmissao()"
             (onClick)="enviar()"
           />
         </footer>

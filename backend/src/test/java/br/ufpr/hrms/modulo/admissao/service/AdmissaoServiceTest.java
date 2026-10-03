@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 
 import br.ufpr.hrms.modulo.admissao.DTO.CriarAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.DTO.AtualizarContratoAdmissaoRequest;
+import br.ufpr.hrms.modulo.admissao.DTO.AtualizarDadosPessoaisAdmissaoRequest;
 import br.ufpr.hrms.modulo.auditoria.service.AuditoriaService;
 import br.ufpr.hrms.modulo.admissao.identidade.IdentidadeProvisionada;
 import br.ufpr.hrms.modulo.admissao.identidade.IdentityProvisioningService;
@@ -233,6 +234,38 @@ class AdmissaoServiceTest {
 
         assertThat(response.status()).isEqualTo(br.ufpr.hrms.modulo.colaboradores.model.StatusColaborador.CANCELADA);
         verify(colaboradorRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void updatesPersonalDataOnlyWhileTheAdmissionIsInProgressAndKeepsTheCpf() {
+        Colaborador colaborador = colaboradorEmAndamento(7L);
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
+        when(colaboradorRepository.save(colaborador)).thenReturn(colaborador);
+        when(contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(7L, StatusContrato.EM_ADMISSAO))
+                .thenReturn(Optional.empty());
+        when(contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(7L, StatusContrato.ATIVO))
+                .thenReturn(Optional.empty());
+        when(dependenteRepository.findByColaboradorId(7L)).thenReturn(List.of());
+
+        var response = admissaoService.atualizarDadosPessoais(7L, new AtualizarDadosPessoaisAdmissaoRequest(
+                "Maria da Silva",
+                LocalDate.of(1995, 6, 15),
+                Sexo.FEMININO,
+                EstadoCivil.CASADO,
+                "80010-000",
+                "Rua das Flores",
+                "55",
+                "Apto 10",
+                "Centro",
+                "Curitiba",
+                "pr"
+        ));
+
+        assertThat(response.nomeCompleto()).isEqualTo("Maria da Silva");
+        assertThat(response.cpf()).isEqualTo("11144477735");
+        assertThat(response.cep()).isEqualTo("80010000");
+        assertThat(response.uf()).isEqualTo("PR");
+        verify(auditoriaService).registrar("DADOS_PESSOAIS_ADMISSAO_ATUALIZADOS", "COLABORADOR", 7L);
     }
 
     @Test

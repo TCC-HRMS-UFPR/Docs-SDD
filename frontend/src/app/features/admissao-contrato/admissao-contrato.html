@@ -1,0 +1,320 @@
+<div class="flex min-h-screen bg-volsung-canvas">
+  <app-sidebar />
+
+  <main class="min-w-0 flex-1 overflow-y-auto p-5 sm:p-8">
+    <div class="mx-auto max-w-5xl">
+      <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p class="mb-2 text-sm font-semibold tracking-wide text-volsung-accent">
+            ADMISSÃO DE COLABORADOR
+          </p>
+          <h1 class="text-3xl font-bold tracking-tight text-volsung-ink">Contrato</h1>
+          <p class="mt-2 text-volsung-muted">
+            Informe a lotação, o vínculo e as rubricas aplicáveis ao novo colaborador.
+          </p>
+        </div>
+        <span
+          class="w-fit rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-volsung-primary"
+          >Passo 4 de 5</span
+        >
+      </header>
+
+      <ol class="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Etapas da admissão">
+        <li
+          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+            >1</span
+          >
+          Dados pessoais
+        </li>
+        <li
+          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+            >2</span
+          >
+          Dependentes
+        </li>
+        <li
+          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+            >3</span
+          >
+          Documentos
+        </li>
+        <li
+          class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-volsung-primary"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-volsung-primary text-xs text-white"
+            >4</span
+          >
+          Contrato
+        </li>
+        <li
+          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+            >5</span
+          >
+          Revisão
+        </li>
+      </ol>
+
+      @if (carregando()) {
+        <div class="flex justify-center py-16" aria-live="polite">
+          <p-progress-spinner aria-label="Carregando dados do contrato" />
+        </div>
+      } @else if (erro()) {
+        <p-message severity="error" styleClass="mb-6 w-full">{{ erro() }}</p-message>
+      } @else {
+        <form class="space-y-6" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+          <section
+            class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+          >
+            <div class="mb-6">
+              <h2 class="text-lg font-bold text-volsung-ink">Dados contratuais</h2>
+              <p class="mt-1 text-sm text-volsung-muted">
+                Apenas opções ativas são disponibilizadas para uma nova admissão.
+              </p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+              <div>
+                <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cargoId"
+                  >Cargo</label
+                >
+                <p-select
+                  inputId="cargoId"
+                  class="w-full"
+                  [invalid]="campoInvalido('cargoId')"
+                  formControlName="cargoId"
+                  [options]="cargosAtivos"
+                  optionLabel="titulo"
+                  optionValue="id"
+                  placeholder="Selecione"
+                />
+                @if (faixaSalarialSelecionada(); as faixa) {
+                  <small class="mt-1 block text-sm text-volsung-muted"
+                    >Faixa permitida: {{ faixa }}.</small
+                  >
+                }
+                @if (campoInvalido('cargoId')) {
+                  <small class="mt-1 block text-sm text-red-600">Selecione um cargo ativo.</small>
+                }
+              </div>
+
+              <div>
+                <label
+                  class="mb-2 block text-sm font-semibold text-volsung-ink"
+                  for="departamentoId"
+                >
+                  Departamento
+                </label>
+                <p-select
+                  inputId="departamentoId"
+                  class="w-full"
+                  [invalid]="campoInvalido('departamentoId')"
+                  formControlName="departamentoId"
+                  [options]="departamentos()"
+                  optionLabel="nomeDepartamento"
+                  optionValue="id"
+                  placeholder="Selecione"
+                />
+                @if (campoInvalido('departamentoId')) {
+                  <small class="mt-1 block text-sm text-red-600">Selecione um departamento.</small>
+                }
+              </div>
+
+              <div>
+                <label
+                  class="mb-2 block text-sm font-semibold text-volsung-ink"
+                  for="jornadaTrabalhoId"
+                >
+                  Jornada de trabalho
+                </label>
+                <p-select
+                  inputId="jornadaTrabalhoId"
+                  class="w-full"
+                  [invalid]="campoInvalido('jornadaTrabalhoId')"
+                  formControlName="jornadaTrabalhoId"
+                  [options]="jornadasAtivas"
+                  optionLabel="descricao"
+                  optionValue="id"
+                  placeholder="Selecione"
+                />
+                @if (campoInvalido('jornadaTrabalhoId')) {
+                  <small class="mt-1 block text-sm text-red-600"
+                    >Selecione uma jornada ativa.</small
+                  >
+                }
+              </div>
+
+              <div>
+                <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="tipoContrato">
+                  Tipo de contrato
+                </label>
+                <p-select
+                  inputId="tipoContrato"
+                  class="w-full"
+                  [invalid]="campoInvalido('tipoContrato')"
+                  formControlName="tipoContrato"
+                  [options]="tipoContratoOptions"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Selecione"
+                />
+                @if (campoInvalido('tipoContrato')) {
+                  <small class="mt-1 block text-sm text-red-600"
+                    >Selecione o tipo de contrato.</small
+                  >
+                }
+              </div>
+
+              <div>
+                <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="dataAdmissao">
+                  Data de admissão
+                </label>
+                <input
+                  id="dataAdmissao"
+                  class="w-full"
+                  [class.p-invalid]="campoInvalido('dataAdmissao') || datasInvalidas()"
+                  formControlName="dataAdmissao"
+                  type="date"
+                  pInputText
+                />
+                @if (campoInvalido('dataAdmissao')) {
+                  <small class="mt-1 block text-sm text-red-600">Informe a data de admissão.</small>
+                }
+              </div>
+
+              <div>
+                <label
+                  class="mb-2 block text-sm font-semibold text-volsung-ink"
+                  for="dataTerminoPrevista"
+                >
+                  Término previsto <span class="font-normal text-volsung-muted">(opcional)</span>
+                </label>
+                <input
+                  id="dataTerminoPrevista"
+                  class="w-full"
+                  [class.p-invalid]="datasInvalidas()"
+                  formControlName="dataTerminoPrevista"
+                  type="date"
+                  pInputText
+                />
+                @if (datasInvalidas()) {
+                  <small class="mt-1 block text-sm text-red-600">
+                    A data de término deve ser posterior à data de admissão.
+                  </small>
+                }
+              </div>
+
+              <div>
+                <label
+                  class="mb-2 block text-sm font-semibold text-volsung-ink"
+                  for="remuneracaoAtual"
+                >
+                  Remuneração atual
+                </label>
+                <input
+                  id="remuneracaoAtual"
+                  class="w-full"
+                  [class.p-invalid]="campoInvalido('remuneracaoAtual') || faixaSalarialInvalida()"
+                  formControlName="remuneracaoAtual"
+                  inputmode="decimal"
+                  min="0.01"
+                  step="0.01"
+                  type="number"
+                  pInputText
+                />
+                @if (faixaSalarialInvalida()) {
+                  <small class="mt-1 block text-sm text-red-600"
+                    >A remuneração deve respeitar a faixa do cargo.</small
+                  >
+                } @else if (campoInvalido('remuneracaoAtual')) {
+                  <small class="mt-1 block text-sm text-red-600"
+                    >Informe uma remuneração maior que zero.</small
+                  >
+                }
+              </div>
+
+              <div>
+                <label
+                  class="mb-2 block text-sm font-semibold text-volsung-ink"
+                  for="emailCorporativo"
+                >
+                  E-mail corporativo
+                </label>
+                <input
+                  id="emailCorporativo"
+                  class="w-full"
+                  [class.p-invalid]="campoInvalido('emailCorporativo')"
+                  formControlName="emailCorporativo"
+                  autocomplete="email"
+                  type="email"
+                  pInputText
+                />
+                @if (campoInvalido('emailCorporativo')) {
+                  <small class="mt-1 block text-sm text-red-600"
+                    >Informe um e-mail corporativo válido.</small
+                  >
+                }
+              </div>
+
+              <label class="flex items-center gap-2 text-sm text-volsung-ink md:col-span-2">
+                <input formControlName="clausulaAssecuratoria" type="checkbox" />
+                O contrato contém cláusula assecuratória.
+              </label>
+            </div>
+          </section>
+
+          <section
+            class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+          >
+            <div class="mb-5">
+              <h2 class="text-lg font-bold text-volsung-ink">Rubricas fixas</h2>
+              <p class="mt-1 text-sm text-volsung-muted">
+                A seleção é opcional. Somente rubricas ativas podem ser vinculadas.
+              </p>
+            </div>
+            <p-multiselect
+              inputId="rubricaIds"
+              class="w-full"
+              formControlName="rubricaIds"
+              [options]="rubricasAtivas"
+              optionLabel="descricao"
+              optionValue="id"
+              placeholder="Selecione as rubricas, se aplicável"
+            />
+          </section>
+
+          <footer class="flex flex-col-reverse gap-3 pb-8 sm:flex-row sm:justify-between">
+            <p-button
+              type="button"
+              label="Voltar aos documentos"
+              severity="secondary"
+              variant="text"
+              [disabled]="salvando()"
+              (onClick)="voltarParaDocumentos()"
+            />
+            <p-button
+              type="submit"
+              label="Avançar para revisão"
+              icon="pi pi-arrow-right"
+              iconPos="right"
+              [loading]="salvando()"
+              [disabled]="salvando()"
+            />
+          </footer>
+        </form>
+      }
+    </div>
+  </main>
+</div>

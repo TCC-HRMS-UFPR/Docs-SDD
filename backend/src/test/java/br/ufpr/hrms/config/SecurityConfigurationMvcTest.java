@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import br.ufpr.hrms.modulo.admissao.controller.AdmissaoController;
 import br.ufpr.hrms.modulo.admissao.service.AdmissaoService;
 import br.ufpr.hrms.modulo.colaboradores.controller.CargoController;
+import br.ufpr.hrms.modulo.colaboradores.controller.ColaboradorController;
 import br.ufpr.hrms.modulo.colaboradores.controller.DepartamentoController;
 import br.ufpr.hrms.modulo.colaboradores.service.EmpresaService;
 import br.ufpr.hrms.modulo.colaboradores.controller.EmpresaController;
@@ -18,6 +19,9 @@ import br.ufpr.hrms.modulo.colaboradores.service.CargoService;
 import br.ufpr.hrms.modulo.colaboradores.service.DepartamentoService;
 import br.ufpr.hrms.modulo.colaboradores.service.EstabelecimentoService;
 import br.ufpr.hrms.modulo.colaboradores.service.JornadaTrabalhoService;
+import br.ufpr.hrms.modulo.colaboradores.service.GestaoColaboradorService;
+import br.ufpr.hrms.modulo.documentos.controller.DocumentoAdmissaoController;
+import br.ufpr.hrms.modulo.documentos.service.DocumentoAdmissaoService;
 import br.ufpr.hrms.modulo.folha_de_pagamento.controller.RubricaController;
 import br.ufpr.hrms.modulo.folha_de_pagamento.service.RubricaService;
 import br.ufpr.hrms.status.StatusController;
@@ -47,7 +51,9 @@ import org.springframework.test.web.servlet.MockMvc;
         CargoController.class,
         JornadaTrabalhoController.class,
         RubricaController.class,
-        AdmissaoController.class
+        AdmissaoController.class,
+        ColaboradorController.class,
+        DocumentoAdmissaoController.class
 })
 @ImportAutoConfiguration(ServletWebSecurityAutoConfiguration.class)
 @Import(SecurityConfiguration.class)
@@ -80,6 +86,12 @@ class SecurityConfigurationMvcTest {
     @MockitoBean
     private AdmissaoService admissaoService;
 
+    @MockitoBean
+    private GestaoColaboradorService gestaoColaboradorService;
+
+    @MockitoBean
+    private DocumentoAdmissaoService documentoAdmissaoService;
+
     @Test
     void keepsStatusPublicAndRejectsProtectedEndpointWithoutToken() throws Exception {
         mockMvc.perform(get("/api/status"))
@@ -108,7 +120,8 @@ class SecurityConfigurationMvcTest {
                 "/api/estabelecimentos",
                 "/api/departamentos",
                 "/api/cargos",
-                "/api/jornadas-trabalho"
+                "/api/jornadas-trabalho",
+                "/api/rubricas"
         )) {
             mockMvc.perform(get(endpoint).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO_RH"))))
                     .andExpect(status().isOk());
@@ -118,16 +131,11 @@ class SecurityConfigurationMvcTest {
     }
 
     @Test
-    void keepsCatalogWritesAndNonAdmissionCatalogsRestrictedToGestorRh() throws Exception {
-        for (String endpoint : List.of(
-                "/api/empresas",
-                "/api/rubricas"
-        )) {
-            mockMvc.perform(get(endpoint).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO_RH"))))
-                    .andExpect(status().isForbidden());
-            mockMvc.perform(get(endpoint).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR_RH"))))
-                    .andExpect(status().isOk());
-        }
+    void keepsNonAdmissionCatalogsRestrictedToGestorRh() throws Exception {
+        mockMvc.perform(get("/api/empresas").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO_RH"))))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/empresas").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR_RH"))))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -149,6 +157,25 @@ class SecurityConfigurationMvcTest {
     }
 
     @Test
+    void deniesFuncionarioRhWhenWritingRubricas() throws Exception {
+        mockMvc.perform(post("/api/rubricas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "descricao":"Vale-transporte",
+                                  "tipo":"DESCONTO",
+                                  "tipoValor":"VALOR_FIXO",
+                                  "valorFixo":100.00,
+                                  "incideInss":false,
+                                  "incideFgts":false,
+                                  "incideIrrf":false
+                                }
+                                """)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO_RH"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void allowsOnlyRhRolesToOperateAdmissions() throws Exception {
         mockMvc.perform(get("/api/admissoes/disponibilidade-cpf")
                         .param("cpf", "11144477735")
@@ -159,6 +186,28 @@ class SecurityConfigurationMvcTest {
                         .param("cpf", "11144477735")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO_RH"))))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void allowsOnlyRhRolesToReadAdmissionDocumentsAndActiveCollaborators() throws Exception {
+        for (String endpoint : List.of("/api/admissoes/7/documentos", "/api/colaboradores")) {
+            mockMvc.perform(get(endpoint).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO"))))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get(endpoint).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO_RH"))))
+                    .andExpect(status().isOk());
+            mockMvc.perform(get(endpoint).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR_RH"))))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void returnsBadRequestForAnInvalidCpfQueryParameter() throws Exception {
+        mockMvc.perform(get("/api/admissoes/disponibilidade-cpf")
+                        .param("cpf", "cpf-inválido")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO_RH"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.title")
+                        .value("Dados inválidos"));
     }
 
     @Test

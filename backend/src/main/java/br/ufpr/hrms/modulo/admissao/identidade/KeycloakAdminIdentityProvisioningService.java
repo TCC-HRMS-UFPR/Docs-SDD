@@ -97,6 +97,33 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
         }
     }
 
+    @Override
+    public void atualizarNomeFuncionario(Long colaboradorId, String nomeCompleto) {
+        validarConfiguracao();
+        try {
+            String token = obterToken().accessToken();
+            UsuarioKeycloak usuario = buscarUsuarioPorColaborador(token, colaboradorId);
+            NomeKeycloak nome = separarNome(nomeCompleto);
+            restClient.put()
+                    .uri("/admin/realms/{realm}/users/{id}", realm, usuario.id())
+                    .headers(headers -> headers.setBearerAuth(token))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of(
+                            "username", usuario.username(),
+                            "firstName", nome.primeiroNome(),
+                            "lastName", nome.sobrenome(),
+                            "email", usuario.email(),
+                            "enabled", Boolean.TRUE.equals(usuario.enabled())
+                    ))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (ProvisionamentoIdentidadeException exception) {
+            throw exception;
+        } catch (RuntimeException exception) {
+            throw new ProvisionamentoIdentidadeException();
+        }
+    }
+
     private TokenResponse obterToken() {
         LinkedMultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "client_credentials");
@@ -160,6 +187,27 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
                 .toBodilessEntity();
     }
 
+    private UsuarioKeycloak buscarUsuarioPorColaborador(String token, Long colaboradorId) {
+        List<UsuarioKeycloak> usuarios = restClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/admin/realms/{realm}/users")
+                        .queryParam("username", "colaborador-" + colaboradorId)
+                        .queryParam("exact", true)
+                        .build(realm))
+                .headers(headers -> headers.setBearerAuth(token))
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() {
+                });
+        UsuarioKeycloak usuario = usuarios == null ? null : usuarios.stream()
+                .filter(candidate -> ("colaborador-" + colaboradorId).equals(candidate.username()))
+                .findFirst()
+                .orElse(null);
+        if (usuario == null || !StringUtils.hasText(usuario.id()) || !StringUtils.hasText(usuario.email())) {
+            throw new ProvisionamentoIdentidadeException();
+        }
+        return usuario;
+    }
+
     private Map<String, Object> usuario(Long colaboradorId, String nomeCompleto, String emailCorporativo) {
         NomeKeycloak nome = separarNome(nomeCompleto);
         return Map.of(
@@ -215,6 +263,9 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
     }
 
     private record GroupResponse(String id, String name) {
+    }
+
+    private record UsuarioKeycloak(String id, String username, String email, Boolean enabled) {
     }
 
     private record NomeKeycloak(String primeiroNome, String sobrenome) {

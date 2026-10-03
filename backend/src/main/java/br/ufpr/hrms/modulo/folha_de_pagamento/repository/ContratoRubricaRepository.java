@@ -8,5 +8,7 @@ public interface ContratoRubricaRepository extends JpaRepository<ContratoRubrica
 
     List<ContratoRubrica> findAllByContratoId(Long contratoId);
 
+    List<ContratoRubrica> findAllByContratoIdAndFimVigenciaIsNull(Long contratoId);
+
     void deleteByContratoId(Long contratoId);
 }

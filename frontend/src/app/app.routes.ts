@@ -4,8 +4,6 @@ import { HomeComponent } from './features/home/home';
 import { TrocarSenhaComponent } from './features/trocar-senha/trocar-senha';
 import { PainelLayoutComponent } from './layout/painel/painel';
 import { AcessoNegadoComponent } from './features/acesso-negado/acesso-negado';
-import { AdmissaoDadosPessoaisComponent } from './features/admissao-dados-pessoais/admissao-dados-pessoais';
-import { AdmissaoDependentesComponent } from './features/admissao-dependentes/admissao-dependentes';
 import { authGuard } from './core/guards/auth-guard';
 import { rhAccessGuard } from './core/guards/rh-access-guard';
 import { canMatchPerfis, guardDePerfis } from './core/guards/role-guard';
@@ -22,7 +20,6 @@ import { FeriasQuitadasComponent } from './features/ferias/quitadas/quitadas';
 
 import { OrganogramaComponent } from './features/funcionarios/organograma/organograma';
 import { EquipeComponent } from './features/funcionarios/equipe/equipe';
-import { FuncionariosRhComponent } from './features/funcionarios/rh/rh';
 
 import { FeriasAprovacoesComponent } from './features/gestao/ferias-aprovacoes/ferias-aprovacoes';
 
@@ -46,12 +43,50 @@ export const routes: Routes = [
   // Admissão funcional (vinda da main), mantida fora do layout com painel
   {
     path: 'rh/admissoes/nova',
-    component: AdmissaoDadosPessoaisComponent,
+    loadComponent: () =>
+      import('./features/admissao-dados-pessoais/admissao-dados-pessoais').then(
+        (module) => module.AdmissaoDadosPessoaisComponent,
+      ),
     canActivate: [authGuard, rhAccessGuard],
   },
   {
     path: 'rh/admissoes/:id/dependentes',
-    component: AdmissaoDependentesComponent,
+    loadComponent: () =>
+      import('./features/admissao-dependentes/admissao-dependentes').then(
+        (module) => module.AdmissaoDependentesComponent,
+      ),
+    canActivate: [authGuard, rhAccessGuard],
+  },
+  {
+    path: 'rh/admissoes/:id/dados-pessoais',
+    loadComponent: () =>
+      import('./features/admissao-dados-pessoais/admissao-dados-pessoais').then(
+        (module) => module.AdmissaoDadosPessoaisComponent,
+      ),
+    canActivate: [authGuard, rhAccessGuard],
+  },
+  {
+    path: 'rh/admissoes/:id/documentos',
+    loadComponent: () =>
+      import('./features/admissao-documentos/admissao-documentos').then(
+        (module) => module.AdmissaoDocumentosComponent,
+      ),
+    canActivate: [authGuard, rhAccessGuard],
+  },
+  {
+    path: 'rh/admissoes/:id/contrato',
+    loadComponent: () =>
+      import('./features/admissao-contrato/admissao-contrato').then(
+        (module) => module.AdmissaoContratoComponent,
+      ),
+    canActivate: [authGuard, rhAccessGuard],
+  },
+  {
+    path: 'rh/admissoes/:id/revisao',
+    loadComponent: () =>
+      import('./features/admissao-revisao/admissao-revisao').then(
+        (module) => module.AdmissaoRevisaoComponent,
+      ),
     canActivate: [authGuard, rhAccessGuard],
   },
 
@@ -81,7 +116,8 @@ export const routes: Routes = [
       {
         path: 'funcionario',
         canMatch: [canMatchPerfis('FUNCIONARIO_RH', 'GESTOR_RH')],
-        component: FuncionariosRhComponent,
+        loadComponent: () =>
+          import('./features/funcionarios/rh/rh').then((module) => module.FuncionariosRhComponent),
       },
       {
         path: 'funcionario',
