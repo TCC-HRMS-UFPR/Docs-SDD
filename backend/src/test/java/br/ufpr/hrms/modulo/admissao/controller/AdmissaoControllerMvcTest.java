@@ -5,7 +5,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -179,6 +178,18 @@ class AdmissaoControllerMvcTest {
                         .content("{\"dependentes\": []}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.title").value("Admissão não pode ser alterada"));
+    }
+
+    @Test
+    void usesAnOperationNeutralMessageWhenAContractCannotBeEdited() throws Exception {
+        when(admissaoService.atualizarContrato(any(Long.class), any(AtualizarContratoAdmissaoRequest.class)))
+                .thenThrow(new AdmissaoNaoEditavelException());
+
+        mockMvc.perform(put("/api/admissoes/7/contrato")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validContractPayload()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Somente admissões em andamento podem ser alteradas."));
     }
 
     @Test
