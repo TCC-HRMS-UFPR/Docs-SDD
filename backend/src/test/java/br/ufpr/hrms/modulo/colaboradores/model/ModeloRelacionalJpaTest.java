@@ -85,7 +85,7 @@ class ModeloRelacionalJpaTest {
         ContratoTrabalho contrato = contratoRepository.saveAndFlush(
                 contrato(colaborador, cargo, departamento, jornada));
         Dependente dependente = dependenteRepository.saveAndFlush(dependente(colaborador, "39053344705"));
-        AlteracaoContratual alteracao = alteracaoRepository.saveAndFlush(alteracao(contrato, cargo, departamento));
+        AlteracaoContratual alteracao = alteracaoRepository.saveAndFlush(alteracao(contrato, cargo, departamento, jornada));
         Rubrica rubrica = rubricaRepository.saveAndFlush(rubrica());
         ContratoRubrica contratoRubrica = contratoRubricaRepository.saveAndFlush(contratoRubrica(contrato, rubrica));
 
@@ -220,11 +220,20 @@ class ModeloRelacionalJpaTest {
         return dependente;
     }
 
-    private AlteracaoContratual alteracao(ContratoTrabalho contrato, Cargo cargo, Departamento departamento) {
+    private AlteracaoContratual alteracao(
+            ContratoTrabalho contrato,
+            Cargo cargo,
+            Departamento departamento,
+            JornadaTrabalho jornada
+    ) {
         AlteracaoContratual alteracao = new AlteracaoContratual();
         alteracao.setDataInicio(LocalDate.of(2026, 1, 5));
         alteracao.setCargo(cargo);
         alteracao.setDepartamento(departamento);
+        alteracao.setJornadaTrabalho(jornada);
+        alteracao.setTipoContrato(TipoContrato.CLT_PRAZO_INDETERMINADO);
+        alteracao.setRemuneracaoAtual(new BigDecimal("3500.00"));
+        alteracao.setClausulaAssecuratoria(false);
         alteracao.setMotivo(MotivoAlteracaoContratual.ADMISSAO);
         alteracao.setContrato(contrato);
         return alteracao;

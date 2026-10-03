@@ -6,6 +6,7 @@ import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoCriadaResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoDetalheResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoEfetivadaResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AtualizarContratoAdmissaoRequest;
+import br.ufpr.hrms.modulo.admissao.DTO.AtualizarDadosPessoaisAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.DTO.AtualizarDependentesAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.DTO.ContratoAdmissaoResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.CriarAdmissaoRequest;
@@ -125,31 +126,7 @@ public class AdmissaoService {
     public AdmissaoDetalheResponse buscar(Long id) {
         Colaborador colaborador = colaboradorRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Admissão"));
-        ContratoTrabalho contrato = contratoDaAdmissao(colaborador.getId()).orElse(null);
-        List<DependenteAdmissaoResponse> dependentes = dependenteRepository.findByColaboradorId(colaborador.getId()).stream()
-                .filter(dependente -> dependente.getStatus() == StatusDependente.ATIVO)
-                .map(this::paraDependenteResponse)
-                .toList();
-
-        return new AdmissaoDetalheResponse(
-                colaborador.getId(),
-                colaborador.getStatus(),
-                colaborador.getNomeCompleto(),
-                colaborador.getCpf(),
-                colaborador.getDataNascimento(),
-                colaborador.getSexo(),
-                colaborador.getEstadoCivil(),
-                colaborador.getCep(),
-                colaborador.getLogradouro(),
-                colaborador.getNumero(),
-                colaborador.getComplemento(),
-                colaborador.getBairro(),
-                colaborador.getCidade(),
-                colaborador.getUf(),
-                colaborador.getEmailCorporativo(),
-                dependentes,
-                contrato == null ? null : paraContratoResponse(contrato)
-        );
+        return detalheDaAdmissao(colaborador);
     }
 
     @Transactional
@@ -177,6 +154,30 @@ public class AdmissaoService {
         Colaborador salvo = colaboradorRepository.save(colaborador);
         auditoriaService.registrar("ADMISSAO_CANCELADA", "COLABORADOR", salvo.getId());
         return new AdmissaoCanceladaResponse(salvo.getId(), salvo.getStatus());
+    }
+
+    @Transactional
+    public AdmissaoDetalheResponse atualizarDadosPessoais(
+            Long admissaoId,
+            AtualizarDadosPessoaisAdmissaoRequest request
+    ) {
+        Colaborador colaborador = buscarAdmissaoEmAndamento(admissaoId, true);
+        colaborador.atualizarDadosPessoais(
+                request.nomeCompleto().trim(),
+                request.dataNascimento(),
+                request.sexo(),
+                request.estadoCivil(),
+                DocumentoNormalizador.apenasDigitos(request.cep()),
+                request.logradouro().trim(),
+                request.numero().trim(),
+                normalizarOpcional(request.complemento()),
+                request.bairro().trim(),
+                request.cidade().trim(),
+                DocumentoNormalizador.uf(request.uf())
+        );
+        Colaborador salvo = colaboradorRepository.save(colaborador);
+        auditoriaService.registrar("DADOS_PESSOAIS_ADMISSAO_ATUALIZADOS", "COLABORADOR", salvo.getId());
+        return detalheDaAdmissao(salvo);
     }
 
     @Transactional
@@ -436,9 +437,41 @@ public class AdmissaoService {
         alteracao.setDataInicio(contrato.getDataAdmissao());
         alteracao.setCargo(contrato.getCargo());
         alteracao.setDepartamento(contrato.getDepartamento());
+        alteracao.setJornadaTrabalho(contrato.getJornadaTrabalho());
+        alteracao.setTipoContrato(contrato.getTipoContrato());
+        alteracao.setDataTerminoPrevista(contrato.getDataTerminoPrevista());
+        alteracao.setRemuneracaoAtual(contrato.getRemuneracaoAtual());
+        alteracao.setClausulaAssecuratoria(contrato.getClausulaAssecuratoria());
         alteracao.setMotivo(MotivoAlteracaoContratual.ADMISSAO);
         alteracao.setContrato(contrato);
         alteracaoContratualRepository.save(alteracao);
+    }
+
+    private AdmissaoDetalheResponse detalheDaAdmissao(Colaborador colaborador) {
+        ContratoTrabalho contrato = contratoDaAdmissao(colaborador.getId()).orElse(null);
+        List<DependenteAdmissaoResponse> dependentes = dependenteRepository.findByColaboradorId(colaborador.getId()).stream()
+                .filter(dependente -> dependente.getStatus() == StatusDependente.ATIVO)
+                .map(this::paraDependenteResponse)
+                .toList();
+        return new AdmissaoDetalheResponse(
+                colaborador.getId(),
+                colaborador.getStatus(),
+                colaborador.getNomeCompleto(),
+                colaborador.getCpf(),
+                colaborador.getDataNascimento(),
+                colaborador.getSexo(),
+                colaborador.getEstadoCivil(),
+                colaborador.getCep(),
+                colaborador.getLogradouro(),
+                colaborador.getNumero(),
+                colaborador.getComplemento(),
+                colaborador.getBairro(),
+                colaborador.getCidade(),
+                colaborador.getUf(),
+                colaborador.getEmailCorporativo(),
+                dependentes,
+                contrato == null ? null : paraContratoResponse(contrato)
+        );
     }
 
     private void registrarCompensacaoDaIdentidade(String identidadeId) {

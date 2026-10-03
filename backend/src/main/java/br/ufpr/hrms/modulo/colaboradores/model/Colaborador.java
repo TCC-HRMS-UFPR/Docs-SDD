@@ -130,7 +130,11 @@ public class Colaborador {
         this.emailCorporativo = emailCorporativo;
     }
 
-    public void reiniciarAdmissao(
+    /**
+     * Atualiza os dados civis e de endereço sem permitir a troca do CPF, que é
+     * a chave de identificação do colaborador no ciclo de admissão.
+     */
+    public void atualizarDadosPessoais(
             String nomeCompleto,
             LocalDate dataNascimento,
             Sexo sexo,
@@ -154,6 +158,34 @@ public class Colaborador {
         this.bairro = bairro;
         this.cidade = cidade;
         this.uf = uf;
+    }
+
+    public void reiniciarAdmissao(
+            String nomeCompleto,
+            LocalDate dataNascimento,
+            Sexo sexo,
+            EstadoCivil estadoCivil,
+            String cep,
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String uf
+    ) {
+        atualizarDadosPessoais(
+                nomeCompleto,
+                dataNascimento,
+                sexo,
+                estadoCivil,
+                cep,
+                logradouro,
+                numero,
+                complemento,
+                bairro,
+                cidade,
+                uf
+        );
         this.emailCorporativo = null;
         this.status = StatusColaborador.ADMISSAO_EM_ANDAMENTO;
     }
