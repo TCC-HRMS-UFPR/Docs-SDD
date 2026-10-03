@@ -1,10 +1,355 @@
 <section>
   <header class="mb-8">
-    <h1 class="text-2xl font-bold text-slate-800">Funcionários</h1>
-    <p class="text-slate-500 mt-1">Busca completa por colaboradores, com ações de edição cadastral e contratual.</p>
+    <h1 class="text-2xl font-bold text-slate-800">Colaboradores ativos</h1>
+    <p class="mt-1 text-slate-500">
+      Edite dados pessoais e contrato com trilha histórica de cada alteração.
+    </p>
   </header>
 
-  <div class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500">
-    Tela em construção. Endpoint previsto: GET /api/funcionarios?busca=
-  </div>
+  @if (erro()) {
+    <p-message severity="error" styleClass="mb-6 w-full">{{ erro() }}</p-message>
+  }
+
+  <form class="mb-6 flex gap-3" [formGroup]="buscaForm" (ngSubmit)="listar()">
+    <input
+      class="min-w-0 flex-1"
+      formControlName="busca"
+      pInputText
+      placeholder="Buscar por nome, e-mail ou matrícula"
+    />
+    <p-button type="submit" label="Buscar" icon="pi pi-search" [loading]="carregandoLista()" />
+  </form>
+
+  @if (carregandoLista()) {
+    <div class="flex justify-center py-10">
+      <p-progress-spinner aria-label="Carregando colaboradores" />
+    </div>
+  } @else if (colaboradores().length === 0) {
+    <div
+      class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500"
+    >
+      Nenhum colaborador ativo foi encontrado.
+    </div>
+  } @else {
+    <div class="mb-8 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <table class="w-full min-w-208 text-left text-sm">
+        <thead class="border-b border-slate-200 bg-slate-50 text-slate-600">
+          <tr>
+            <th class="p-3">Nome</th>
+            <th class="p-3">CPF</th>
+            <th class="p-3">Matrícula</th>
+            <th class="p-3">Cargo</th>
+            <th class="p-3">Departamento</th>
+            <th class="p-3"><span class="sr-only">Editar</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of colaboradores(); track item.id) {
+            <tr class="border-b border-slate-100 last:border-0">
+              <td class="p-3 font-medium text-slate-800">
+                <div>{{ item.nomeCompleto }}</div>
+                <small class="text-slate-500">{{ item.emailCorporativo }}</small>
+              </td>
+              <td class="p-3">{{ item.cpfMascarado }}</td>
+              <td class="p-3">{{ item.matricula }}</td>
+              <td class="p-3">{{ item.cargo }}</td>
+              <td class="p-3">{{ item.departamento }}</td>
+              <td class="p-3 text-right">
+                <p-button
+                  label="Gerenciar"
+                  severity="secondary"
+                  size="small"
+                  [loading]="carregandoDetalhe() && colaborador()?.id === item.id"
+                  [disabled]="carregandoDetalhe()"
+                  (onClick)="selecionar(item.id)"
+                />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (carregandoDetalhe() && !colaborador()) {
+    <div class="flex justify-center py-10">
+      <p-progress-spinner aria-label="Carregando detalhes do colaborador" />
+    </div>
+  }
+
+  @if (colaborador(); as dados) {
+    <div class="space-y-7">
+      <section class="rounded-xl border border-slate-200 bg-white p-5">
+        <div class="mb-5 flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 class="text-xl font-bold text-slate-800">{{ dados.nomeCompleto }}</h2>
+            <p class="text-sm text-slate-500">
+              {{ dados.contrato.matricula }} · {{ dados.emailCorporativo }}
+            </p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-sm text-slate-500">CPF: {{ dados.cpf }} (não editável)</span>
+            <p-button
+              label="Documentos"
+              icon="pi pi-folder-open"
+              severity="secondary"
+              size="small"
+              (onClick)="irParaDocumentos()"
+            />
+          </div>
+        </div>
+        <h3 class="mb-4 text-lg font-semibold text-slate-800">Dados pessoais</h3>
+        <form
+          class="space-y-4"
+          [formGroup]="dadosPessoaisForm"
+          (ngSubmit)="salvarDadosPessoais()"
+          novalidate
+        >
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <label class="md:col-span-2"
+              ><span class="mb-1 block text-sm font-medium">Nome completo</span
+              ><input class="w-full" formControlName="nomeCompleto" pInputText
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Data de nascimento</span
+              ><input class="w-full" type="date" [value]="dados.dataNascimento" disabled pInputText
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Sexo</span
+              ><p-select
+                class="w-full"
+                formControlName="sexo"
+                [options]="sexoOptions"
+                optionLabel="label"
+                optionValue="value"
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Estado civil</span
+              ><p-select
+                class="w-full"
+                formControlName="estadoCivil"
+                [options]="estadoCivilOptions"
+                optionLabel="label"
+                optionValue="value"
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">CEP</span
+              ><input class="w-full" formControlName="cep" pInputText
+            /></label>
+            <label class="md:col-span-2"
+              ><span class="mb-1 block text-sm font-medium">Logradouro</span
+              ><input class="w-full" formControlName="logradouro" pInputText
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Número</span
+              ><input class="w-full" formControlName="numero" pInputText
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Complemento</span
+              ><input class="w-full" formControlName="complemento" pInputText
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Bairro</span
+              ><input class="w-full" formControlName="bairro" pInputText
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Cidade</span
+              ><input class="w-full" formControlName="cidade" pInputText
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">UF</span
+              ><input class="w-full" formControlName="uf" maxlength="2" pInputText
+            /></label>
+          </div>
+          <div class="flex justify-end">
+            <p-button
+              type="submit"
+              label="Salvar dados pessoais"
+              icon="pi pi-save"
+              [loading]="salvandoPessoal()"
+              [disabled]="salvandoPessoal()"
+            />
+          </div>
+        </form>
+      </section>
+
+      <section class="rounded-xl border border-slate-200 bg-white p-5">
+        <h3 class="mb-1 text-lg font-semibold text-slate-800">Alteração contratual</h3>
+        <p class="mb-5 text-sm text-slate-500">
+          A alteração cria uma nova vigência; a anterior e suas rubricas são preservadas no
+          histórico.
+          @if (!podeAlterarDadosContratuaisPrivilegiados) {
+            Cargo, departamento e remuneração são alterados apenas pelo Gestor de RH.
+          }
+        </p>
+        <form class="space-y-4" [formGroup]="contratoForm" (ngSubmit)="salvarContrato()" novalidate>
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <label
+              ><span class="mb-1 block text-sm font-medium">Cargo</span
+              ><p-select
+                class="w-full"
+                formControlName="cargoId"
+                [options]="cargos()"
+                optionLabel="titulo"
+                optionValue="id"
+                [disabled]="!podeAlterarDadosContratuaisPrivilegiados"
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Departamento</span
+              ><p-select
+                class="w-full"
+                formControlName="departamentoId"
+                [options]="departamentos()"
+                optionLabel="nomeDepartamento"
+                optionValue="id"
+                [disabled]="!podeAlterarDadosContratuaisPrivilegiados"
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Jornada</span
+              ><p-select
+                class="w-full"
+                formControlName="jornadaTrabalhoId"
+                [options]="jornadas()"
+                optionLabel="descricao"
+                optionValue="id"
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Tipo de contrato</span
+              ><p-select
+                class="w-full"
+                formControlName="tipoContrato"
+                [options]="tipoContratoOptions"
+                optionLabel="label"
+                optionValue="value"
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Remuneração</span
+              ><input
+                class="w-full"
+                type="number"
+                min="0.01"
+                step="0.01"
+                formControlName="remuneracaoAtual"
+                [disabled]="!podeAlterarDadosContratuaisPrivilegiados"
+                pInputText
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Término previsto</span
+              ><input class="w-full" type="date" formControlName="dataTerminoPrevista" pInputText
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Início da nova vigência</span
+              ><input class="w-full" type="date" formControlName="dataVigencia" pInputText
+            /></label>
+            <label
+              ><span class="mb-1 block text-sm font-medium">Motivo</span
+              ><p-select
+                class="w-full"
+                formControlName="motivo"
+                [options]="motivoOptions"
+                optionLabel="label"
+                optionValue="value"
+            /></label>
+            <label class="md:col-span-2"
+              ><span class="mb-1 block text-sm font-medium">Rubricas</span
+              ><p-multiselect
+                class="w-full"
+                formControlName="rubricaIds"
+                [options]="rubricas()"
+                optionLabel="descricao"
+                optionValue="id"
+                placeholder="Selecione, se aplicável"
+            /></label>
+            <label class="flex items-center gap-2 text-sm font-medium md:col-span-2"
+              ><input type="checkbox" formControlName="clausulaAssecuratoria" /> Contrato contém
+              cláusula assecuratória.</label
+            >
+          </div>
+          <div class="flex justify-end">
+            <p-button
+              type="submit"
+              label="Registrar alteração contratual"
+              icon="pi pi-history"
+              [loading]="salvandoContrato()"
+              [disabled]="salvandoContrato()"
+            />
+          </div>
+        </form>
+      </section>
+
+      <section class="rounded-xl border border-slate-200 bg-white p-5">
+        <h3 class="mb-4 text-lg font-semibold text-slate-800">Histórico contratual</h3>
+        @if (historicoContratual().length === 0) {
+          <p class="text-sm text-slate-500">Ainda não há vigências registradas.</p>
+        } @else {
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-3xl text-left text-sm">
+              <thead class="border-b text-slate-500">
+                <tr>
+                  <th class="p-2">Vigência</th>
+                  <th class="p-2">Motivo</th>
+                  <th class="p-2">Cargo / departamento</th>
+                  <th class="p-2">Jornada</th>
+                  <th class="p-2">Remuneração</th>
+                  <th class="p-2">Rubricas</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (item of historicoContratual(); track item.id) {
+                  <tr class="border-b last:border-0">
+                    <td class="p-2">
+                      {{ formatarData(item.dataInicio) }}
+                      @if (item.dataFim) {
+                        até {{ formatarData(item.dataFim) }}
+                      }
+                    </td>
+                    <td class="p-2">{{ item.motivo }}</td>
+                    <td class="p-2">
+                      {{ item.cargo }}<br /><small>{{ item.departamento }}</small>
+                    </td>
+                    <td class="p-2">{{ item.jornadaTrabalho }}</td>
+                    <td class="p-2">{{ formatarMoeda(item.remuneracaoAtual) }}</td>
+                    <td class="p-2">{{ rubricasDoHistorico(item) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <section class="rounded-xl border border-slate-200 bg-white p-5">
+        <h3 class="mb-4 text-lg font-semibold text-slate-800">Histórico cadastral</h3>
+        @if (historicoCadastral().length === 0) {
+          <p class="text-sm text-slate-500">
+            Nenhuma alteração de dados pessoais foi registrada após a efetivação.
+          </p>
+        } @else {
+          <div class="space-y-4">
+            @for (item of historicoCadastral(); track item.id) {
+              <article class="rounded-lg border border-slate-200 p-4">
+                <p class="mb-3 text-sm text-slate-500">
+                  {{ formatarInstante(item.alteradoEm) }} por {{ item.alteradoPor }}
+                </p>
+                <div class="grid gap-4 lg:grid-cols-2">
+                  <div>
+                    <h4 class="mb-1 text-sm font-semibold">Antes</h4>
+                    <pre class="overflow-auto rounded bg-slate-50 p-3 text-xs">{{
+                      formatarSnapshot(item.dadosAnteriores)
+                    }}</pre>
+                  </div>
+                  <div>
+                    <h4 class="mb-1 text-sm font-semibold">Depois</h4>
+                    <pre class="overflow-auto rounded bg-slate-50 p-3 text-xs">{{
+                      formatarSnapshot(item.dadosNovos)
+                    }}</pre>
+                  </div>
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+    </div>
+  }
 </section>
