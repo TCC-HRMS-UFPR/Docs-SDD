@@ -1,0 +1,204 @@
+<div class="flex min-h-screen bg-volsung-canvas">
+  <app-sidebar />
+
+  <main class="min-w-0 flex-1 overflow-y-auto p-5 sm:p-8">
+    <div class="mx-auto max-w-5xl">
+      <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p class="mb-2 text-sm font-semibold tracking-wide text-volsung-accent">
+            ADMISSÃO DE COLABORADOR
+          </p>
+          <h1 class="text-3xl font-bold tracking-tight text-volsung-ink">Documentos</h1>
+          <p class="mt-2 text-volsung-muted">
+            Anexe somente os documentos que o RH decidir solicitar para esta admissão.
+          </p>
+        </div>
+        <span
+          class="w-fit rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-volsung-primary"
+          >Passo 3 de 5</span
+        >
+      </header>
+
+      <ol class="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Etapas da admissão">
+        @for (
+          etapa of ['Dados pessoais', 'Dependentes', 'Documentos', 'Contrato', 'Revisão'];
+          track etapa;
+          let indice = $index
+        ) {
+          <li
+            class="rounded-xl border px-4 py-3 text-sm"
+            [class]="
+              indice === 2
+                ? 'border-blue-200 bg-blue-50 font-semibold text-volsung-primary'
+                : 'border-volsung-border bg-volsung-surface text-volsung-muted'
+            "
+          >
+            <span
+              class="mr-2 inline-flex size-6 items-center justify-center rounded-full text-xs"
+              [class]="indice === 2 ? 'bg-volsung-primary text-white' : 'bg-slate-100'"
+              >{{ indice + 1 }}</span
+            >
+            {{ etapa }}
+          </li>
+        }
+      </ol>
+
+      @if (carregando()) {
+        <div class="flex justify-center py-16" aria-live="polite">
+          <p-progress-spinner aria-label="Carregando documentos" />
+        </div>
+      } @else {
+        @if (podeEnviar()) {
+          <p-message severity="info" styleClass="mb-6 w-full">
+            Todos os tipos abaixo são opcionais. Você pode avançar sem anexar documentos; a
+            definição é responsabilidade do RH.
+          </p-message>
+        } @else {
+          <p-message severity="info" styleClass="mb-6 w-full">
+            Esta admissão já foi encerrada. Os documentos permanecem disponíveis somente para
+            consulta e download.
+          </p-message>
+        }
+
+        @if (erro()) {
+          <p-message severity="error" styleClass="mb-6 w-full">{{ erro() }}</p-message>
+        }
+
+        @if (podeEnviar()) {
+          <section
+            class="mb-6 rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+          >
+            <h2 class="text-lg font-bold text-volsung-ink">Novo anexo</h2>
+            <p class="mt-1 text-sm text-volsung-muted">
+              PDF, JPEG ou PNG, até 10 MiB. O arquivo ficará em armazenamento privado.
+            </p>
+            <div class="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+              <div>
+                <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="tipoDocumento"
+                  >Tipo de documento</label
+                >
+                <p-select
+                  inputId="tipoDocumento"
+                  class="w-full"
+                  [options]="documentosOptions"
+                  optionLabel="label"
+                  optionValue="value"
+                  placeholder="Selecione (opcional)"
+                  [ngModel]="tipoSelecionado()"
+                  (ngModelChange)="tipoSelecionado.set($event)"
+                  [disabled]="enviando()"
+                />
+              </div>
+              <div>
+                <label
+                  class="mb-2 block text-sm font-semibold text-volsung-ink"
+                  for="arquivoDocumento"
+                  >Arquivo</label
+                >
+                <input
+                  id="arquivoDocumento"
+                  type="file"
+                  accept="application/pdf,image/jpeg,image/png"
+                  class="block w-full text-sm text-volsung-muted"
+                  [disabled]="enviando()"
+                  (change)="selecionarArquivo($event)"
+                />
+                @if (arquivoSelecionado(); as arquivo) {
+                  <small class="mt-2 block text-sm text-volsung-muted"
+                    >{{ arquivo.name }} · {{ formatarTamanho(arquivo.size) }}</small
+                  >
+                }
+              </div>
+            </div>
+            <div class="mt-5 flex justify-end">
+              <p-button
+                label="Enviar documento"
+                icon="pi pi-upload"
+                [loading]="enviando()"
+                [disabled]="!tipoSelecionado() || !arquivoSelecionado()"
+                (onClick)="enviar()"
+              />
+            </div>
+          </section>
+        }
+
+        <section
+          class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+        >
+          <h2 class="text-lg font-bold text-volsung-ink">Anexos enviados</h2>
+          @if (documentos().length === 0) {
+            <p class="mt-3 text-sm text-volsung-muted">
+              Nenhum documento foi anexado. Isso não impede o avanço.
+            </p>
+          } @else {
+            <div class="mt-4 overflow-x-auto">
+              <table class="w-full min-w-2xl text-left text-sm">
+                <thead class="border-b border-volsung-border text-volsung-muted">
+                  <tr>
+                    <th class="p-3">Tipo</th>
+                    <th class="p-3">Arquivo</th>
+                    <th class="p-3">Enviado em</th>
+                    <th class="p-3">Tamanho</th>
+                    <th class="p-3"><span class="sr-only">Baixar</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (documento of documentos(); track documento.id) {
+                    <tr class="border-b border-volsung-border last:border-0">
+                      <td class="p-3 font-medium text-volsung-ink">
+                        {{ labelDoTipo(documento.tipo) }}
+                      </td>
+                      <td class="p-3">{{ documento.nomeOriginal }}</td>
+                      <td class="p-3">{{ formatarData(documento.enviadoEm) }}</td>
+                      <td class="p-3">{{ formatarTamanho(documento.tamanhoBytes) }}</td>
+                      <td class="p-3 text-right">
+                        <p-button
+                          label="Baixar"
+                          icon="pi pi-download"
+                          severity="secondary"
+                          variant="text"
+                          [loading]="baixandoId() === documento.id"
+                          [disabled]="baixandoId() !== null"
+                          (onClick)="baixar(documento)"
+                        />
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </section>
+
+        <footer class="mt-6 flex flex-col-reverse gap-3 pb-8 sm:flex-row sm:justify-between">
+          @if (podeEnviar()) {
+            <p-button
+              label="Voltar aos dependentes"
+              icon="pi pi-arrow-left"
+              severity="secondary"
+              variant="outlined"
+              [disabled]="enviando()"
+              (onClick)="voltarParaDependentes()"
+            />
+            <p-button
+              label="Avançar para contrato"
+              icon="pi pi-arrow-right"
+              iconPos="right"
+              [disabled]="enviando()"
+              (onClick)="avancarParaContrato()"
+            />
+          } @else {
+            <p-button
+              label="Voltar aos colaboradores"
+              icon="pi pi-arrow-left"
+              severity="secondary"
+              variant="outlined"
+              [disabled]="enviando()"
+              (onClick)="voltarParaColaboradores()"
+            />
+          }
+        </footer>
+      }
+    </div>
+  </main>
+</div>

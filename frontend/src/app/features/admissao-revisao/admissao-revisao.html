@@ -1,0 +1,264 @@
+<div class="flex min-h-screen bg-volsung-canvas">
+  <app-sidebar />
+
+  <main class="min-w-0 flex-1 overflow-y-auto p-5 sm:p-8">
+    <div class="mx-auto max-w-5xl">
+      <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p class="mb-2 text-sm font-semibold tracking-wide text-volsung-accent">
+            ADMISSÃO DE COLABORADOR
+          </p>
+          <h1 class="text-3xl font-bold tracking-tight text-volsung-ink">Revisão e efetivação</h1>
+          <p class="mt-2 text-volsung-muted">
+            Confira o consolidado antes de criar a identidade de acesso do colaborador.
+          </p>
+        </div>
+        <span
+          class="w-fit rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-volsung-primary"
+          >Passo 5 de 5</span
+        >
+      </header>
+
+      <ol class="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Etapas da admissão">
+        <li
+          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+            >1</span
+          >
+          Dados pessoais
+        </li>
+        <li
+          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+            >2</span
+          >
+          Dependentes
+        </li>
+        <li
+          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+            >3</span
+          >
+          Documentos
+        </li>
+        <li
+          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+            >4</span
+          >
+          Contrato
+        </li>
+        <li
+          class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-volsung-primary"
+        >
+          <span
+            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-volsung-primary text-xs text-white"
+            >5</span
+          >
+          Revisão
+        </li>
+      </ol>
+
+      @if (carregando()) {
+        <div class="flex justify-center py-16" aria-live="polite">
+          <p-progress-spinner aria-label="Carregando resumo da admissão" />
+        </div>
+      } @else if (erro()) {
+        <p-message severity="error" styleClass="mb-6 w-full">{{ erro() }}</p-message>
+      } @else if (admissao(); as dados) {
+        <div class="space-y-6">
+          <section
+            class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+          >
+            <h2 class="mb-5 text-lg font-bold text-volsung-ink">Dados pessoais</h2>
+            <dl class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+              <div>
+                <dt class="text-volsung-muted">Nome</dt>
+                <dd class="font-semibold text-volsung-ink">{{ dados.nomeCompleto }}</dd>
+              </div>
+              <div>
+                <dt class="text-volsung-muted">CPF</dt>
+                <dd class="font-semibold text-volsung-ink">{{ formatarCpf(dados.cpf) }}</dd>
+              </div>
+              <div>
+                <dt class="text-volsung-muted">Nascimento</dt>
+                <dd class="font-semibold text-volsung-ink">
+                  {{ formatarData(dados.dataNascimento) }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-volsung-muted">Sexo</dt>
+                <dd class="font-semibold text-volsung-ink">{{ rotuloSexo(dados.sexo) }}</dd>
+              </div>
+              <div>
+                <dt class="text-volsung-muted">Estado civil</dt>
+                <dd class="font-semibold text-volsung-ink">
+                  {{ rotuloEstadoCivil(dados.estadoCivil) }}
+                </dd>
+              </div>
+              <div>
+                <dt class="text-volsung-muted">E-mail corporativo</dt>
+                <dd class="font-semibold text-volsung-ink">{{ dados.emailCorporativo }}</dd>
+              </div>
+              <div class="sm:col-span-2 lg:col-span-3">
+                <dt class="text-volsung-muted">Endereço</dt>
+                <dd class="font-semibold text-volsung-ink">
+                  {{ dados.logradouro }}, {{ dados.numero }}
+                  @if (dados.complemento) {
+                    , {{ dados.complemento }}
+                  }
+                  — {{ dados.bairro }}, {{ dados.cidade }}/{{ dados.uf }} · CEP {{ dados.cep }}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section
+            class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+          >
+            <h2 class="mb-5 text-lg font-bold text-volsung-ink">Dependentes</h2>
+            @if (dados.dependentes.length === 0) {
+              <p class="text-sm text-volsung-muted">Nenhum dependente foi informado.</p>
+            } @else {
+              <div class="overflow-x-auto">
+                <table class="w-full min-w-2xl text-left text-sm">
+                  <thead class="border-b border-volsung-border text-volsung-muted">
+                    <tr>
+                      <th class="p-3">Nome</th>
+                      <th class="p-3">CPF</th>
+                      <th class="p-3">Parentesco</th>
+                      <th class="p-3">IRRF</th>
+                      <th class="p-3">Salário-família</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (dependente of dados.dependentes; track dependente.id) {
+                      <tr class="border-b border-volsung-border last:border-0">
+                        <td class="p-3 font-medium text-volsung-ink">
+                          {{ dependente.nomeCompleto }}
+                        </td>
+                        <td class="p-3">{{ formatarCpf(dependente.cpf) }}</td>
+                        <td class="p-3">{{ rotuloParentesco(dependente.grauParentesco) }}</td>
+                        <td class="p-3">{{ dependente.incideIrrf ? 'Sim' : 'Não' }}</td>
+                        <td class="p-3">{{ dependente.elegivelSalarioFamilia ? 'Sim' : 'Não' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </section>
+
+          @if (dados.contrato; as contrato) {
+            <section
+              class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+            >
+              <h2 class="mb-5 text-lg font-bold text-volsung-ink">Contrato</h2>
+              <dl class="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                <div>
+                  <dt class="text-volsung-muted">Cargo</dt>
+                  <dd class="font-semibold text-volsung-ink">{{ nomeCargo(contrato.cargoId) }}</dd>
+                </div>
+                <div>
+                  <dt class="text-volsung-muted">Departamento</dt>
+                  <dd class="font-semibold text-volsung-ink">
+                    {{ nomeDepartamento(contrato.departamentoId) }}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-volsung-muted">Jornada</dt>
+                  <dd class="font-semibold text-volsung-ink">
+                    {{ nomeJornada(contrato.jornadaTrabalhoId) }}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-volsung-muted">Tipo</dt>
+                  <dd class="font-semibold text-volsung-ink">{{ contrato.tipoContrato }}</dd>
+                </div>
+                <div>
+                  <dt class="text-volsung-muted">Admissão</dt>
+                  <dd class="font-semibold text-volsung-ink">
+                    {{ formatarData(contrato.dataAdmissao) }}
+                  </dd>
+                </div>
+                <div>
+                  <dt class="text-volsung-muted">Remuneração</dt>
+                  <dd class="font-semibold text-volsung-ink">
+                    {{ formatarMoeda(contrato.remuneracaoAtual) }}
+                  </dd>
+                </div>
+              </dl>
+              <div class="mt-5 border-t border-volsung-border pt-5">
+                <h3 class="text-sm font-semibold text-volsung-ink">Rubricas fixas</h3>
+                @if (contrato.rubricas.length === 0) {
+                  <p class="mt-1 text-sm text-volsung-muted">Nenhuma rubrica foi vinculada.</p>
+                } @else {
+                  <ul class="mt-2 list-inside list-disc text-sm text-volsung-ink">
+                    @for (rubrica of contrato.rubricas; track rubrica.id) {
+                      <li>
+                        {{ rubrica.descricao }}
+                        @if (rubrica.codigoESocial) {
+                          ({{ rubrica.codigoESocial }})
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            </section>
+          }
+
+          @if (efetivada(); as resultado) {
+            <p-message severity="success" styleClass="w-full">
+              Admissão efetivada. Matrícula: {{ resultado.matricula }}.
+            </p-message>
+            @if (resultado.senhaInicialTemporaria) {
+              <section
+                class="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-950"
+                aria-live="assertive"
+              >
+                <h2 class="font-bold">Senha inicial temporária</h2>
+                <p class="mt-2 text-sm">
+                  Entregue-a por canal seguro. Ela não será armazenada pela aplicação nem exibida
+                  novamente.
+                </p>
+                <p class="mt-3 break-all rounded-lg bg-white p-3 font-mono text-base font-semibold">
+                  {{ resultado.senhaInicialTemporaria }}
+                </p>
+              </section>
+            }
+            <div class="flex justify-end pb-8">
+              <p-button label="Concluir" (onClick)="concluir()" />
+            </div>
+          } @else {
+            <footer class="flex flex-col-reverse gap-3 pb-8 sm:flex-row sm:justify-between">
+              <p-button
+                type="button"
+                label="Voltar ao contrato"
+                severity="secondary"
+                variant="text"
+                [disabled]="efetivando()"
+                (onClick)="voltarParaContrato()"
+              />
+              <p-button
+                label="Concluir admissão"
+                icon="pi pi-check"
+                [loading]="efetivando()"
+                [disabled]="efetivando()"
+                (onClick)="efetivar()"
+              />
+            </footer>
+          }
+        </div>
+      }
+    </div>
+  </main>
+</div>

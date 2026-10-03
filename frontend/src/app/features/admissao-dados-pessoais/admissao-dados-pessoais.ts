@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { ReactiveFormsModule, Validators, NonNullableFormBuilder } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime, distinctUntilChanged, take } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -11,6 +11,7 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { SelectModule } from 'primeng/select';
 import {
   AdmissaoApiService,
+  AtualizarDadosPessoaisAdmissaoRequest,
   CriarAdmissaoRequest,
   EstadoCivil,
   Sexo,
@@ -54,6 +55,7 @@ export class AdmissaoDadosPessoaisComponent {
   private readonly viaCep = inject(ViaCepService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly sexoOptions: Opcao<Sexo>[] = [
     { label: 'Masculino', value: 'MASCULINO' },
@@ -120,6 +122,8 @@ export class AdmissaoDadosPessoaisComponent {
   readonly cancelarVisivel = signal(false);
   readonly erroEnvio = signal('');
   readonly admissaoCriada = signal<number | null>(null);
+  readonly admissaoExistente = signal(false);
+  readonly carregandoAdmissao = signal(false);
 
   constructor() {
     this.form.controls.cpf.valueChanges
@@ -146,6 +150,11 @@ export class AdmissaoDadosPessoaisComponent {
 
         this.consultarCep(digitsOnly(formatted));
       });
+
+    const admissaoId = this.idDaRota();
+    if (admissaoId !== null) {
+      this.carregarAdmissaoPersistida(admissaoId);
+    }
   }
 
   campoInvalido(campo: keyof typeof this.form.controls): boolean {
@@ -154,12 +163,11 @@ export class AdmissaoDadosPessoaisComponent {
   }
 
   podeAvancarParaDependentes(): boolean {
-    return (
-      this.form.valid &&
-      this.estadoCpf() === 'disponivel' &&
-      !this.salvando() &&
-      this.admissaoCriada() === null
-    );
+    if (!this.admissaoExistente() && this.admissaoCriada() !== null) {
+      return false;
+    }
+    const cpfDisponivel = this.admissaoExistente() || this.estadoCpf() === 'disponivel';
+    return this.form.valid && cpfDisponivel && !this.salvando() && !this.carregandoAdmissao();
   }
 
   verificarCpf(): void {
@@ -246,6 +254,33 @@ export class AdmissaoDadosPessoaisComponent {
 
   enviar(): void {
     this.erroEnvio.set('');
+    const admissaoExistente = this.admissaoCriada();
+    if (this.admissaoExistente() && admissaoExistente !== null) {
+      this.form.markAllAsTouched();
+      if (!this.podeAvancarParaDependentes()) {
+        return;
+      }
+      this.salvando.set(true);
+      this.admissaoApi
+        .atualizarDadosPessoais(admissaoExistente, this.atualizarDadosPessoaisRequest())
+        .pipe(take(1))
+        .subscribe({
+          next: () => {
+            this.salvando.set(false);
+            this.router.navigate(['/rh/admissoes', admissaoExistente, 'dependentes']);
+          },
+          error: (error: { status?: number; error?: { detail?: string } }) => {
+            this.salvando.set(false);
+            this.erroEnvio.set(
+              error.status === 401 || error.status === 403
+                ? 'Sua sessão não tem permissão para alterar esta admissão.'
+                : (error.error?.detail ?? 'Não foi possível atualizar os dados. Tente novamente.'),
+            );
+          },
+        });
+      return;
+    }
+
     this.form.markAllAsTouched();
 
     if (!this.podeAvancarParaDependentes()) {
@@ -323,6 +358,56 @@ export class AdmissaoDadosPessoaisComponent {
       });
   }
 
+  private carregarAdmissaoPersistida(admissaoId: number): void {
+    this.carregandoAdmissao.set(true);
+    this.admissaoApi
+      .buscar(admissaoId)
+      .pipe(take(1))
+      .subscribe({
+        next: (admissao) => {
+          this.carregandoAdmissao.set(false);
+          if (admissao.status !== 'ADMISSAO_EM_ANDAMENTO') {
+            this.erroEnvio.set('Esta admissão não está disponível para alteração.');
+            return;
+          }
+
+          this.form.patchValue(
+            {
+              nomeCompleto: admissao.nomeCompleto,
+              cpf: formatCpf(admissao.cpf),
+              dataNascimento: admissao.dataNascimento,
+              sexo: admissao.sexo,
+              estadoCivil: admissao.estadoCivil,
+              cep: formatCep(admissao.cep),
+              logradouro: admissao.logradouro,
+              numero: admissao.numero,
+              complemento: admissao.complemento ?? '',
+              bairro: admissao.bairro,
+              cidade: admissao.cidade,
+              uf: admissao.uf,
+            },
+            { emitEvent: false },
+          );
+          this.form.controls.cpf.disable({ emitEvent: false });
+          this.admissaoCriada.set(admissao.id);
+          this.admissaoExistente.set(true);
+        },
+        error: (error: { status?: number; error?: { detail?: string } }) => {
+          this.carregandoAdmissao.set(false);
+          this.erroEnvio.set(
+            error.status === 401 || error.status === 403
+              ? 'Sua sessão não tem permissão para consultar esta admissão.'
+              : (error.error?.detail ?? 'Não foi possível carregar a admissão.'),
+          );
+        },
+      });
+  }
+
+  private idDaRota(): number | null {
+    const value = Number(this.route.snapshot.paramMap.get('id'));
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
+  }
+
   private criarRequest(): CriarAdmissaoRequest {
     const dados = this.form.getRawValue();
 
@@ -340,6 +425,11 @@ export class AdmissaoDadosPessoaisComponent {
       cidade: dados.cidade.trim(),
       uf: dados.uf,
     };
+  }
+
+  private atualizarDadosPessoaisRequest(): AtualizarDadosPessoaisAdmissaoRequest {
+    const { cpf: _cpf, ...dados } = this.criarRequest();
+    return dados;
   }
 
   private bloquearEndereco(): void {
