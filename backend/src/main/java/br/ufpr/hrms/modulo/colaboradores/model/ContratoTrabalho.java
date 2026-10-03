@@ -102,6 +102,27 @@ public class ContratoTrabalho {
         this.status = StatusContrato.ATIVO;
     }
 
+    public void atualizarContratoAtivo(
+            TipoContrato tipoContrato,
+            LocalDate dataTerminoPrevista,
+            BigDecimal remuneracaoAtual,
+            Boolean clausulaAssecuratoria,
+            Cargo cargo,
+            Departamento departamento,
+            JornadaTrabalho jornadaTrabalho
+    ) {
+        if (this.status != StatusContrato.ATIVO) {
+            throw new IllegalStateException("Somente contratos ativos podem ser atualizados.");
+        }
+        this.tipoContrato = tipoContrato;
+        this.dataTerminoPrevista = dataTerminoPrevista;
+        this.remuneracaoAtual = remuneracaoAtual;
+        this.clausulaAssecuratoria = clausulaAssecuratoria;
+        this.cargo = cargo;
+        this.departamento = departamento;
+        this.jornadaTrabalho = jornadaTrabalho;
+    }
+
     public void cancelarRascunho() {
         if (this.status == StatusContrato.EM_ADMISSAO) {
             this.status = StatusContrato.CANCELADO;
