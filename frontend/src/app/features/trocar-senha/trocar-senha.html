@@ -1,24 +1,36 @@
-<main class="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-  <section class="w-full max-w-lg bg-white rounded-xl shadow-lg border border-slate-100 p-8">
-    <p class="text-sm font-semibold text-blue-600 mb-2">HRMS</p>
-    <h1 class="text-2xl font-bold text-slate-800">Alterar senha</h1>
-    <p class="text-sm text-slate-500 mt-1 mb-8">
-      A senha é administrada pelo provedor central de identidade.
+<main class="mx-auto w-full max-w-2xl p-5 sm:p-8">
+  <section class="rounded-2xl border border-volsung-border bg-volsung-surface p-6 shadow-sm sm:p-8">
+    <p class="text-sm font-semibold tracking-wide text-volsung-accent">CONTA</p>
+    <h1 class="mt-2 text-2xl font-bold tracking-tight text-volsung-ink">Segurança da conta</h1>
+    <p class="mt-2 text-sm text-volsung-muted">
+      Senha e métodos de autenticação são administrados com segurança pelo Keycloak.
     </p>
 
     @if (errorMessage) {
-      <p class="mb-5 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700" role="alert">
-        {{ errorMessage }}
-      </p>
+      <p-message severity="error" styleClass="mt-6 w-full">{{ errorMessage }}</p-message>
     }
 
-    <button
-      type="button"
-      class="w-full py-3 bg-blue-600 text-white font-semibold rounded-lg hover:bg-blue-700 disabled:opacity-50"
-      [disabled]="loading"
-      (click)="alterarSenha()"
-    >
-      {{ loading ? 'Redirecionando…' : 'Alterar senha no provedor de identidade' }}
-    </button>
+    <div class="mt-8 grid gap-3 sm:grid-cols-2">
+      <p-button
+        type="button"
+        label="Alterar senha"
+        icon="pi pi-key"
+        [disabled]="loading"
+        (click)="alterarSenha()"
+        [loading]="loading"
+      />
+      <p-button
+        type="button"
+        label="Métodos de acesso"
+        icon="pi pi-shield"
+        severity="secondary"
+        variant="outlined"
+        (onClick)="abrirCentralDaConta()"
+      />
+    </div>
+    <p class="mt-5 text-sm text-volsung-muted">
+      Na central, você pode gerenciar aplicativo autenticador, passkeys e outros métodos liberados
+      para sua conta.
+    </p>
   </section>
 </main>
