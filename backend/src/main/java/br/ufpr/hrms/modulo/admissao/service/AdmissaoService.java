@@ -21,9 +21,10 @@ import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoEfetivavelException;
 import br.ufpr.hrms.modulo.admissao.exception.ContratoAdmissaoInvalidoException;
 import br.ufpr.hrms.modulo.admissao.exception.CpfJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.exception.DependentesDuplicadosException;
-import br.ufpr.hrms.modulo.admissao.exception.EmailCorporativoJaCadastradoException;
+import br.ufpr.hrms.modulo.admissao.exception.EmailPessoalJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.identidade.IdentidadeProvisionada;
 import br.ufpr.hrms.modulo.admissao.identidade.IdentityProvisioningService;
+import br.ufpr.hrms.modulo.admissao.notificacao.NotificacaoPrimeiroAcesso;
 import br.ufpr.hrms.modulo.admissao.validation.DocumentoNormalizador;
 import br.ufpr.hrms.modulo.auditoria.service.AuditoriaService;
 import br.ufpr.hrms.modulo.colaboradores.model.AlteracaoContratual;
@@ -32,6 +33,7 @@ import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
 import br.ufpr.hrms.modulo.colaboradores.model.ContratoTrabalho;
 import br.ufpr.hrms.modulo.colaboradores.model.Departamento;
 import br.ufpr.hrms.modulo.colaboradores.model.Dependente;
+import br.ufpr.hrms.modulo.colaboradores.exception.DependenteInvalidoException;
 import br.ufpr.hrms.modulo.colaboradores.model.JornadaTrabalho;
 import br.ufpr.hrms.modulo.colaboradores.model.MotivoAlteracaoContratual;
 import br.ufpr.hrms.modulo.colaboradores.model.StatusColaborador;
@@ -64,9 +66,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.util.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class AdmissaoService {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(AdmissaoService.class);
 
     private final ColaboradorRepository colaboradorRepository;
     private final DependenteRepository dependenteRepository;
@@ -78,6 +85,7 @@ public class AdmissaoService {
     private final ContratoRubricaRepository contratoRubricaRepository;
     private final AlteracaoContratualRepository alteracaoContratualRepository;
     private final IdentityProvisioningService identityProvisioningService;
+    private final NotificacaoPrimeiroAcesso notificacaoPrimeiroAcesso;
     private final AuditoriaService auditoriaService;
 
     public AdmissaoService(
@@ -91,6 +99,7 @@ public class AdmissaoService {
             ContratoRubricaRepository contratoRubricaRepository,
             AlteracaoContratualRepository alteracaoContratualRepository,
             IdentityProvisioningService identityProvisioningService,
+            NotificacaoPrimeiroAcesso notificacaoPrimeiroAcesso,
             AuditoriaService auditoriaService
     ) {
         this.colaboradorRepository = colaboradorRepository;
@@ -103,6 +112,7 @@ public class AdmissaoService {
         this.contratoRubricaRepository = contratoRubricaRepository;
         this.alteracaoContratualRepository = alteracaoContratualRepository;
         this.identityProvisioningService = identityProvisioningService;
+        this.notificacaoPrimeiroAcesso = notificacaoPrimeiroAcesso;
         this.auditoriaService = auditoriaService;
     }
 
@@ -162,6 +172,8 @@ public class AdmissaoService {
             AtualizarDadosPessoaisAdmissaoRequest request
     ) {
         Colaborador colaborador = buscarAdmissaoEmAndamento(admissaoId, true);
+        String emailPessoal = normalizarEmail(request.emailPessoal());
+        validarEmailPessoalDisponivel(emailPessoal, colaborador.getId());
         colaborador.atualizarDadosPessoais(
                 request.nomeCompleto().trim(),
                 request.dataNascimento(),
@@ -173,7 +185,10 @@ public class AdmissaoService {
                 normalizarOpcional(request.complemento()),
                 request.bairro().trim(),
                 request.cidade().trim(),
-                DocumentoNormalizador.uf(request.uf())
+                DocumentoNormalizador.uf(request.uf()),
+                normalizarOpcional(request.rg()),
+                emailPessoal,
+                normalizarOpcional(request.telefone())
         );
         Colaborador salvo = colaboradorRepository.save(colaborador);
         auditoriaService.registrar("DADOS_PESSOAIS_ADMISSAO_ATUALIZADOS", "COLABORADOR", salvo.getId());
@@ -185,7 +200,7 @@ public class AdmissaoService {
             Long admissaoId,
             AtualizarDependentesAdmissaoRequest request
     ) {
-        Colaborador colaborador = buscarAdmissaoEmAndamento(admissaoId, false);
+        Colaborador colaborador = buscarAdmissaoEmAndamento(admissaoId, true);
         Set<String> cpfsRecebidos = normalizarCpfsUnicos(request.dependentes());
         Map<String, Dependente> dependentesPorCpf = dependenteRepository.findByColaboradorId(admissaoId).stream()
                 .collect(Collectors.toMap(
@@ -220,11 +235,6 @@ public class AdmissaoService {
         validarDatasDoContrato(request.dataAdmissao(), request.dataTerminoPrevista());
         validarRemuneracao(cargo, request.remuneracaoAtual());
 
-        String emailCorporativo = normalizarEmail(request.emailCorporativo());
-        if (colaboradorRepository.existsByEmailCorporativoAndIdNot(emailCorporativo, colaborador.getId())) {
-            throw new EmailCorporativoJaCadastradoException();
-        }
-
         List<Rubrica> rubricas = buscarRubricasAtivas(request.rubricaIds());
         ContratoTrabalho contrato = contratoTrabalhoRepository
                 .findFirstByColaboradorIdAndStatusOrderByIdDesc(colaborador.getId(), StatusContrato.EM_ADMISSAO)
@@ -245,8 +255,6 @@ public class AdmissaoService {
         contratoRubricaRepository.saveAll(rubricas.stream()
                 .map(rubrica -> criarContratoRubrica(salvo, rubrica))
                 .toList());
-        colaborador.definirEmailCorporativo(emailCorporativo);
-        salvarEmailCorporativo(colaborador);
         auditoriaService.registrar("CONTRATO_ADMISSAO_ATUALIZADO", "CONTRATO_TRABALHO", salvo.getId());
         return paraContratoResponse(salvo);
     }
@@ -264,8 +272,7 @@ public class AdmissaoService {
                     colaborador.getId(),
                     colaborador.getStatus(),
                     contratoAtivo.getId(),
-                    contratoAtivo.getMatricula(),
-                    null
+                    contratoAtivo.getMatricula()
             );
         }
 
@@ -278,12 +285,18 @@ public class AdmissaoService {
                 .orElseThrow(() -> new AdmissaoNaoEfetivavelException("Informe os dados contratuais antes de efetivar a admissão."));
         validarContratoAntesDaEfetivacao(colaborador, contrato);
 
+        String emailPessoal = emailPessoalParaAcesso(colaborador);
         IdentidadeProvisionada identidade = identityProvisioningService.provisionarFuncionario(
                 colaborador.getId(),
                 colaborador.getNomeCompleto(),
-                colaborador.getEmailCorporativo()
+                emailPessoal
         );
         registrarCompensacaoDaIdentidade(identidade.id());
+        notificacaoPrimeiroAcesso.enviar(
+                colaborador.getNomeCompleto(),
+                emailPessoal,
+                identidade.senhaTemporaria()
+        );
 
         contrato.efetivar(gerarMatricula(contrato));
         colaborador.efetivar();
@@ -295,12 +308,13 @@ public class AdmissaoService {
                 colaborador.getId(),
                 colaborador.getStatus(),
                 contrato.getId(),
-                contrato.getMatricula(),
-                identidade.senhaTemporaria()
+                contrato.getMatricula()
         );
     }
 
     private AdmissaoCriadaResponse criarAdmissao(CriarAdmissaoRequest request, String cpf) {
+        String emailPessoal = normalizarEmail(request.emailPessoal());
+        validarEmailPessoalDisponivel(emailPessoal, null);
         Colaborador colaborador = new Colaborador(
                 request.nomeCompleto().trim(),
                 cpf,
@@ -313,7 +327,10 @@ public class AdmissaoService {
                 normalizarOpcional(request.complemento()),
                 request.bairro().trim(),
                 request.cidade().trim(),
-                DocumentoNormalizador.uf(request.uf())
+                DocumentoNormalizador.uf(request.uf()),
+                normalizarOpcional(request.rg()),
+                emailPessoal,
+                normalizarOpcional(request.telefone())
         );
 
         try {
@@ -324,6 +341,9 @@ public class AdmissaoService {
             if (violacaoDaConstraintCpf(exception)) {
                 throw new CpfJaCadastradoException();
             }
+            if (violacaoDaConstraint(exception, "uk_colaboradores_email_pessoal")) {
+                throw new EmailPessoalJaCadastradoException();
+            }
             throw exception;
         }
     }
@@ -332,6 +352,8 @@ public class AdmissaoService {
         if (colaborador.getStatus() != StatusColaborador.CANCELADA) {
             throw new CpfJaCadastradoException();
         }
+        String emailPessoal = normalizarEmail(request.emailPessoal());
+        validarEmailPessoalDisponivel(emailPessoal, colaborador.getId());
 
         colaborador.reiniciarAdmissao(
                 request.nomeCompleto().trim(),
@@ -344,7 +366,10 @@ public class AdmissaoService {
                 normalizarOpcional(request.complemento()),
                 request.bairro().trim(),
                 request.cidade().trim(),
-                DocumentoNormalizador.uf(request.uf())
+                DocumentoNormalizador.uf(request.uf()),
+                normalizarOpcional(request.rg()),
+                emailPessoal,
+                normalizarOpcional(request.telefone())
         );
         inativarDependentesDaAdmissaoCancelada(colaborador.getId());
         Colaborador salvo = colaboradorRepository.saveAndFlush(colaborador);
@@ -411,8 +436,8 @@ public class AdmissaoService {
     }
 
     private void validarContratoAntesDaEfetivacao(Colaborador colaborador, ContratoTrabalho contrato) {
-        if (colaborador.getEmailCorporativo() == null) {
-            throw new AdmissaoNaoEfetivavelException("Informe o e-mail corporativo antes de efetivar a admissão.");
+        if (!StringUtils.hasText(colaborador.getEmailPessoal())) {
+            throw new AdmissaoNaoEfetivavelException("Informe o e-mail pessoal antes de efetivar a admissão.");
         }
         if (!Boolean.TRUE.equals(contrato.getCargo().getAtivo())) {
             throw new AdmissaoNaoEfetivavelException("O cargo do contrato foi inativado antes da efetivação.");
@@ -461,6 +486,9 @@ public class AdmissaoService {
                 colaborador.getDataNascimento(),
                 colaborador.getSexo(),
                 colaborador.getEstadoCivil(),
+                colaborador.getRg(),
+                colaborador.getEmailPessoal(),
+                colaborador.getTelefone(),
                 colaborador.getCep(),
                 colaborador.getLogradouro(),
                 colaborador.getNumero(),
@@ -468,7 +496,6 @@ public class AdmissaoService {
                 colaborador.getBairro(),
                 colaborador.getCidade(),
                 colaborador.getUf(),
-                colaborador.getEmailCorporativo(),
                 dependentes,
                 contrato == null ? null : paraContratoResponse(contrato)
         );
@@ -479,7 +506,14 @@ public class AdmissaoService {
             @Override
             public void afterCompletion(int status) {
                 if (status != TransactionSynchronization.STATUS_COMMITTED) {
-                    identityProvisioningService.remover(identidadeId);
+                    try {
+                        identityProvisioningService.remover(identidadeId);
+                    } catch (RuntimeException exception) {
+                        LOGGER.error(
+                                "Não foi possível compensar o provisionamento de identidade ({})",
+                                exception.getClass().getSimpleName()
+                        );
+                    }
                 }
             }
         });
@@ -536,6 +570,7 @@ public class AdmissaoService {
             DependenteAdmissaoRequest request
     ) {
         String cpf = DocumentoNormalizador.apenasDigitos(request.cpf());
+        validarElegibilidadeSalarioFamilia(request.dataNascimento(), request.elegivelSalarioFamilia());
         Dependente dependente = dependentesPorCpf.get(cpf);
         if (dependente == null) {
             dependente = new Dependente();
@@ -576,6 +611,15 @@ public class AdmissaoService {
         return cpfs;
     }
 
+    private void validarElegibilidadeSalarioFamilia(LocalDate dataNascimento, Boolean elegivelSalarioFamilia) {
+        if (Boolean.TRUE.equals(elegivelSalarioFamilia)
+                && !dataNascimento.plusYears(15).isAfter(LocalDate.now(java.time.Clock.systemUTC()))) {
+            throw new DependenteInvalidoException(
+                    "A elegibilidade ao salário-família por idade é permitida somente até 14 anos."
+            );
+        }
+    }
+
     private void inativarDependentesDaAdmissaoCancelada(Long admissaoId) {
         dependenteRepository.findByColaboradorId(admissaoId).stream()
                 .filter(dependente -> dependente.getStatus() == StatusDependente.ATIVO)
@@ -583,6 +627,19 @@ public class AdmissaoService {
                     dependente.setStatus(StatusDependente.INATIVO);
                     dependenteRepository.save(dependente);
                 });
+    }
+
+    private String emailPessoalParaAcesso(Colaborador colaborador) {
+        if (!StringUtils.hasText(colaborador.getEmailPessoal())) {
+            throw new AdmissaoNaoEfetivavelException("Informe o e-mail pessoal antes de efetivar a admissão.");
+        }
+        return normalizarEmail(colaborador.getEmailPessoal());
+    }
+
+    private void validarEmailPessoalDisponivel(String emailPessoal, Long colaboradorId) {
+        if (colaboradorRepository.existsByEmailPessoalAndIdNot(emailPessoal, colaboradorId)) {
+            throw new EmailPessoalJaCadastradoException();
+        }
     }
 
     private String normalizarEmail(String email) {
@@ -594,17 +651,6 @@ public class AdmissaoService {
             return null;
         }
         return value.trim();
-    }
-
-    private void salvarEmailCorporativo(Colaborador colaborador) {
-        try {
-            colaboradorRepository.saveAndFlush(colaborador);
-        } catch (DataIntegrityViolationException exception) {
-            if (violacaoDaConstraint(exception, "uk_colaboradores_email_corporativo")) {
-                throw new EmailCorporativoJaCadastradoException();
-            }
-            throw exception;
-        }
     }
 
     private boolean violacaoDaConstraintCpf(DataIntegrityViolationException exception) {

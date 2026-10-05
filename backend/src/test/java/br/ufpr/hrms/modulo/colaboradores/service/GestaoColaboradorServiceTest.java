@@ -11,23 +11,27 @@ import br.ufpr.hrms.modulo.admissao.identidade.IdentityProvisioningService;
 import br.ufpr.hrms.modulo.auditoria.service.AuditoriaService;
 import br.ufpr.hrms.modulo.colaboradores.DTO.AtualizarContratoColaboradorRequest;
 import br.ufpr.hrms.modulo.colaboradores.DTO.AtualizarDadosPessoaisColaboradorRequest;
+import br.ufpr.hrms.modulo.colaboradores.DTO.DependenteColaboradorRequest;
 import br.ufpr.hrms.modulo.colaboradores.model.AlteracaoContratual;
 import br.ufpr.hrms.modulo.colaboradores.model.Cargo;
 import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
 import br.ufpr.hrms.modulo.colaboradores.model.ContratoTrabalho;
 import br.ufpr.hrms.modulo.colaboradores.model.Departamento;
+import br.ufpr.hrms.modulo.colaboradores.model.Dependente;
 import br.ufpr.hrms.modulo.colaboradores.model.EstadoCivil;
 import br.ufpr.hrms.modulo.colaboradores.model.JornadaTrabalho;
 import br.ufpr.hrms.modulo.colaboradores.model.MotivoAlteracaoContratual;
 import br.ufpr.hrms.modulo.colaboradores.model.Sexo;
 import br.ufpr.hrms.modulo.colaboradores.model.StatusColaborador;
 import br.ufpr.hrms.modulo.colaboradores.model.StatusContrato;
+import br.ufpr.hrms.modulo.colaboradores.model.StatusDependente;
 import br.ufpr.hrms.modulo.colaboradores.model.TipoContrato;
 import br.ufpr.hrms.modulo.colaboradores.repository.AlteracaoContratualRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.CargoRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.ColaboradorRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.ContratoTrabalhoRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.DepartamentoRepository;
+import br.ufpr.hrms.modulo.colaboradores.repository.DependenteRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.HistoricoCadastralColaboradorRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.JornadaTrabalhoRepository;
 import br.ufpr.hrms.modulo.folha_de_pagamento.repository.ContratoRubricaRepository;
@@ -62,6 +66,7 @@ class GestaoColaboradorServiceTest {
     @Mock private ContratoRubricaRepository contratoRubricaRepository;
     @Mock private AlteracaoContratualRepository alteracaoContratualRepository;
     @Mock private HistoricoCadastralColaboradorRepository historicoCadastralRepository;
+    @Mock private DependenteRepository dependenteRepository;
     @Mock private IdentityProvisioningService identityProvisioningService;
     @Mock private AuditoriaService auditoriaService;
     @InjectMocks private GestaoColaboradorService gestaoColaboradorService;
@@ -79,7 +84,7 @@ class GestaoColaboradorServiceTest {
     }
 
     @Test
-    void recordsBeforeAndAfterSnapshotAndSynchronizesIdentityWhenTheNameChanges() {
+    void recordsBeforeAndAfterSnapshotAndSynchronizesIdentityWhenTheAccessEmailChanges() {
         Colaborador colaborador = colaboradorAtivo();
         ContratoTrabalho contrato = contratoAtivo(colaborador, cargo(8L, "Pessoa Desenvolvedora"));
         when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
@@ -98,11 +103,19 @@ class GestaoColaboradorServiceTest {
                 null,
                 "Centro",
                 "Curitiba",
-                "PR"
+                "PR",
+                null,
+                "maria.silva@example.com",
+                null
         ));
 
         assertThat(response.nomeCompleto()).isEqualTo("Maria da Silva");
-        verify(identityProvisioningService).atualizarNomeFuncionario(7L, "Maria da Silva");
+        verify(identityProvisioningService).atualizarPerfilFuncionario(
+                7L,
+                "Maria da Silva",
+                "maria.silva@example.com"
+        );
+        assertThat(response.emailPessoal()).isEqualTo("maria.silva@example.com");
         ArgumentCaptor<br.ufpr.hrms.modulo.colaboradores.model.HistoricoCadastralColaborador> captor =
                 ArgumentCaptor.forClass(br.ufpr.hrms.modulo.colaboradores.model.HistoricoCadastralColaborador.class);
         verify(historicoCadastralRepository).save(captor.capture());
@@ -201,6 +214,66 @@ class GestaoColaboradorServiceTest {
         verify(cargoRepository, org.mockito.Mockito.never()).findById(any());
     }
 
+    @Test
+    void createsAnActiveDependentAndRegistersTheAuditEvent() {
+        Colaborador colaborador = colaboradorAtivo();
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
+        when(dependenteRepository.findByColaboradorId(7L)).thenReturn(List.of());
+        when(dependenteRepository.save(any(Dependente.class))).thenAnswer(invocacao -> {
+            Dependente dependente = invocacao.getArgument(0);
+            ReflectionTestUtils.setField(dependente, "id", 22L);
+            return dependente;
+        });
+
+        var response = gestaoColaboradorService.criarDependente(7L, new DependenteColaboradorRequest(
+                "Ana de Souza",
+                "390.533.447-05",
+                LocalDate.of(2018, 4, 10),
+                br.ufpr.hrms.modulo.colaboradores.model.GrauParentesco.FILHO_A,
+                true,
+                true
+        ));
+
+        assertThat(response.id()).isEqualTo(22L);
+        assertThat(response.cpf()).isEqualTo("39053344705");
+        assertThat(response.elegivelSalarioFamilia()).isTrue();
+        verify(auditoriaService).registrar("DEPENDENTE_COLABORADOR_CRIADO", "DEPENDENTE", 22L);
+    }
+
+    @Test
+    void refusesSalaryFamilyEligibilityForADependentOlderThanFourteen() {
+        Colaborador colaborador = colaboradorAtivo();
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
+        when(dependenteRepository.findByColaboradorId(7L)).thenReturn(List.of());
+
+        assertThatThrownBy(() -> gestaoColaboradorService.criarDependente(7L, new DependenteColaboradorRequest(
+                "Ana de Souza",
+                "390.533.447-05",
+                LocalDate.of(2000, 4, 10),
+                br.ufpr.hrms.modulo.colaboradores.model.GrauParentesco.FILHO_A,
+                true,
+                true
+        ))).hasMessageContaining("até 14 anos");
+
+        verify(dependenteRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void inactivatesInsteadOfDeletingAnActiveDependent() {
+        Colaborador colaborador = colaboradorAtivo();
+        Dependente dependente = new Dependente();
+        ReflectionTestUtils.setField(dependente, "id", 22L);
+        dependente.setStatus(StatusDependente.ATIVO);
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
+        when(dependenteRepository.findByIdAndColaboradorId(22L, 7L)).thenReturn(Optional.of(dependente));
+
+        gestaoColaboradorService.inativarDependente(7L, 22L);
+
+        assertThat(dependente.getStatus()).isEqualTo(StatusDependente.INATIVO);
+        verify(dependenteRepository).save(dependente);
+        verify(auditoriaService).registrar("DEPENDENTE_COLABORADOR_INATIVADO", "DEPENDENTE", 22L);
+    }
+
     private void autenticarComo(String autoridade) {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
                 "usuario.teste",
@@ -212,7 +285,8 @@ class GestaoColaboradorServiceTest {
     private Colaborador colaboradorAtivo() {
         Colaborador colaborador = new Colaborador(
                 "Maria de Souza", "11144477735", LocalDate.of(1995, 6, 15), Sexo.FEMININO,
-                EstadoCivil.SOLTEIRO, "01001000", "Praça da Sé", "100", null, "Sé", "São Paulo", "SP"
+                EstadoCivil.SOLTEIRO, "01001000", "Praça da Sé", "100", null, "Sé", "São Paulo", "SP",
+                null, "maria.souza@example.com", null
         );
         ReflectionTestUtils.setField(colaborador, "id", 7L);
         colaborador.efetivar();

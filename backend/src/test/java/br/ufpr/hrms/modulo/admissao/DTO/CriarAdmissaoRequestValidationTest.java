@@ -26,7 +26,10 @@ class CriarAdmissaoRequestValidationTest {
                 null,
                 "Sé",
                 "São Paulo",
-                "SP"
+                "SP",
+                null,
+                "maria.souza@example.com",
+                null
         );
 
         var violations = validator.validate(request);
@@ -63,7 +66,10 @@ class CriarAdmissaoRequestValidationTest {
                 null,
                 "Sé",
                 "São Paulo",
-                "SP"
+                "SP",
+                null,
+                "maria.souza@example.com",
+                null
         );
     }
 }

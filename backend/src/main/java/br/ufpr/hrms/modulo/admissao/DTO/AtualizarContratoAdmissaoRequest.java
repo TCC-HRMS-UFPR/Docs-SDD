@@ -3,9 +3,7 @@ package br.ufpr.hrms.modulo.admissao.DTO;
 import br.ufpr.hrms.modulo.colaboradores.model.TipoContrato;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -37,11 +35,6 @@ public record AtualizarContratoAdmissaoRequest(
         Boolean clausulaAssecuratoria,
 
         @NotNull(message = "A lista de rubricas é obrigatória")
-        List<@NotNull(message = "A rubrica é obrigatória") Long> rubricaIds,
-
-        @NotNull(message = "O e-mail corporativo é obrigatório")
-        @Email(message = "Informe um e-mail corporativo válido")
-        @Size(max = 254, message = "O e-mail corporativo deve ter no máximo 254 caracteres")
-        String emailCorporativo
+        List<@NotNull(message = "A rubrica é obrigatória") Long> rubricaIds
 ) {
 }

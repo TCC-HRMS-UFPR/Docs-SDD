@@ -6,7 +6,6 @@ public record AdmissaoEfetivadaResponse(
         Long id,
         StatusColaborador status,
         Long contratoId,
-        String matricula,
-        String senhaInicialTemporaria
+        String matricula
 ) {
 }

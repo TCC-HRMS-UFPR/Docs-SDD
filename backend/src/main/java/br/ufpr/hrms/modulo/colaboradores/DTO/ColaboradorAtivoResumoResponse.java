@@ -4,7 +4,7 @@ public record ColaboradorAtivoResumoResponse(
         Long id,
         String nomeCompleto,
         String cpfMascarado,
-        String emailCorporativo,
+        String emailPessoal,
         String matricula,
         String cargo,
         String departamento
