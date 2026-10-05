@@ -184,6 +184,19 @@ class SecurityConfigurationMvcTest {
                                 """)
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR_RH"))))
                 .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/jornadas-trabalho")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "descricao":"44 horas semanais",
+                                  "horasSemanais":44,
+                                  "horasMensais":220,
+                                  "ativo":true
+                                }
+                                """)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR_RH"))))
+                .andExpect(status().isCreated());
     }
 
     @Test

@@ -112,6 +112,11 @@ export const routes: Routes = [
               import('./features/rh-admin/cargos/cargos').then((m) => m.CargosComponent),
           },
           {
+            path: 'jornadas',
+            loadComponent: () =>
+              import('./features/rh/jornada/jornada').then((m) => m.JornadaComponent),
+          },
+          {
             path: 'departamentos',
             loadComponent: () =>
               import('./features/rh-admin/departamentos/departamentos').then(

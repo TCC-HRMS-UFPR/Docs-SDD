@@ -18,6 +18,7 @@ import { DepartamentosComponent } from './features/rh-admin/departamentos/depart
 import { EmpresaComponent } from './features/rh-admin/empresa/empresa';
 import { EstabelecimentosComponent } from './features/rh-admin/estabelecimentos/estabelecimentos';
 import { CargosComponent } from './features/rh-admin/cargos/cargos';
+import { JornadaComponent } from './features/rh/jornada/jornada';
 
 describe('rotas de admissão', () => {
   it('configura os passos posteriores como rotas lazy com os guards de admissão', async () => {
@@ -107,6 +108,7 @@ describe('rotas do Gestor de RH', () => {
     const rotasAdministrativas = rotaGestorRh()?.children;
     const rotaEmpresa = rotasAdministrativas?.find((route) => route.path === 'empresa');
     const rotaCargos = rotasAdministrativas?.find((route) => route.path === 'cargos');
+    const rotaJornadas = rotasAdministrativas?.find((route) => route.path === 'jornadas');
     const rotaDepartamentos = rotasAdministrativas?.find((route) => route.path === 'departamentos');
     const rotaEstabelecimentos = rotasAdministrativas?.find(
       (route) => route.path === 'estabelecimentos',
@@ -114,6 +116,7 @@ describe('rotas do Gestor de RH', () => {
 
     expect(await rotaEmpresa?.loadComponent?.()).toBe(EmpresaComponent);
     expect(await rotaCargos?.loadComponent?.()).toBe(CargosComponent);
+    expect(await rotaJornadas?.loadComponent?.()).toBe(JornadaComponent);
     expect(await rotaDepartamentos?.loadComponent?.()).toBe(DepartamentosComponent);
     expect(await rotaEstabelecimentos?.loadComponent?.()).toBe(EstabelecimentosComponent);
   });
