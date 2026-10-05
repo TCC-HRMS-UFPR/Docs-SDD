@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { EstadoCivil, Sexo, TipoContrato } from './admissao-api.service';
+import { EstadoCivil, GrauParentesco, Sexo, TipoContrato } from './admissao-api.service';
 
 export type MotivoAlteracaoContratual =
   'PROMOCAO' | 'TRANSFERENCIA_UNIDADE' | 'REAJUSTE_CONVENCAO' | 'REAJUSTE_MERITO';
@@ -11,7 +11,7 @@ export interface ColaboradorAtivoResumoResponse {
   id: number;
   nomeCompleto: string;
   cpfMascarado: string;
-  emailCorporativo: string;
+  emailPessoal: string;
   matricula: string;
   cargo: string;
   departamento: string;
@@ -46,6 +46,9 @@ export interface ColaboradorAtivoDetalheResponse {
   dataNascimento: string;
   sexo: Sexo;
   estadoCivil: EstadoCivil;
+  rg: string | null;
+  emailPessoal: string | null;
+  telefone: string | null;
   cep: string;
   logradouro: string;
   numero: string;
@@ -53,7 +56,6 @@ export interface ColaboradorAtivoDetalheResponse {
   bairro: string;
   cidade: string;
   uf: string;
-  emailCorporativo: string;
   contrato: ContratoAtivoResponse;
 }
 
@@ -61,6 +63,9 @@ export interface AtualizarDadosPessoaisColaboradorRequest {
   nomeCompleto: string;
   sexo: Sexo;
   estadoCivil: EstadoCivil;
+  rg: string | null;
+  emailPessoal: string;
+  telefone: string | null;
   cep: string;
   logradouro: string;
   numero: string;
@@ -68,6 +73,20 @@ export interface AtualizarDadosPessoaisColaboradorRequest {
   bairro: string;
   cidade: string;
   uf: string;
+}
+
+export interface DependenteColaboradorRequest {
+  nomeCompleto: string;
+  cpf: string;
+  dataNascimento: string;
+  grauParentesco: GrauParentesco;
+  incideIrrf: boolean;
+  elegivelSalarioFamilia: boolean;
+}
+
+export interface DependenteColaboradorResponse extends DependenteColaboradorRequest {
+  id: number;
+  idade: number;
 }
 
 export interface AtualizarContratoColaboradorRequest {
@@ -141,6 +160,35 @@ export class ColaboradoresApiService {
       `/api/colaboradores/${id}/contrato`,
       dados,
     );
+  }
+
+  listarDependentes(id: number): Observable<DependenteColaboradorResponse[]> {
+    return this.http.get<DependenteColaboradorResponse[]>(`/api/colaboradores/${id}/dependentes`);
+  }
+
+  criarDependente(
+    id: number,
+    dados: DependenteColaboradorRequest,
+  ): Observable<DependenteColaboradorResponse> {
+    return this.http.post<DependenteColaboradorResponse>(
+      `/api/colaboradores/${id}/dependentes`,
+      dados,
+    );
+  }
+
+  atualizarDependente(
+    id: number,
+    dependenteId: number,
+    dados: DependenteColaboradorRequest,
+  ): Observable<DependenteColaboradorResponse> {
+    return this.http.put<DependenteColaboradorResponse>(
+      `/api/colaboradores/${id}/dependentes/${dependenteId}`,
+      dados,
+    );
+  }
+
+  inativarDependente(id: number, dependenteId: number): Observable<void> {
+    return this.http.delete<void>(`/api/colaboradores/${id}/dependentes/${dependenteId}`);
   }
 
   historicoCadastral(id: number): Observable<HistoricoCadastralColaboradorResponse[]> {

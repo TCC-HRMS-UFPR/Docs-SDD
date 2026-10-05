@@ -30,7 +30,7 @@ describe('ColaboradoresApiService', () => {
         id: 7,
         nomeCompleto: 'Maria de Souza',
         cpfMascarado: '***.***.***-35',
-        emailCorporativo: 'maria.souza@asgard-cloud.net',
+        emailPessoal: 'maria.souza@example.com',
         matricula: 'MAT-00000012',
         cargo: 'Pessoa Desenvolvedora',
         departamento: 'Tecnologia',
@@ -74,6 +74,9 @@ describe('ColaboradoresApiService', () => {
         bairro: 'Sé',
         cidade: 'São Paulo',
         uf: 'SP',
+        rg: null,
+        emailPessoal: 'maria.souza@example.com',
+        telefone: null,
       })
       .subscribe();
 
@@ -82,5 +85,26 @@ describe('ColaboradoresApiService', () => {
     expect(request.request.body).not.toHaveProperty('dataNascimento');
     expect(request.request.body).not.toHaveProperty('cpf');
     request.flush({});
+  });
+
+  it('cria e inativa dependentes em rotas próprias do colaborador ativo', () => {
+    const dependente = {
+      nomeCompleto: 'Ana de Souza',
+      cpf: '39053344705',
+      dataNascimento: '2018-04-10',
+      grauParentesco: 'FILHO_A' as const,
+      incideIrrf: true,
+      elegivelSalarioFamilia: true,
+    };
+
+    service.criarDependente(7, dependente).subscribe((response) => expect(response.id).toBe(22));
+    const criacao = httpTesting.expectOne('/api/colaboradores/7/dependentes');
+    expect(criacao.request.method).toBe('POST');
+    criacao.flush({ ...dependente, id: 22, idade: 8 });
+
+    service.inativarDependente(7, 22).subscribe();
+    const inativacao = httpTesting.expectOne('/api/colaboradores/7/dependentes/22');
+    expect(inativacao.request.method).toBe('DELETE');
+    inativacao.flush(null);
   });
 });

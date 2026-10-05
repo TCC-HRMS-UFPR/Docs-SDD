@@ -8,6 +8,7 @@ import { MessageModule } from 'primeng/message';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { SelectModule } from 'primeng/select';
+import { DialogModule } from 'primeng/dialog';
 
 import {
   AdmissaoApiService,
@@ -15,6 +16,7 @@ import {
   DepartamentoAdmissao,
   EstadoCivil,
   JornadaTrabalhoAdmissao,
+  GrauParentesco,
   RubricaAdmissao,
   Sexo,
   TipoContrato,
@@ -23,11 +25,18 @@ import {
   ColaboradorAtivoDetalheResponse,
   ColaboradorAtivoResumoResponse,
   ColaboradoresApiService,
+  DependenteColaboradorRequest,
+  DependenteColaboradorResponse,
   HistoricoCadastralColaboradorResponse,
   HistoricoContratualResponse,
   MotivoAlteracaoContratual,
 } from '../../../core/services/colaboradores-api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import {
+  cpfValidator,
+  formatCpf,
+  pastDateValidator,
+} from '../../admissao-dados-pessoais/admissao-dados-pessoais.validators';
 
 interface Opcao<T extends string> {
   label: string;
@@ -45,6 +54,7 @@ interface Opcao<T extends string> {
     MultiSelectModule,
     ProgressSpinnerModule,
     SelectModule,
+    DialogModule,
   ],
   templateUrl: './rh.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +71,13 @@ export class FuncionariosRhComponent {
     nomeCompleto: this.formBuilder.control('', [Validators.required, Validators.maxLength(150)]),
     sexo: this.formBuilder.control<Sexo | ''>('', Validators.required),
     estadoCivil: this.formBuilder.control<EstadoCivil | ''>('', Validators.required),
+    rg: this.formBuilder.control('', Validators.maxLength(20)),
+    emailPessoal: this.formBuilder.control('', [
+      Validators.required,
+      Validators.email,
+      Validators.maxLength(254),
+    ]),
+    telefone: this.formBuilder.control('', Validators.maxLength(20)),
     cep: this.formBuilder.control('', [Validators.required, Validators.pattern(/^\d{5}-?\d{3}$/)]),
     logradouro: this.formBuilder.control('', [Validators.required, Validators.maxLength(160)]),
     numero: this.formBuilder.control('', [Validators.required, Validators.maxLength(20)]),
@@ -80,6 +97,14 @@ export class FuncionariosRhComponent {
     rubricaIds: this.formBuilder.control<number[]>([]),
     dataVigencia: this.formBuilder.control(this.dataAtual(), Validators.required),
     motivo: this.formBuilder.control<MotivoAlteracaoContratual | ''>('', Validators.required),
+  });
+  readonly dependenteForm = this.formBuilder.group({
+    nomeCompleto: this.formBuilder.control('', [Validators.required, Validators.maxLength(150)]),
+    cpf: this.formBuilder.control('', [Validators.required, cpfValidator()]),
+    dataNascimento: this.formBuilder.control('', [Validators.required, pastDateValidator()]),
+    grauParentesco: this.formBuilder.control<GrauParentesco | ''>('', Validators.required),
+    incideIrrf: this.formBuilder.control(false),
+    elegivelSalarioFamilia: this.formBuilder.control(false),
   });
 
   readonly sexoOptions: Opcao<Sexo>[] = [
@@ -105,16 +130,30 @@ export class FuncionariosRhComponent {
     { label: 'Reajuste por convenção', value: 'REAJUSTE_CONVENCAO' },
     { label: 'Reajuste por mérito', value: 'REAJUSTE_MERITO' },
   ];
+  readonly parentescoOptions: Opcao<GrauParentesco>[] = [
+    { label: 'Cônjuge', value: 'CONJUGE' },
+    { label: 'Filho(a)', value: 'FILHO_A' },
+    { label: 'Enteado(a)', value: 'ENTEADO_A' },
+    { label: 'Pai ou mãe', value: 'PAI_MAE' },
+    { label: 'Outro', value: 'OUTRO' },
+  ];
 
   readonly carregandoLista = signal(true);
   readonly carregandoDetalhe = signal(false);
   readonly salvandoPessoal = signal(false);
+  readonly revisaoDadosPessoaisVisivel = signal(false);
   readonly salvandoContrato = signal(false);
+  readonly carregandoDependentes = signal(false);
+  readonly salvandoDependente = signal(false);
+  readonly dialogDependenteVisivel = signal(false);
+  readonly dependenteEmEdicao = signal<DependenteColaboradorResponse | null>(null);
+  readonly confirmandoInativacao = signal<DependenteColaboradorResponse | null>(null);
   readonly erro = signal('');
   readonly colaboradores = signal<ColaboradorAtivoResumoResponse[]>([]);
   readonly colaborador = signal<ColaboradorAtivoDetalheResponse | null>(null);
   readonly historicoCadastral = signal<HistoricoCadastralColaboradorResponse[]>([]);
   readonly historicoContratual = signal<HistoricoContratualResponse[]>([]);
+  readonly dependentes = signal<DependenteColaboradorResponse[]>([]);
   readonly cargos = signal<CargoAdmissao[]>([]);
   readonly departamentos = signal<DepartamentoAdmissao[]>([]);
   readonly jornadas = signal<JornadaTrabalhoAdmissao[]>([]);
@@ -124,6 +163,9 @@ export class FuncionariosRhComponent {
   constructor() {
     this.listar();
     this.carregarCatalogos();
+    this.dependenteForm.controls.dataNascimento.valueChanges.subscribe(() =>
+      this.atualizarElegibilidadeDependente(),
+    );
   }
 
   listar(): void {
@@ -152,34 +194,53 @@ export class FuncionariosRhComponent {
     }
     this.erro.set('');
     this.carregandoDetalhe.set(true);
+    this.carregandoDependentes.set(true);
     forkJoin({
       colaborador: this.colaboradoresApi.buscarAtivo(colaboradorId),
       historicoCadastral: this.colaboradoresApi.historicoCadastral(colaboradorId),
       historicoContratual: this.colaboradoresApi.historicoContratual(colaboradorId),
+      dependentes: this.colaboradoresApi.listarDependentes(colaboradorId),
     })
       .pipe(take(1))
       .subscribe({
-        next: ({ colaborador, historicoCadastral, historicoContratual }) => {
+        next: ({ colaborador, historicoCadastral, historicoContratual, dependentes }) => {
           this.carregandoDetalhe.set(false);
+          this.carregandoDependentes.set(false);
           this.colaborador.set(colaborador);
           this.historicoCadastral.set(historicoCadastral);
           this.historicoContratual.set(historicoContratual);
+          this.dependentes.set(dependentes);
           this.preencherFormularios(colaborador);
         },
         error: (error: { status?: number; error?: { detail?: string } }) => {
           this.carregandoDetalhe.set(false);
+          this.carregandoDependentes.set(false);
           this.erro.set(this.mensagemDeErro(error, 'Não foi possível carregar o colaborador.'));
         },
       });
   }
 
-  salvarDadosPessoais(): void {
+  solicitarRevisaoDadosPessoais(): void {
     const colaborador = this.colaborador();
     if (!colaborador || this.salvandoPessoal()) {
       return;
     }
     this.dadosPessoaisForm.markAllAsTouched();
     if (this.dadosPessoaisForm.invalid) {
+      return;
+    }
+    this.revisaoDadosPessoaisVisivel.set(true);
+  }
+
+  cancelarRevisaoDadosPessoais(): void {
+    if (!this.salvandoPessoal()) {
+      this.revisaoDadosPessoaisVisivel.set(false);
+    }
+  }
+
+  confirmarAtualizacaoDadosPessoais(): void {
+    const colaborador = this.colaborador();
+    if (!colaborador || this.salvandoPessoal() || this.dadosPessoaisForm.invalid) {
       return;
     }
     const dados = this.dadosPessoaisForm.getRawValue();
@@ -196,6 +257,9 @@ export class FuncionariosRhComponent {
         bairro: dados.bairro.trim(),
         cidade: dados.cidade.trim(),
         uf: dados.uf.trim().toUpperCase(),
+        rg: dados.rg.trim() || null,
+        emailPessoal: dados.emailPessoal.trim(),
+        telefone: dados.telefone.trim() || null,
         sexo: dados.sexo as Sexo,
         estadoCivil: dados.estadoCivil as EstadoCivil,
       })
@@ -203,6 +267,7 @@ export class FuncionariosRhComponent {
       .subscribe({
         next: (atualizado) => {
           this.salvandoPessoal.set(false);
+          this.revisaoDadosPessoaisVisivel.set(false);
           this.colaborador.set(atualizado);
           this.preencherFormularios(atualizado);
           this.recarregarHistoricos(atualizado.id);
@@ -213,6 +278,36 @@ export class FuncionariosRhComponent {
           this.erro.set(this.mensagemDeErro(error, 'Não foi possível salvar os dados pessoais.'));
         },
       });
+  }
+
+  camposPessoaisAlterados(): Array<{ rotulo: string; anterior: string; novo: string }> {
+    const colaborador = this.colaborador();
+    if (!colaborador) {
+      return [];
+    }
+    const dados = this.dadosPessoaisForm.getRawValue();
+    const campos = [
+      ['Nome completo', colaborador.nomeCompleto, dados.nomeCompleto],
+      ['Sexo', colaborador.sexo, dados.sexo],
+      ['Estado civil', colaborador.estadoCivil, dados.estadoCivil],
+      ['RG', colaborador.rg, dados.rg],
+      ['Telefone', colaborador.telefone, dados.telefone],
+      ['E-mail pessoal', colaborador.emailPessoal, dados.emailPessoal],
+      ['CEP', colaborador.cep, dados.cep],
+      ['Logradouro', colaborador.logradouro, dados.logradouro],
+      ['Número', colaborador.numero, dados.numero],
+      ['Complemento', colaborador.complemento, dados.complemento],
+      ['Bairro', colaborador.bairro, dados.bairro],
+      ['Cidade', colaborador.cidade, dados.cidade],
+      ['UF', colaborador.uf, dados.uf],
+    ] as const;
+    return campos
+      .filter(([, anterior, novo]) => (anterior ?? '').trim() !== novo.trim())
+      .map(([rotulo, anterior, novo]) => ({
+        rotulo,
+        anterior: anterior?.trim() || '—',
+        novo: novo.trim() || '—',
+      }));
   }
 
   salvarContrato(): void {
@@ -252,6 +347,108 @@ export class FuncionariosRhComponent {
       });
   }
 
+  abrirNovoDependente(): void {
+    this.dependenteEmEdicao.set(null);
+    this.dependenteForm.reset({
+      nomeCompleto: '',
+      cpf: '',
+      dataNascimento: '',
+      grauParentesco: '',
+      incideIrrf: false,
+      elegivelSalarioFamilia: false,
+    });
+    this.atualizarElegibilidadeDependente();
+    this.dialogDependenteVisivel.set(true);
+  }
+
+  abrirEdicaoDependente(dependente: DependenteColaboradorResponse): void {
+    this.dependenteEmEdicao.set(dependente);
+    this.dependenteForm.reset({
+      nomeCompleto: dependente.nomeCompleto,
+      cpf: formatCpf(dependente.cpf),
+      dataNascimento: dependente.dataNascimento,
+      grauParentesco: dependente.grauParentesco,
+      incideIrrf: dependente.incideIrrf,
+      elegivelSalarioFamilia: dependente.elegivelSalarioFamilia,
+    });
+    this.atualizarElegibilidadeDependente();
+    this.dialogDependenteVisivel.set(true);
+  }
+
+  fecharDialogDependente(): void {
+    if (!this.salvandoDependente()) {
+      this.dialogDependenteVisivel.set(false);
+    }
+  }
+
+  salvarDependente(): void {
+    const colaborador = this.colaborador();
+    if (!colaborador || this.salvandoDependente()) {
+      return;
+    }
+    this.dependenteForm.markAllAsTouched();
+    if (this.dependenteForm.invalid) {
+      return;
+    }
+    const dependente = this.dependenteEmEdicao();
+    const dados = this.dadosDependente();
+    this.salvandoDependente.set(true);
+    this.erro.set('');
+    const requisicao = dependente
+      ? this.colaboradoresApi.atualizarDependente(colaborador.id, dependente.id, dados)
+      : this.colaboradoresApi.criarDependente(colaborador.id, dados);
+    requisicao.pipe(take(1)).subscribe({
+      next: (salvo) => {
+        this.salvandoDependente.set(false);
+        this.dialogDependenteVisivel.set(false);
+        this.dependentes.update((atuais) => {
+          const posicao = atuais.findIndex((item) => item.id === salvo.id);
+          return posicao === -1
+            ? [...atuais, salvo]
+            : atuais.map((item) => (item.id === salvo.id ? salvo : item));
+        });
+      },
+      error: (error: { status?: number; error?: { detail?: string } }) => {
+        this.salvandoDependente.set(false);
+        this.erro.set(this.mensagemDeErro(error, 'Não foi possível salvar o dependente.'));
+      },
+    });
+  }
+
+  solicitarInativacaoDependente(dependente: DependenteColaboradorResponse): void {
+    this.confirmandoInativacao.set(dependente);
+  }
+
+  cancelarInativacaoDependente(): void {
+    if (!this.salvandoDependente()) {
+      this.confirmandoInativacao.set(null);
+    }
+  }
+
+  confirmarInativacaoDependente(): void {
+    const colaborador = this.colaborador();
+    const dependente = this.confirmandoInativacao();
+    if (!colaborador || !dependente || this.salvandoDependente()) {
+      return;
+    }
+    this.salvandoDependente.set(true);
+    this.erro.set('');
+    this.colaboradoresApi
+      .inativarDependente(colaborador.id, dependente.id)
+      .pipe(take(1))
+      .subscribe({
+        next: () => {
+          this.salvandoDependente.set(false);
+          this.confirmandoInativacao.set(null);
+          this.dependentes.update((atuais) => atuais.filter((item) => item.id !== dependente.id));
+        },
+        error: (error: { status?: number; error?: { detail?: string } }) => {
+          this.salvandoDependente.set(false);
+          this.erro.set(this.mensagemDeErro(error, 'Não foi possível remover o dependente.'));
+        },
+      });
+  }
+
   irParaDocumentos(): void {
     const colaborador = this.colaborador();
     if (colaborador) {
@@ -273,6 +470,11 @@ export class FuncionariosRhComponent {
 
   formatarMoeda(valor: number): string {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
+  }
+
+  formatarCpfDependente(): void {
+    const controle = this.dependenteForm.controls.cpf;
+    controle.setValue(formatCpf(controle.value), { emitEvent: false });
   }
 
   rubricasDoHistorico(item: HistoricoContratualResponse): string {
@@ -312,6 +514,9 @@ export class FuncionariosRhComponent {
       nomeCompleto: colaborador.nomeCompleto,
       sexo: colaborador.sexo,
       estadoCivil: colaborador.estadoCivil,
+      rg: colaborador.rg ?? '',
+      emailPessoal: colaborador.emailPessoal ?? '',
+      telefone: colaborador.telefone ?? '',
       cep: colaborador.cep,
       logradouro: colaborador.logradouro,
       numero: colaborador.numero,
@@ -356,6 +561,48 @@ export class FuncionariosRhComponent {
     const agora = new Date();
     const deslocamento = agora.getTimezoneOffset() * 60_000;
     return new Date(agora.getTime() - deslocamento).toISOString().slice(0, 10);
+  }
+
+  private dadosDependente(): DependenteColaboradorRequest {
+    const dados = this.dependenteForm.getRawValue();
+    return {
+      nomeCompleto: dados.nomeCompleto.trim(),
+      cpf: dados.cpf.replace(/\D/g, ''),
+      dataNascimento: dados.dataNascimento,
+      grauParentesco: dados.grauParentesco as GrauParentesco,
+      incideIrrf: dados.incideIrrf,
+      elegivelSalarioFamilia: dados.elegivelSalarioFamilia,
+    };
+  }
+
+  private atualizarElegibilidadeDependente(): void {
+    const controle = this.dependenteForm.controls.elegivelSalarioFamilia;
+    if (this.temAteQuatorzeAnos(this.dependenteForm.controls.dataNascimento.value)) {
+      controle.enable({ emitEvent: false });
+      return;
+    }
+    controle.setValue(false, { emitEvent: false });
+    controle.disable({ emitEvent: false });
+  }
+
+  private temAteQuatorzeAnos(dataNascimento: string): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dataNascimento)) {
+      return false;
+    }
+    const nascimento = new Date(`${dataNascimento}T00:00:00`);
+    const hoje = new Date();
+    const inicioDeHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+    if (Number.isNaN(nascimento.getTime()) || nascimento >= inicioDeHoje) {
+      return false;
+    }
+    let idade = hoje.getFullYear() - nascimento.getFullYear();
+    if (
+      hoje.getMonth() < nascimento.getMonth() ||
+      (hoje.getMonth() === nascimento.getMonth() && hoje.getDate() < nascimento.getDate())
+    ) {
+      idade -= 1;
+    }
+    return idade >= 0 && idade <= 14;
   }
 
   private mensagemDeErro(
