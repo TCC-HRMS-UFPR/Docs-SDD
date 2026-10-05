@@ -11,8 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { combineLatest, finalize } from 'rxjs';
-import { ConfirmacaoExclusaoComponent } from '../../gestor-rh/departamentos/components/confirmacao-exclusao/confirmacao-exclusao';
+import { finalize, forkJoin } from 'rxjs';
 import { EstabelecimentoFormComponent } from './components/estabelecimento-form/estabelecimento-form';
 import { EstabelecimentoTabelaComponent } from './components/estabelecimento-tabela/estabelecimento-tabela';
 import {
@@ -30,7 +29,6 @@ import { EstabelecimentoService } from './estabelecimentos.service';
     ButtonModule,
     InputTextModule,
     MessageModule,
-    ConfirmacaoExclusaoComponent,
     EstabelecimentoFormComponent,
     EstabelecimentoTabelaComponent,
   ],
@@ -48,8 +46,6 @@ export class EstabelecimentosComponent implements OnInit {
   readonly formAberto = signal(false);
   readonly estabelecimentoEditando = signal<Estabelecimento | null>(null);
   readonly salvando = signal(false);
-  readonly excluindoAlvo = signal<EstabelecimentoLinha | null>(null);
-  readonly excluindo = signal(false);
   readonly mensagemSucesso = signal('');
   readonly mensagemErro = signal('');
 
@@ -72,7 +68,12 @@ export class EstabelecimentosComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    combineLatest({
+    this.carregar();
+  }
+
+  private carregar(): void {
+    this.carregando.set(true);
+    forkJoin({
       registros: this.service.listarTodos(),
       empresas: this.service.listarEmpresas(),
     })
@@ -124,41 +125,10 @@ export class EstabelecimentosComponent implements OnInit {
         );
         this.formAberto.set(false);
         this.estabelecimentoEditando.set(null);
+        this.carregar();
       },
       error: (error: unknown) => this.mensagemErro.set(this.mensagemDoErro(error)),
     });
-  }
-
-  solicitarExclusao(linha: EstabelecimentoLinha): void {
-    this.limparMensagens();
-    this.excluindoAlvo.set(linha);
-  }
-
-  confirmarExclusao(): void {
-    const alvo = this.excluindoAlvo();
-    if (!alvo) {
-      return;
-    }
-
-    this.excluindo.set(true);
-    this.service
-      .excluirLocal(alvo.id)
-      .pipe(finalize(() => this.excluindo.set(false)))
-      .subscribe({
-        next: () => {
-          this.mensagemSucesso.set('Estabelecimento excluído com sucesso.');
-          this.excluindoAlvo.set(null);
-        },
-        error: (error: unknown) => {
-          this.mensagemErro.set(this.mensagemDoErro(error));
-          this.excluindoAlvo.set(null);
-        },
-      });
-  }
-
-  textoConfirmacaoExclusao(): string {
-    const alvo = this.excluindoAlvo();
-    return alvo ? `Tem certeza que deseja excluir "${alvo.nomeEstabelecimento}"?` : '';
   }
 
   private limparMensagens(): void {

@@ -89,7 +89,7 @@ function admissaoEmAndamento() {
     bairro: 'Sé',
     cidade: 'São Paulo',
     uf: 'SP',
-    emailCorporativo: null,
+    emailPessoal: 'maria.souza@example.com',
     dependentes: [],
     contrato: null,
   };

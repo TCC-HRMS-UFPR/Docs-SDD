@@ -1,39 +1,25 @@
-<header class="flex justify-between items-center mb-8">
+<header class="mb-8">
   <div>
-    <h1 class="text-3xl font-bold text-slate-800 flex items-center gap-2">
-      Olá, Usuário
-      <span class="text-xs bg-orange-100 text-orange-600 px-2 py-1 rounded-full border border-orange-200">
-        {{ currentRole$ | async }}
-      </span>
+    <h1 class="flex items-center gap-2 text-3xl font-bold tracking-tight text-volsung-ink">
+      Visão geral
+      @if (currentRole$ | async; as perfil) {
+        <span class="rounded-full bg-blue-50 px-2 py-1 text-xs font-semibold text-volsung-primary">
+          {{ perfil }}
+        </span>
+      }
     </h1>
-    <p class="text-slate-500 mt-1">Bem-vindo ao portal HRMS.</p>
+    <p class="mt-1 text-volsung-muted">Acesse as funcionalidades disponíveis para o seu perfil.</p>
   </div>
 </header>
 
-<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-  <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 hover:shadow-md transition">
-    <h3 class="font-bold text-slate-800">Holerites</h3>
-    <p class="text-sm text-slate-500 mt-1">Acesse seus comprovantes.</p>
+<p-card styleClass="max-w-2xl">
+  <div class="flex items-start gap-4">
+    <i class="pi pi-compass text-2xl text-volsung-primary" aria-hidden="true"></i>
+    <div>
+      <h2 class="font-semibold text-volsung-ink">Comece pelo menu lateral</h2>
+      <p class="mt-1 text-sm text-volsung-muted">
+        As opções exibidas respeitam as permissões da sua conta.
+      </p>
+    </div>
   </div>
-
-  <p-card header="Conexão da API" styleClass="md:col-span-2">
-    <div class="flex items-center gap-3">
-      <i class="pi pi-server text-2xl text-blue-600" aria-hidden="true"></i>
-      <div class="flex-1">
-        <p class="font-medium text-slate-800">Backend Spring Boot</p>
-        <p class="text-sm text-slate-500">{{ apiStatusMessage() }}</p>
-      </div>
-      <p-tag [value]="apiStatusLabel()" [severity]="apiStatusSeverity()" />
-    </div>
-
-    <div class="mt-4">
-      <p-button
-        label="Atualizar"
-        icon="pi pi-refresh"
-        severity="secondary"
-        [loading]="apiConnectionState() === 'loading'"
-        (onClick)="checkApiStatus()"
-      />
-    </div>
-  </p-card>
-</div>
+</p-card>

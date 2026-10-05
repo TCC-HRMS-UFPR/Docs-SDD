@@ -36,7 +36,6 @@
       [carregando]="carregando()"
       [rotuloPai]="config().rotuloPai"
       (editar)="abrirEdicao($event)"
-      (excluir)="solicitarExclusao($event)"
     />
   </section>
 
@@ -50,14 +49,5 @@
     [opcoesPai]="opcoesPai()"
     (salvar)="aoSalvar($event)"
     (cancelar)="formAberto.set(false)"
-  />
-
-  <app-confirmacao-exclusao
-    [visivel]="excluindoAlvo() !== null"
-    [excluindo]="excluindo()"
-    [titulo]="'Excluir ' + config().rotuloEntidade + '?'"
-    [mensagem]="textoConfirmacaoExclusao()"
-    (confirmar)="confirmarExclusao()"
-    (cancelar)="cancelarExclusao()"
   />
 </div>

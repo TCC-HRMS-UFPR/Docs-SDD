@@ -9,7 +9,6 @@ describe('EstabelecimentoService', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -17,53 +16,46 @@ describe('EstabelecimentoService', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    http.verify();
-    localStorage.clear();
-  });
+  afterEach(() => http.verify());
 
-  it('carrega o JSON e inicializa o localStorage na primeira utilização', () => {
+  it('consulta estabelecimentos na API autenticada', () => {
     let registros: Estabelecimento[] = [];
     service.listarTodos().subscribe((value) => (registros = value));
 
-    http.expectOne('/mock-data/estrutura-organizacional.json').flush({
-      estabelecimentos: [
-        {
-          id: 1,
-          nomeEstabelecimento: 'Matriz Curitiba',
-          cnpj: '12345678000190',
-          empresaId: 1,
-        },
-      ],
-      empresas: [{ id: 1, razaoSocial: 'Volsung Tecnologia Ltda.' }],
-    });
+    const request = http.expectOne('/api/estabelecimentos');
+    expect(request.request.method).toBe('GET');
+    request.flush([
+      { id: 1, nomeEstabelecimento: 'Matriz Curitiba', cnpj: '12345678000190', empresaId: 1 },
+    ]);
 
     expect(registros).toHaveLength(1);
-    expect(localStorage.getItem('volsung:estabelecimentos:v1')).toContain('Matriz Curitiba');
   });
 
-  it('rejeita um CNPJ duplicado', () => {
-    localStorage.setItem(
-      'volsung:estabelecimentos:v1',
-      JSON.stringify({
-        registros: [
-          {
-            id: 1,
-            nomeEstabelecimento: 'Matriz Curitiba',
-            cnpj: '12345678000190',
-            empresaId: 1,
-          },
-        ],
-        empresas: [{ id: 1, razaoSocial: 'Volsung Tecnologia Ltda.' }],
-      }),
-    );
-
-    let mensagem = '';
+  it('normaliza CNPJ antes de enviá-lo ao backend', () => {
     service
-      .criar({ nomeEstabelecimento: 'Outra unidade', cnpj: '12345678000190', empresaId: 1 })
-      .subscribe({ error: (error: Error) => (mensagem = error.message) });
+      .criar({
+        nomeEstabelecimento: ' Filial Londrina ',
+        cnpj: '11.222.333/0001-81',
+        empresaId: 1,
+      })
+      .subscribe();
 
-    expect(mensagem).toContain('CNPJ');
-    http.expectNone('/mock-data/estrutura-organizacional.json');
+    const request = http.expectOne('/api/estabelecimentos');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      nomeEstabelecimento: 'Filial Londrina',
+      cnpj: '11222333000181',
+      empresaId: 1,
+    });
+    request.flush({ id: 2 });
+  });
+
+  it('consulta empresas para a seleção do estabelecimento', () => {
+    let empresas: { id: number; razaoSocial: string }[] = [];
+    service.listarEmpresas().subscribe((value) => (empresas = value));
+
+    http.expectOne('/api/empresas').flush([{ id: 1, razaoSocial: 'Volsung Tecnologia Ltda.' }]);
+
+    expect(empresas).toHaveLength(1);
   });
 });
