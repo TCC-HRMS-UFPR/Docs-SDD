@@ -209,6 +209,69 @@
                 <small class="mt-1 block text-sm text-red-600">Selecione uma opção.</small>
               }
             </div>
+
+            <div>
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="rg"
+                >RG <span class="font-normal text-volsung-muted">(opcional)</span></label
+              >
+              <input
+                id="rg"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('rg')"
+                formControlName="rg"
+                autocomplete="off"
+                pInputText
+              />
+              @if (campoInvalido('rg')) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >O RG deve ter até 20 caracteres.</small
+                >
+              }
+            </div>
+
+            <div>
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="telefone"
+                >Telefone <span class="font-normal text-volsung-muted">(opcional)</span></label
+              >
+              <input
+                id="telefone"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('telefone')"
+                formControlName="telefone"
+                autocomplete="tel"
+                inputmode="tel"
+                pInputText
+              />
+              @if (campoInvalido('telefone')) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >O telefone deve ter até 20 caracteres.</small
+                >
+              }
+            </div>
+
+            <div class="md:col-span-2">
+              <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="emailPessoal"
+                >E-mail pessoal usado para acesso</label
+              >
+              <input
+                id="emailPessoal"
+                class="w-full"
+                [class.p-invalid]="campoInvalido('emailPessoal')"
+                formControlName="emailPessoal"
+                type="email"
+                autocomplete="email"
+                pInputText
+              />
+              @if (form.controls.emailPessoal.errors?.['emailPessoalJaCadastrado']) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Este e-mail pessoal já está cadastrado no sistema.</small
+                >
+              } @else if (campoInvalido('emailPessoal')) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Informe o e-mail pessoal que será usado no acesso.</small
+                >
+              }
+            </div>
           </div>
         </section>
 
@@ -218,7 +281,8 @@
           <div class="mb-6">
             <h2 class="text-lg font-bold text-volsung-ink">Endereço</h2>
             <p class="mt-1 text-sm text-volsung-muted">
-              O CEP preenche o endereço automaticamente quando disponível.
+              O CEP preenche o endereço quando disponível. Você pode revisar ou complementar
+              qualquer campo.
             </p>
           </div>
 
@@ -248,13 +312,9 @@
                   >Informe um CEP com oito dígitos.</small
                 >
               } @else if (estadoCep() === 'encontrado') {
-                <small class="mt-1 block text-sm text-volsung-success"
-                  >Endereço preenchido pelo CEP.</small
-                >
+                <small class="mt-1 block text-sm text-volsung-success">{{ mensagemCep() }}</small>
               } @else if (estadoCep() === 'manual') {
-                <small class="mt-1 block text-sm text-volsung-warning"
-                  >CEP indisponível. Preencha o endereço manualmente.</small
-                >
+                <small class="mt-1 block text-sm text-volsung-warning">{{ mensagemCep() }}</small>
               }
             </div>
 

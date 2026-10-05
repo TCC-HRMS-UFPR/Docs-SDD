@@ -29,6 +29,9 @@ export interface CriarAdmissaoRequest {
   bairro: string;
   cidade: string;
   uf: string;
+  rg: string | null;
+  emailPessoal: string;
+  telefone: string | null;
 }
 
 /** O CPF é a chave da admissão e não pode ser corrigido por este endpoint. */
@@ -81,7 +84,6 @@ export interface AtualizarContratoAdmissaoRequest {
   remuneracaoAtual: number;
   clausulaAssecuratoria: boolean;
   rubricaIds: number[];
-  emailCorporativo: string;
 }
 
 export interface RubricaContratoAdmissaoResponse {
@@ -111,7 +113,6 @@ export interface ContratoAdmissaoResponse {
 export interface AdmissaoDetalheResponse extends CriarAdmissaoRequest {
   id: number;
   status: StatusColaborador;
-  emailCorporativo: string | null;
   dependentes: DependenteAdmissaoResponse[];
   contrato: ContratoAdmissaoResponse | null;
 }
@@ -121,7 +122,6 @@ export interface AdmissaoEfetivadaResponse {
   status: StatusColaborador;
   contratoId: number;
   matricula: string;
-  senhaInicialTemporaria: string | null;
 }
 
 export type TipoDocumentoAdmissao =

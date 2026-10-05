@@ -67,11 +67,6 @@ export class AdmissaoContratoComponent {
     ]),
     clausulaAssecuratoria: this.formBuilder.control(false),
     rubricaIds: this.formBuilder.control<number[]>([]),
-    emailCorporativo: this.formBuilder.control('', [
-      Validators.required,
-      Validators.email,
-      Validators.maxLength(254),
-    ]),
   });
 
   readonly carregando = signal(true);
@@ -222,7 +217,6 @@ export class AdmissaoContratoComponent {
       remuneracaoAtual: admissao.contrato.remuneracaoAtual,
       clausulaAssecuratoria: admissao.contrato.clausulaAssecuratoria,
       rubricaIds: admissao.contrato.rubricas.map((rubrica) => rubrica.rubricaId),
-      emailCorporativo: admissao.emailCorporativo ?? '',
     });
   }
 
@@ -238,7 +232,6 @@ export class AdmissaoContratoComponent {
       remuneracaoAtual: value.remuneracaoAtual as number,
       clausulaAssecuratoria: value.clausulaAssecuratoria ?? false,
       rubricaIds: value.rubricaIds ?? [],
-      emailCorporativo: (value.emailCorporativo ?? '').trim(),
     };
   }
 

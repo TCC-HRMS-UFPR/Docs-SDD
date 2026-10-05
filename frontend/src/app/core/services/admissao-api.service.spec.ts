@@ -20,6 +20,9 @@ describe('AdmissaoApiService', () => {
     bairro: 'Sé',
     cidade: 'São Paulo',
     uf: 'SP',
+    rg: null,
+    emailPessoal: 'maria.souza@example.com',
+    telefone: null,
   };
 
   beforeEach(() => {
@@ -82,6 +85,9 @@ describe('AdmissaoApiService', () => {
         bairro: 'Centro',
         cidade: 'Curitiba',
         uf: 'PR',
+        rg: null,
+        emailPessoal: 'maria.souza@example.com',
+        telefone: null,
       })
       .subscribe((response) => expect(response.nomeCompleto).toBe('Maria da Silva'));
 
@@ -136,7 +142,6 @@ describe('AdmissaoApiService', () => {
         remuneracaoAtual: 3500,
         clausulaAssecuratoria: false,
         rubricaIds: [],
-        emailCorporativo: 'maria.souza@asgard-cloud.net',
       })
       .subscribe((response) => expect(response.id).toBe(12));
 
@@ -169,7 +174,6 @@ describe('AdmissaoApiService', () => {
       status: 'ATIVO',
       contratoId: 12,
       matricula: 'MAT-00000012',
-      senhaInicialTemporaria: null,
     });
   });
 
@@ -237,7 +241,7 @@ function admissaoEmAndamento() {
     bairro: 'Sé',
     cidade: 'São Paulo',
     uf: 'SP',
-    emailCorporativo: null,
+    emailPessoal: 'maria.souza@example.com',
     dependentes: [],
     contrato: null,
   };

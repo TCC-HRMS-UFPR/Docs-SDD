@@ -88,6 +88,30 @@ describe('AdmissaoDependentesComponent', () => {
     expect(request.request.body).toEqual({ dependentes: [] });
     request.flush({ admissaoId: 7, status: 'ADMISSAO_EM_ANDAMENTO', dependentes: [] });
   });
+
+  it('rejeita data de nascimento futura e não libera salário-família', () => {
+    carregarAdmissao(httpTesting);
+    component.adicionarDependente();
+    const dependente = component.dependentes.at(0);
+
+    dependente.controls['dataNascimento'].setValue('2999-01-01');
+
+    expect(dependente.controls['dataNascimento'].errors?.['dataInvalida']).toBe(true);
+    expect(component.elegivelSalarioFamiliaPermitido(0)).toBe(false);
+    expect(dependente.controls['elegivelSalarioFamilia'].disabled).toBe(true);
+  });
+
+  it('marca CPFs duplicados antes do envio', () => {
+    carregarAdmissao(httpTesting);
+    component.adicionarDependente();
+    component.adicionarDependente();
+
+    component.dependentes.at(0).controls['cpf'].setValue('39053344705');
+    component.dependentes.at(1).controls['cpf'].setValue('390.533.447-05');
+
+    expect(component.dependentes.at(0).controls['cpf'].errors?.['cpfDuplicado']).toBe(true);
+    expect(component.dependentes.at(1).controls['cpf'].errors?.['cpfDuplicado']).toBe(true);
+  });
 });
 
 function carregarAdmissao(httpTesting: HttpTestingController): void {
@@ -106,7 +130,7 @@ function carregarAdmissao(httpTesting: HttpTestingController): void {
     bairro: 'Sé',
     cidade: 'São Paulo',
     uf: 'SP',
-    emailCorporativo: null,
+    emailPessoal: 'maria.souza@example.com',
     dependentes: [],
     contrato: null,
   });

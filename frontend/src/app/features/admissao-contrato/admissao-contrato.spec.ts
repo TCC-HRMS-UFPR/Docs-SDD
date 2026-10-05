@@ -58,7 +58,6 @@ describe('AdmissaoContratoComponent', () => {
       remuneracaoAtual: 3500,
       clausulaAssecuratoria: false,
       rubricaIds: [11],
-      emailCorporativo: 'maria.souza@asgard-cloud.net',
     });
 
     component.salvar();
@@ -75,7 +74,6 @@ describe('AdmissaoContratoComponent', () => {
       remuneracaoAtual: 3500,
       clausulaAssecuratoria: false,
       rubricaIds: [11],
-      emailCorporativo: 'maria.souza@asgard-cloud.net',
     });
     request.flush({ id: 12 });
 
@@ -136,7 +134,7 @@ function admissaoEmAndamento() {
     bairro: 'Sé',
     cidade: 'São Paulo',
     uf: 'SP',
-    emailCorporativo: null,
+    emailPessoal: 'maria.souza@example.com',
     dependentes: [],
     contrato: null,
   };
