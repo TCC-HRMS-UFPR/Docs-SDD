@@ -284,6 +284,12 @@
     }
   },
   "clientScopeMappings": {
+    "account": [
+      {
+        "client": "account-console",
+        "roles": ["manage-account", "view-groups"]
+      }
+    ],
     "spring-backend": [
       {
         "client": "angular-frontend",
