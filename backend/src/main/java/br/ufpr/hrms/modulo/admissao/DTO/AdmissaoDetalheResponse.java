@@ -14,6 +14,9 @@ public record AdmissaoDetalheResponse(
         LocalDate dataNascimento,
         Sexo sexo,
         EstadoCivil estadoCivil,
+        String rg,
+        String emailPessoal,
+        String telefone,
         String cep,
         String logradouro,
         String numero,
@@ -21,8 +24,47 @@ public record AdmissaoDetalheResponse(
         String bairro,
         String cidade,
         String uf,
-        String emailCorporativo,
         List<DependenteAdmissaoResponse> dependentes,
         ContratoAdmissaoResponse contrato
 ) {
+    public AdmissaoDetalheResponse(
+            Long id,
+            StatusColaborador status,
+            String nomeCompleto,
+            String cpf,
+            LocalDate dataNascimento,
+            Sexo sexo,
+            EstadoCivil estadoCivil,
+            String cep,
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String uf,
+            List<DependenteAdmissaoResponse> dependentes,
+            ContratoAdmissaoResponse contrato
+    ) {
+        this(
+                id,
+                status,
+                nomeCompleto,
+                cpf,
+                dataNascimento,
+                sexo,
+                estadoCivil,
+                null,
+                null,
+                null,
+                cep,
+                logradouro,
+                numero,
+                complemento,
+                bairro,
+                cidade,
+                uf,
+                dependentes,
+                contrato
+        );
+    }
 }

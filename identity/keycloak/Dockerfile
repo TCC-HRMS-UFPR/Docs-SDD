@@ -33,6 +33,8 @@ COPY --from=theme-build --chown=keycloak:keycloak \
   /workspace/theme/dist_keycloak/keycloak-theme-for-kc-all-other-versions.jar \
   /opt/keycloak/providers/volsung-keycloak-theme.jar
 
+COPY --chown=keycloak:keycloak account-theme/ /opt/keycloak/themes/
+
 # A data estável evita divergência de timestamp entre o `kc.sh build` e o
 # runtime otimizado, comportamento documentado pelo Keycloak para providers.
 RUN touch -m --date=@1743465600 /opt/keycloak/providers/volsung-keycloak-theme.jar \

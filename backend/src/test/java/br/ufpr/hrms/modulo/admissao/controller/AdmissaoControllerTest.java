@@ -65,7 +65,10 @@ class AdmissaoControllerTest {
                 null,
                 "Sé",
                 "São Paulo",
-                "SP"
+                "SP",
+                null,
+                "maria.souza@example.com",
+                null
         );
     }
 }

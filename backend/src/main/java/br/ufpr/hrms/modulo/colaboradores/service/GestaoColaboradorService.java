@@ -1,6 +1,7 @@
 package br.ufpr.hrms.modulo.colaboradores.service;
 
 import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
+import br.ufpr.hrms.modulo.admissao.exception.EmailPessoalJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.identidade.IdentityProvisioningService;
 import br.ufpr.hrms.modulo.admissao.validation.DocumentoNormalizador;
 import br.ufpr.hrms.modulo.auditoria.service.AuditoriaService;
@@ -9,26 +10,32 @@ import br.ufpr.hrms.modulo.colaboradores.DTO.AtualizarDadosPessoaisColaboradorRe
 import br.ufpr.hrms.modulo.colaboradores.DTO.ColaboradorAtivoDetalheResponse;
 import br.ufpr.hrms.modulo.colaboradores.DTO.ColaboradorAtivoResumoResponse;
 import br.ufpr.hrms.modulo.colaboradores.DTO.ContratoAtivoResponse;
+import br.ufpr.hrms.modulo.colaboradores.DTO.DependenteColaboradorRequest;
+import br.ufpr.hrms.modulo.colaboradores.DTO.DependenteColaboradorResponse;
 import br.ufpr.hrms.modulo.colaboradores.DTO.HistoricoCadastralColaboradorResponse;
 import br.ufpr.hrms.modulo.colaboradores.DTO.HistoricoContratualResponse;
 import br.ufpr.hrms.modulo.colaboradores.DTO.RubricaContratoAtivoResponse;
 import br.ufpr.hrms.modulo.colaboradores.exception.AlteracaoContratualInvalidaException;
+import br.ufpr.hrms.modulo.colaboradores.exception.DependenteInvalidoException;
 import br.ufpr.hrms.modulo.colaboradores.model.AlteracaoContratual;
 import br.ufpr.hrms.modulo.colaboradores.model.Cargo;
 import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
 import br.ufpr.hrms.modulo.colaboradores.model.ContratoTrabalho;
 import br.ufpr.hrms.modulo.colaboradores.model.Departamento;
+import br.ufpr.hrms.modulo.colaboradores.model.Dependente;
 import br.ufpr.hrms.modulo.colaboradores.model.EstadoCivil;
 import br.ufpr.hrms.modulo.colaboradores.model.HistoricoCadastralColaborador;
 import br.ufpr.hrms.modulo.colaboradores.model.JornadaTrabalho;
 import br.ufpr.hrms.modulo.colaboradores.model.Sexo;
 import br.ufpr.hrms.modulo.colaboradores.model.StatusColaborador;
 import br.ufpr.hrms.modulo.colaboradores.model.StatusContrato;
+import br.ufpr.hrms.modulo.colaboradores.model.StatusDependente;
 import br.ufpr.hrms.modulo.colaboradores.repository.AlteracaoContratualRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.CargoRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.ColaboradorRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.ContratoTrabalhoRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.DepartamentoRepository;
+import br.ufpr.hrms.modulo.colaboradores.repository.DependenteRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.HistoricoCadastralColaboradorRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.JornadaTrabalhoRepository;
 import br.ufpr.hrms.modulo.folha_de_pagamento.model.ContratoRubrica;
@@ -46,6 +53,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -62,6 +71,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Service
 public class GestaoColaboradorService {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(GestaoColaboradorService.class);
+
     private final ColaboradorRepository colaboradorRepository;
     private final ContratoTrabalhoRepository contratoTrabalhoRepository;
     private final CargoRepository cargoRepository;
@@ -71,6 +82,7 @@ public class GestaoColaboradorService {
     private final ContratoRubricaRepository contratoRubricaRepository;
     private final AlteracaoContratualRepository alteracaoContratualRepository;
     private final HistoricoCadastralColaboradorRepository historicoCadastralRepository;
+    private final DependenteRepository dependenteRepository;
     private final IdentityProvisioningService identityProvisioningService;
     private final AuditoriaService auditoriaService;
     private final Clock clock;
@@ -85,6 +97,7 @@ public class GestaoColaboradorService {
             ContratoRubricaRepository contratoRubricaRepository,
             AlteracaoContratualRepository alteracaoContratualRepository,
             HistoricoCadastralColaboradorRepository historicoCadastralRepository,
+            DependenteRepository dependenteRepository,
             IdentityProvisioningService identityProvisioningService,
             AuditoriaService auditoriaService
     ) {
@@ -97,6 +110,7 @@ public class GestaoColaboradorService {
         this.contratoRubricaRepository = contratoRubricaRepository;
         this.alteracaoContratualRepository = alteracaoContratualRepository;
         this.historicoCadastralRepository = historicoCadastralRepository;
+        this.dependenteRepository = dependenteRepository;
         this.identityProvisioningService = identityProvisioningService;
         this.auditoriaService = auditoriaService;
         this.clock = Clock.systemUTC();
@@ -132,10 +146,16 @@ public class GestaoColaboradorService {
             return paraDetalhe(colaborador, contratoAtivo(colaborador.getId()));
         }
 
-        boolean nomeAlterado = !anterior.nomeCompleto().equals(novosDados.nomeCompleto());
-        if (nomeAlterado) {
-            identityProvisioningService.atualizarNomeFuncionario(colaborador.getId(), novosDados.nomeCompleto());
-            registrarCompensacaoDoNome(colaborador.getId(), anterior.nomeCompleto());
+        boolean perfilDeAcessoAlterado = !anterior.nomeCompleto().equals(novosDados.nomeCompleto())
+                || !java.util.Objects.equals(anterior.emailPessoal(), novosDados.emailPessoal());
+        if (perfilDeAcessoAlterado) {
+            validarEmailPessoalDisponivel(novosDados.emailPessoal(), colaborador.getId());
+            identityProvisioningService.atualizarPerfilFuncionario(
+                    colaborador.getId(),
+                    novosDados.nomeCompleto(),
+                    novosDados.emailPessoal()
+            );
+            registrarCompensacaoDoPerfil(colaborador.getId(), anterior.nomeCompleto(), anterior.emailPessoal());
         }
 
         colaborador.atualizarDadosPessoais(
@@ -149,7 +169,10 @@ public class GestaoColaboradorService {
                 novosDados.complemento(),
                 novosDados.bairro(),
                 novosDados.cidade(),
-                novosDados.uf()
+                novosDados.uf(),
+                novosDados.rg(),
+                novosDados.emailPessoal(),
+                novosDados.telefone()
         );
         colaboradorRepository.save(colaborador);
         historicoCadastralRepository.save(new HistoricoCadastralColaborador(
@@ -254,6 +277,73 @@ public class GestaoColaboradorService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
+    public List<DependenteColaboradorResponse> listarDependentes(Long colaboradorId) {
+        buscarColaboradorAtivo(colaboradorId, false);
+        return dependenteRepository.findByColaboradorId(colaboradorId).stream()
+                .filter(dependente -> dependente.getStatus() == StatusDependente.ATIVO)
+                .map(this::paraDependenteResponse)
+                .toList();
+    }
+
+    @Transactional
+    public DependenteColaboradorResponse criarDependente(
+            Long colaboradorId,
+            DependenteColaboradorRequest request
+    ) {
+        Colaborador colaborador = buscarColaboradorAtivo(colaboradorId, true);
+        String cpf = DocumentoNormalizador.apenasDigitos(request.cpf());
+        Dependente existente = dependenteRepository.findByColaboradorId(colaboradorId).stream()
+                .filter(dependente -> cpf.equals(dependente.getCpf()))
+                .findFirst()
+                .orElse(null);
+        if (existente != null && existente.getStatus() == StatusDependente.ATIVO) {
+            throw new DependenteInvalidoException("Esse CPF já está cadastrado para este colaborador.");
+        }
+        Dependente dependente = existente == null ? new Dependente() : existente;
+        if (existente == null) {
+            dependente.setColaborador(colaborador);
+        }
+        atualizarDependente(dependente, request, cpf);
+        Dependente salvo = dependenteRepository.save(dependente);
+        auditoriaService.registrar("DEPENDENTE_COLABORADOR_CRIADO", "DEPENDENTE", salvo.getId());
+        return paraDependenteResponse(salvo);
+    }
+
+    @Transactional
+    public DependenteColaboradorResponse atualizarDependente(
+            Long colaboradorId,
+            Long dependenteId,
+            DependenteColaboradorRequest request
+    ) {
+        buscarColaboradorAtivo(colaboradorId, true);
+        Dependente dependente = dependenteRepository.findByIdAndColaboradorId(dependenteId, colaboradorId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Dependente"));
+        String cpf = DocumentoNormalizador.apenasDigitos(request.cpf());
+        boolean cpfDuplicado = dependenteRepository.findByColaboradorId(colaboradorId).stream()
+                .anyMatch(outro -> !outro.getId().equals(dependenteId) && cpf.equals(outro.getCpf()));
+        if (cpfDuplicado) {
+            throw new DependenteInvalidoException("Esse CPF já está cadastrado para este colaborador.");
+        }
+        atualizarDependente(dependente, request, cpf);
+        Dependente salvo = dependenteRepository.save(dependente);
+        auditoriaService.registrar("DEPENDENTE_COLABORADOR_ATUALIZADO", "DEPENDENTE", salvo.getId());
+        return paraDependenteResponse(salvo);
+    }
+
+    @Transactional
+    public void inativarDependente(Long colaboradorId, Long dependenteId) {
+        buscarColaboradorAtivo(colaboradorId, true);
+        Dependente dependente = dependenteRepository.findByIdAndColaboradorId(dependenteId, colaboradorId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Dependente"));
+        if (dependente.getStatus() == StatusDependente.INATIVO) {
+            return;
+        }
+        dependente.setStatus(StatusDependente.INATIVO);
+        dependenteRepository.save(dependente);
+        auditoriaService.registrar("DEPENDENTE_COLABORADOR_INATIVADO", "DEPENDENTE", dependente.getId());
+    }
+
     private Colaborador buscarColaboradorAtivo(Long colaboradorId, boolean bloquear) {
         Colaborador colaborador = (bloquear
                 ? colaboradorRepository.findByIdForUpdate(colaboradorId)
@@ -263,6 +353,43 @@ public class GestaoColaboradorService {
             throw new RecursoNaoEncontradoException("Colaborador ativo");
         }
         return colaborador;
+    }
+
+    private void atualizarDependente(
+            Dependente dependente,
+            DependenteColaboradorRequest request,
+            String cpf
+    ) {
+        validarElegibilidadeSalarioFamilia(request.dataNascimento(), request.elegivelSalarioFamilia());
+        dependente.setNomeCompleto(request.nomeCompleto().trim());
+        dependente.setCpf(cpf);
+        dependente.setDataNascimento(request.dataNascimento());
+        dependente.setGrauParentesco(request.grauParentesco());
+        dependente.setIncideIrrf(request.incideIrrf());
+        dependente.setElegivelSalarioFamilia(request.elegivelSalarioFamilia());
+        dependente.setStatus(StatusDependente.ATIVO);
+    }
+
+    private void validarElegibilidadeSalarioFamilia(LocalDate dataNascimento, Boolean elegivelSalarioFamilia) {
+        if (Boolean.TRUE.equals(elegivelSalarioFamilia)
+                && !dataNascimento.plusYears(15).isAfter(LocalDate.now(clock))) {
+            throw new DependenteInvalidoException(
+                    "A elegibilidade ao salário-família por idade é permitida somente até 14 anos."
+            );
+        }
+    }
+
+    private DependenteColaboradorResponse paraDependenteResponse(Dependente dependente) {
+        return new DependenteColaboradorResponse(
+                dependente.getId(),
+                dependente.getNomeCompleto(),
+                dependente.getCpf(),
+                dependente.getDataNascimento(),
+                java.time.Period.between(dependente.getDataNascimento(), LocalDate.now(clock)).getYears(),
+                dependente.getGrauParentesco(),
+                dependente.getIncideIrrf(),
+                dependente.getElegivelSalarioFamilia()
+        );
     }
 
     private ContratoTrabalho contratoAtivo(Long colaboradorId) {
@@ -275,8 +402,8 @@ public class GestaoColaboradorService {
             return true;
         }
         return colaborador.getNomeCompleto().toLowerCase(Locale.ROOT).contains(termo)
-                || (colaborador.getEmailCorporativo() != null
-                        && colaborador.getEmailCorporativo().toLowerCase(Locale.ROOT).contains(termo))
+                || (colaborador.getEmailPessoal() != null
+                        && colaborador.getEmailPessoal().toLowerCase(Locale.ROOT).contains(termo))
                 || (contrato.getMatricula() != null && contrato.getMatricula().toLowerCase(Locale.ROOT).contains(termo));
     }
 
@@ -285,7 +412,7 @@ public class GestaoColaboradorService {
                 colaborador.getId(),
                 colaborador.getNomeCompleto(),
                 mascararCpf(colaborador.getCpf()),
-                colaborador.getEmailCorporativo(),
+                colaborador.getEmailPessoal(),
                 contrato.getMatricula(),
                 contrato.getCargo().getTitulo(),
                 contrato.getDepartamento().getNomeDepartamento()
@@ -300,6 +427,9 @@ public class GestaoColaboradorService {
                 colaborador.getDataNascimento(),
                 colaborador.getSexo(),
                 colaborador.getEstadoCivil(),
+                colaborador.getRg(),
+                colaborador.getEmailPessoal(),
+                colaborador.getTelefone(),
                 colaborador.getCep(),
                 colaborador.getLogradouro(),
                 colaborador.getNumero(),
@@ -307,7 +437,6 @@ public class GestaoColaboradorService {
                 colaborador.getBairro(),
                 colaborador.getCidade(),
                 colaborador.getUf(),
-                colaborador.getEmailCorporativo(),
                 paraContratoAtivo(contrato)
         );
     }
@@ -466,6 +595,9 @@ public class GestaoColaboradorService {
                 colaborador.getNomeCompleto(),
                 colaborador.getSexo(),
                 colaborador.getEstadoCivil(),
+                colaborador.getRg(),
+                colaborador.getEmailPessoal(),
+                colaborador.getTelefone(),
                 colaborador.getCep(),
                 colaborador.getLogradouro(),
                 colaborador.getNumero(),
@@ -481,6 +613,9 @@ public class GestaoColaboradorService {
                 request.nomeCompleto().trim(),
                 request.sexo(),
                 request.estadoCivil(),
+                normalizarOpcional(request.rg()),
+                normalizarEmailPessoal(request.emailPessoal()),
+                normalizarOpcional(request.telefone()),
                 DocumentoNormalizador.apenasDigitos(request.cep()),
                 request.logradouro().trim(),
                 request.numero().trim(),
@@ -529,6 +664,9 @@ public class GestaoColaboradorService {
                 novosDados.estadoCivil().name(),
                 valoresAnteriores
         );
+        adicionarSeAlterado(campos, "rg", anterior.rg(), novosDados.rg(), valoresAnteriores);
+        adicionarSeAlterado(campos, "emailPessoal", anterior.emailPessoal(), novosDados.emailPessoal(), valoresAnteriores);
+        adicionarSeAlterado(campos, "telefone", anterior.telefone(), novosDados.telefone(), valoresAnteriores);
         adicionarSeAlterado(campos, "cep", anterior.cep(), novosDados.cep(), valoresAnteriores);
         adicionarSeAlterado(campos, "logradouro", anterior.logradouro(), novosDados.logradouro(), valoresAnteriores);
         adicionarSeAlterado(campos, "numero", anterior.numero(), novosDados.numero(), valoresAnteriores);
@@ -593,15 +731,32 @@ public class GestaoColaboradorService {
         return "***.***.***-" + cpf.substring(Math.max(0, cpf.length() - 2));
     }
 
-    private void registrarCompensacaoDoNome(Long colaboradorId, String nomeAnterior) {
+    private void validarEmailPessoalDisponivel(String emailPessoal, Long colaboradorId) {
+        if (colaboradorRepository.existsByEmailPessoalAndIdNot(emailPessoal, colaboradorId)) {
+            throw new EmailPessoalJaCadastradoException();
+        }
+    }
+
+    private String normalizarEmailPessoal(String value) {
+        return value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private void registrarCompensacaoDoPerfil(Long colaboradorId, String nomeAnterior, String emailPessoalAnterior) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
                 if (status != TransactionSynchronization.STATUS_COMMITTED) {
                     try {
-                        identityProvisioningService.atualizarNomeFuncionario(colaboradorId, nomeAnterior);
-                    } catch (RuntimeException ignored) {
-                        // A compensação externa não pode mascarar o rollback local.
+                        identityProvisioningService.atualizarPerfilFuncionario(
+                                colaboradorId,
+                                nomeAnterior,
+                                emailPessoalAnterior
+                        );
+                    } catch (RuntimeException exception) {
+                        LOGGER.error(
+                                "Não foi possível compensar a atualização do perfil no Keycloak ({})",
+                                exception.getClass().getSimpleName()
+                        );
                     }
                 }
             }
@@ -612,6 +767,9 @@ public class GestaoColaboradorService {
             String nomeCompleto,
             Sexo sexo,
             EstadoCivil estadoCivil,
+            String rg,
+            String emailPessoal,
+            String telefone,
             String cep,
             String logradouro,
             String numero,

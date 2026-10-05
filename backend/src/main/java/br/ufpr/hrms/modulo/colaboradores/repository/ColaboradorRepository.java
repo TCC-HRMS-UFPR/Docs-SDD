@@ -14,7 +14,7 @@ public interface ColaboradorRepository extends JpaRepository<Colaborador, Long> 
 
     boolean existsByCpfAndStatusNot(String cpf, StatusColaborador status);
 
-    boolean existsByEmailCorporativoAndIdNot(String emailCorporativo, Long id);
+    boolean existsByEmailPessoalAndIdNot(String emailPessoal, Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select colaborador from Colaborador colaborador where colaborador.id = :id")

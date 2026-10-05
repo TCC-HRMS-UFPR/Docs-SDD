@@ -245,29 +245,6 @@
                 }
               </div>
 
-              <div>
-                <label
-                  class="mb-2 block text-sm font-semibold text-volsung-ink"
-                  for="emailCorporativo"
-                >
-                  E-mail corporativo
-                </label>
-                <input
-                  id="emailCorporativo"
-                  class="w-full"
-                  [class.p-invalid]="campoInvalido('emailCorporativo')"
-                  formControlName="emailCorporativo"
-                  autocomplete="email"
-                  type="email"
-                  pInputText
-                />
-                @if (campoInvalido('emailCorporativo')) {
-                  <small class="mt-1 block text-sm text-red-600"
-                    >Informe um e-mail corporativo válido.</small
-                  >
-                }
-              </div>
-
               <label class="flex items-center gap-2 text-sm text-volsung-ink md:col-span-2">
                 <input formControlName="clausulaAssecuratoria" type="checkbox" />
                 O contrato contém cláusula assecuratória.

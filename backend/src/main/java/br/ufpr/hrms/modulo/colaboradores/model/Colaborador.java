@@ -27,8 +27,8 @@ import lombok.NoArgsConstructor;
                         columnNames = "cpf"
                 ),
                 @jakarta.persistence.UniqueConstraint(
-                        name = "uk_colaboradores_email_corporativo",
-                        columnNames = "email_corporativo"
+                        name = "uk_colaboradores_email_pessoal",
+                        columnNames = "email_pessoal"
                 )
         }
 )
@@ -76,8 +76,14 @@ public class Colaborador {
     @Column(nullable = false, length = 2)
     private String uf;
 
-    @Column(name = "email_corporativo", length = 254)
-    private String emailCorporativo;
+    @Column(length = 20)
+    private String rg;
+
+    @Column(name = "email_pessoal", length = 254)
+    private String emailPessoal;
+
+    @Column(length = 20)
+    private String telefone;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
@@ -103,6 +109,42 @@ public class Colaborador {
             String cidade,
             String uf
     ) {
+        this(
+                nomeCompleto,
+                cpf,
+                dataNascimento,
+                sexo,
+                estadoCivil,
+                cep,
+                logradouro,
+                numero,
+                complemento,
+                bairro,
+                cidade,
+                uf,
+                null,
+                null,
+                null
+        );
+    }
+
+    public Colaborador(
+            String nomeCompleto,
+            String cpf,
+            LocalDate dataNascimento,
+            Sexo sexo,
+            EstadoCivil estadoCivil,
+            String cep,
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String uf,
+            String rg,
+            String emailPessoal,
+            String telefone
+    ) {
         this.nomeCompleto = nomeCompleto;
         this.cpf = cpf;
         this.dataNascimento = dataNascimento;
@@ -115,6 +157,9 @@ public class Colaborador {
         this.bairro = bairro;
         this.cidade = cidade;
         this.uf = uf;
+        this.rg = rg;
+        this.emailPessoal = emailPessoal;
+        this.telefone = telefone;
         this.status = StatusColaborador.ADMISSAO_EM_ANDAMENTO;
     }
 
@@ -126,14 +171,6 @@ public class Colaborador {
         this.status = StatusColaborador.ATIVO;
     }
 
-    public void definirEmailCorporativo(String emailCorporativo) {
-        this.emailCorporativo = emailCorporativo;
-    }
-
-    /**
-     * Atualiza os dados civis e de endereço sem permitir a troca do CPF, que é
-     * a chave de identificação do colaborador no ciclo de admissão.
-     */
     public void atualizarDadosPessoais(
             String nomeCompleto,
             LocalDate dataNascimento,
@@ -147,6 +184,40 @@ public class Colaborador {
             String cidade,
             String uf
     ) {
+        atualizarDadosPessoais(
+                nomeCompleto,
+                dataNascimento,
+                sexo,
+                estadoCivil,
+                cep,
+                logradouro,
+                numero,
+                complemento,
+                bairro,
+                cidade,
+                uf,
+                this.rg,
+                this.emailPessoal,
+                this.telefone
+        );
+    }
+
+    public void atualizarDadosPessoais(
+            String nomeCompleto,
+            LocalDate dataNascimento,
+            Sexo sexo,
+            EstadoCivil estadoCivil,
+            String cep,
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String uf,
+            String rg,
+            String emailPessoal,
+            String telefone
+    ) {
         this.nomeCompleto = nomeCompleto;
         this.dataNascimento = dataNascimento;
         this.sexo = sexo;
@@ -158,6 +229,9 @@ public class Colaborador {
         this.bairro = bairro;
         this.cidade = cidade;
         this.uf = uf;
+        this.rg = rg;
+        this.emailPessoal = emailPessoal;
+        this.telefone = telefone;
     }
 
     public void reiniciarAdmissao(
@@ -186,7 +260,41 @@ public class Colaborador {
                 cidade,
                 uf
         );
-        this.emailCorporativo = null;
+        this.status = StatusColaborador.ADMISSAO_EM_ANDAMENTO;
+    }
+
+    public void reiniciarAdmissao(
+            String nomeCompleto,
+            LocalDate dataNascimento,
+            Sexo sexo,
+            EstadoCivil estadoCivil,
+            String cep,
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String uf,
+            String rg,
+            String emailPessoal,
+            String telefone
+    ) {
+        atualizarDadosPessoais(
+                nomeCompleto,
+                dataNascimento,
+                sexo,
+                estadoCivil,
+                cep,
+                logradouro,
+                numero,
+                complemento,
+                bairro,
+                cidade,
+                uf,
+                rg,
+                emailPessoal,
+                telefone
+        );
         this.status = StatusColaborador.ADMISSAO_EM_ANDAMENTO;
     }
 }

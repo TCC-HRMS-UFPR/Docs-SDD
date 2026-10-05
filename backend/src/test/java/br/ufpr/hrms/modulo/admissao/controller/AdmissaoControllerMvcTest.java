@@ -222,23 +222,22 @@ class AdmissaoControllerMvcTest {
     }
 
     @Test
-    void rejectsAContractWithoutValidCorporateEmailBeforeCallingTheService() throws Exception {
-        mockMvc.perform(put("/api/admissoes/7/contrato")
+    void rejectsAnAdmissionWithoutValidPersonalEmailBeforeCallingTheService() throws Exception {
+        mockMvc.perform(post("/api/admissoes")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(validContractPayload().replace("maria.souza@asgard-cloud.net", "email-invalido")))
+                        .content(validPayload("111.444.777-35").replace("maria.souza@example.com", "email-invalido")))
                 .andExpect(status().isBadRequest());
 
-        verify(admissaoService, never()).atualizarContrato(org.mockito.ArgumentMatchers.anyLong(), any());
+        verify(admissaoService, never()).iniciar(any());
     }
 
     @Test
-    void finalizationReturnsTheTemporaryPasswordWithoutCachePermission() throws Exception {
+    void finalizationConfirmsAccessInstructionsWithoutExposingTheTemporaryPassword() throws Exception {
         when(admissaoService.efetivar(7L)).thenReturn(new AdmissaoEfetivadaResponse(
                 7L,
                 StatusColaborador.ATIVO,
                 12L,
-                "MAT-00000012",
-                "SenhaTemporaria!2"
+                "MAT-00000012"
         ));
 
         mockMvc.perform(post("/api/admissoes/7/efetivacao"))
@@ -246,7 +245,7 @@ class AdmissaoControllerMvcTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .string("Cache-Control", "no-store, private"))
                 .andExpect(jsonPath("$.matricula").value("MAT-00000012"))
-                .andExpect(jsonPath("$.senhaInicialTemporaria").value("SenhaTemporaria!2"));
+                .andExpect(jsonPath("$.senhaInicialTemporaria").doesNotExist());
     }
 
     private String validPayload(String cpf) {
@@ -263,7 +262,8 @@ class AdmissaoControllerMvcTest {
                   "complemento": null,
                   "bairro": "Sé",
                   "cidade": "São Paulo",
-                  "uf": "SP"
+                  "uf": "SP",
+                  "emailPessoal": "maria.souza@example.com"
                 }
                 """.formatted(cpf);
     }
@@ -279,8 +279,7 @@ class AdmissaoControllerMvcTest {
                   "dataTerminoPrevista": null,
                   "remuneracaoAtual": 3500.00,
                   "clausulaAssecuratoria": false,
-                  "rubricaIds": [],
-                  "emailCorporativo": "maria.souza@asgard-cloud.net"
+                  "rubricaIds": []
                 }
                 """;
     }

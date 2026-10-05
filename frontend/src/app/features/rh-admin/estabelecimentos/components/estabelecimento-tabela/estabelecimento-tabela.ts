@@ -14,8 +14,6 @@ export class EstabelecimentoTabelaComponent {
   readonly registros = input.required<EstabelecimentoLinha[]>();
   readonly carregando = input(false);
   readonly editar = output<EstabelecimentoLinha>();
-  readonly excluir = output<EstabelecimentoLinha>();
-
   cnpjFormatado(cnpj: string): string {
     return formatarCnpj(cnpj);
   }

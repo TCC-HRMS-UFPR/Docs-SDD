@@ -24,7 +24,10 @@ describe('AdmissaoDadosPessoaisComponent', () => {
         provideHttpClientTesting(),
         providePrimeNG({ theme: { preset: Aura } }),
         provideRouter([{ path: 'dashboard', component: DashboardStubComponent }]),
-        { provide: AuthService, useValue: { role$: of(''), perfisEfetivos$: of([]), logout: vi.fn() } },
+        {
+          provide: AuthService,
+          useValue: { role$: of(''), perfisEfetivos$: of([]), logout: vi.fn() },
+        },
       ],
     }).compileComponents();
 
@@ -72,6 +75,24 @@ describe('AdmissaoDadosPessoaisComponent', () => {
     expect(component.podeAvancarParaDependentes()).toBe(false);
   });
 
+  it('marks only the personal e-mail when the API reports an e-mail conflict', () => {
+    prepararCpfDisponivel(component, httpTesting);
+
+    component.enviar();
+    httpTesting.expectOne('/api/admissoes').flush(
+      {
+        title: 'E-mail pessoal já cadastrado',
+        detail: 'Este e-mail pessoal já está cadastrado no sistema.',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+
+    expect(component.form.controls.emailPessoal.errors?.['emailPessoalJaCadastrado']).toBe(true);
+    expect(component.form.controls.cpf.errors?.['cpfCadastrado']).toBeUndefined();
+    expect(component.estadoCpf()).toBe('disponivel');
+    expect(component.erroEnvio()).toBe('Este e-mail pessoal já está cadastrado no sistema.');
+  });
+
   it('keeps the form available for correction when creation fails', () => {
     prepararCpfDisponivel(component, httpTesting);
 
@@ -117,6 +138,25 @@ describe('AdmissaoDadosPessoaisComponent', () => {
 
     expect(component.estadoCpf()).toBe('disponivel');
     expect(component.form.controls.cpf.errors?.['cpfCadastrado']).toBeUndefined();
+  });
+
+  it('locks the address supplied by a complete ViaCEP response until the CEP changes', () => {
+    vi.useFakeTimers();
+    component.form.controls.cep.setValue('01001-000');
+    vi.advanceTimersByTime(250);
+    const request = httpTesting.expectOne('https://viacep.com.br/ws/01001000/json/');
+    request.flush({
+      logradouro: 'Praça da Sé',
+      bairro: 'Sé',
+      localidade: 'São Paulo',
+      uf: 'SP',
+    });
+
+    expect(component.form.controls.logradouro.disabled).toBe(true);
+    expect(component.form.controls.bairro.disabled).toBe(true);
+    expect(component.form.controls.cidade.disabled).toBe(true);
+    expect(component.form.controls.uf.disabled).toBe(true);
+    vi.useRealTimers();
   });
 
   it('submits the validated form once and advances to dependents after persistence', () => {
@@ -202,6 +242,9 @@ function preencherFormularioValido(component: AdmissaoDadosPessoaisComponent): v
       dataNascimento: '1995-06-15',
       sexo: 'FEMININO',
       estadoCivil: 'SOLTEIRO',
+      rg: '',
+      emailPessoal: 'maria.souza@example.com',
+      telefone: '',
       cep: '01001-000',
       logradouro: 'Praça da Sé',
       numero: '100',

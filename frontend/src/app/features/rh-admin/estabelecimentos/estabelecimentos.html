@@ -35,7 +35,6 @@
       [registros]="linhas()"
       [carregando]="carregando()"
       (editar)="abrirEdicao($event)"
-      (excluir)="solicitarExclusao($event)"
     />
   </section>
 
@@ -46,14 +45,5 @@
     [empresas]="empresas()"
     (salvar)="aoSalvar($event)"
     (cancelar)="formAberto.set(false)"
-  />
-
-  <app-confirmacao-exclusao
-    [visivel]="excluindoAlvo() !== null"
-    [excluindo]="excluindo()"
-    titulo="Excluir Estabelecimento?"
-    [mensagem]="textoConfirmacaoExclusao()"
-    (confirmar)="confirmarExclusao()"
-    (cancelar)="excluindoAlvo.set(null)"
   />
 </div>

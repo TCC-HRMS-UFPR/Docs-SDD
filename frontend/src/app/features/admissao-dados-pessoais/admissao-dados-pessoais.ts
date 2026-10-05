@@ -29,6 +29,8 @@ import { SidebarComponent } from '../../layout/sidebar/sidebar';
 type EstadoCpf = 'inicial' | 'consultando' | 'disponivel' | 'cadastrado';
 type EstadoCep = 'inicial' | 'consultando' | 'encontrado' | 'manual';
 
+const CAMPOS_ENDERECO_AUTOMATICO = ['logradouro', 'bairro', 'cidade', 'uf'] as const;
+
 interface Opcao<T extends string> {
   label: string;
   value: T;
@@ -106,6 +108,13 @@ export class AdmissaoDadosPessoaisComponent {
     dataNascimento: this.formBuilder.control('', [Validators.required, pastDateValidator()]),
     sexo: this.formBuilder.control<Sexo | ''>('', Validators.required),
     estadoCivil: this.formBuilder.control<EstadoCivil | ''>('', Validators.required),
+    rg: this.formBuilder.control('', Validators.maxLength(20)),
+    emailPessoal: this.formBuilder.control('', [
+      Validators.required,
+      Validators.email,
+      Validators.maxLength(254),
+    ]),
+    telefone: this.formBuilder.control('', Validators.maxLength(20)),
     cep: this.formBuilder.control('', [Validators.required, Validators.pattern(/^\d{5}-?\d{3}$/)]),
     logradouro: this.formBuilder.control('', [Validators.required, Validators.maxLength(160)]),
     numero: this.formBuilder.control('', [Validators.required, Validators.maxLength(20)]),
@@ -121,6 +130,7 @@ export class AdmissaoDadosPessoaisComponent {
   readonly cancelando = signal(false);
   readonly cancelarVisivel = signal(false);
   readonly erroEnvio = signal('');
+  readonly mensagemCep = signal('');
   readonly admissaoCriada = signal<number | null>(null);
   readonly admissaoExistente = signal(false);
   readonly carregandoAdmissao = signal(false);
@@ -148,6 +158,7 @@ export class AdmissaoDadosPessoaisComponent {
           this.form.controls.cep.setValue(formatted, { emitEvent: false });
         }
 
+        this.habilitarCamposEnderecoAutomatico();
         this.consultarCep(digitsOnly(formatted));
       });
 
@@ -246,7 +257,6 @@ export class AdmissaoDadosPessoaisComponent {
 
   private finalizarCancelamentoLocal(): void {
     this.form.reset();
-    this.liberarEndereco();
     this.admissaoCriada.set(null);
     this.cancelarVisivel.set(false);
     this.router.navigate(['/dashboard']);
@@ -297,8 +307,17 @@ export class AdmissaoDadosPessoaisComponent {
           this.admissaoCriada.set(id);
           this.router.navigate(['/rh/admissoes', id, 'dependentes']);
         },
-        error: (error: { status?: number; error?: { detail?: string } }) => {
+        error: (error: { status?: number; error?: { title?: string; detail?: string } }) => {
           this.salvando.set(false);
+
+          if (error.status === 409 && error.error?.title === 'E-mail pessoal já cadastrado') {
+            this.form.controls.emailPessoal.setErrors({
+              ...this.form.controls.emailPessoal.errors,
+              emailPessoalJaCadastrado: true,
+            });
+            this.erroEnvio.set('Este e-mail pessoal já está cadastrado no sistema.');
+            return;
+          }
 
           if (error.status === 409) {
             this.form.controls.cpf.setErrors({
@@ -321,11 +340,12 @@ export class AdmissaoDadosPessoaisComponent {
   private consultarCep(cep: string): void {
     if (cep.length !== 8) {
       this.estadoCep.set('inicial');
-      this.liberarEndereco();
+      this.mensagemCep.set('');
       return;
     }
 
     this.estadoCep.set('consultando');
+    this.mensagemCep.set('');
     this.viaCep
       .buscar(cep)
       .pipe(take(1))
@@ -342,18 +362,38 @@ export class AdmissaoDadosPessoaisComponent {
             !endereco.cidade ||
             !endereco.uf
           ) {
+            this.form.patchValue({
+              ...(endereco?.logradouro ? { logradouro: endereco.logradouro } : {}),
+              ...(endereco?.bairro ? { bairro: endereco.bairro } : {}),
+              ...(endereco?.cidade ? { cidade: endereco.cidade } : {}),
+              ...(endereco?.uf ? { uf: endereco.uf } : {}),
+            });
             this.estadoCep.set('manual');
-            this.liberarEndereco();
+            this.mensagemCep.set(
+              'CEP não possui endereço completo. Preencha os campos restantes manualmente.',
+            );
             return;
           }
 
-          this.form.patchValue(endereco);
-          this.bloquearEndereco();
+          this.form.patchValue({
+            ...(endereco.logradouro ? { logradouro: endereco.logradouro } : {}),
+            ...(endereco.bairro ? { bairro: endereco.bairro } : {}),
+            cidade: endereco.cidade,
+            uf: endereco.uf,
+          });
+          this.desabilitarCamposEnderecoAutomatico();
           this.estadoCep.set('encontrado');
+          this.mensagemCep.set(
+            'Endereço preenchido pelo CEP. Altere o CEP para consultar outro endereço.',
+          );
         },
-        error: () => {
+        error: (error: { name?: string }) => {
           this.estadoCep.set('manual');
-          this.liberarEndereco();
+          this.mensagemCep.set(
+            error.name === 'TimeoutError'
+              ? 'A consulta de CEP demorou demais. Preencha o endereço manualmente.'
+              : 'Não foi possível consultar o CEP agora. Preencha o endereço manualmente.',
+          );
         },
       });
   }
@@ -378,6 +418,9 @@ export class AdmissaoDadosPessoaisComponent {
               dataNascimento: admissao.dataNascimento,
               sexo: admissao.sexo,
               estadoCivil: admissao.estadoCivil,
+              rg: admissao.rg ?? '',
+              emailPessoal: admissao.emailPessoal ?? '',
+              telefone: admissao.telefone ?? '',
               cep: formatCep(admissao.cep),
               logradouro: admissao.logradouro,
               numero: admissao.numero,
@@ -424,6 +467,9 @@ export class AdmissaoDadosPessoaisComponent {
       bairro: dados.bairro.trim(),
       cidade: dados.cidade.trim(),
       uf: dados.uf,
+      rg: dados.rg.trim() || null,
+      emailPessoal: dados.emailPessoal.trim(),
+      telefone: dados.telefone.trim() || null,
     };
   }
 
@@ -432,18 +478,16 @@ export class AdmissaoDadosPessoaisComponent {
     return dados;
   }
 
-  private bloquearEndereco(): void {
-    this.form.controls.logradouro.disable({ emitEvent: false });
-    this.form.controls.bairro.disable({ emitEvent: false });
-    this.form.controls.cidade.disable({ emitEvent: false });
-    this.form.controls.uf.disable({ emitEvent: false });
+  private habilitarCamposEnderecoAutomatico(): void {
+    CAMPOS_ENDERECO_AUTOMATICO.forEach((campo) =>
+      this.form.controls[campo].enable({ emitEvent: false }),
+    );
   }
 
-  private liberarEndereco(): void {
-    this.form.controls.logradouro.enable({ emitEvent: false });
-    this.form.controls.bairro.enable({ emitEvent: false });
-    this.form.controls.cidade.enable({ emitEvent: false });
-    this.form.controls.uf.enable({ emitEvent: false });
+  private desabilitarCamposEnderecoAutomatico(): void {
+    CAMPOS_ENDERECO_AUTOMATICO.forEach((campo) =>
+      this.form.controls[campo].disable({ emitEvent: false }),
+    );
   }
 
   private clearCpfCadastradoError(): void {

@@ -11,6 +11,9 @@ public record ColaboradorAtivoDetalheResponse(
         LocalDate dataNascimento,
         Sexo sexo,
         EstadoCivil estadoCivil,
+        String rg,
+        String emailPessoal,
+        String telefone,
         String cep,
         String logradouro,
         String numero,
@@ -18,7 +21,42 @@ public record ColaboradorAtivoDetalheResponse(
         String bairro,
         String cidade,
         String uf,
-        String emailCorporativo,
         ContratoAtivoResponse contrato
 ) {
+    public ColaboradorAtivoDetalheResponse(
+            Long id,
+            String nomeCompleto,
+            String cpf,
+            LocalDate dataNascimento,
+            Sexo sexo,
+            EstadoCivil estadoCivil,
+            String cep,
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String uf,
+            ContratoAtivoResponse contrato
+    ) {
+        this(
+                id,
+                nomeCompleto,
+                cpf,
+                dataNascimento,
+                sexo,
+                estadoCivil,
+                null,
+                null,
+                null,
+                cep,
+                logradouro,
+                numero,
+                complemento,
+                bairro,
+                cidade,
+                uf,
+                contrato
+        );
+    }
 }

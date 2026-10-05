@@ -1,6 +1,6 @@
 package br.ufpr.hrms.modulo.admissao.identidade;
 
-import br.ufpr.hrms.modulo.admissao.exception.EmailCorporativoJaCadastradoException;
+import br.ufpr.hrms.modulo.admissao.exception.EmailPessoalJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.exception.ProvisionamentoIdentidadeException;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.net.URI;
@@ -8,6 +8,8 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
@@ -24,6 +26,7 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
     private static final String PERFIL_INICIAL = "FUNCIONARIO";
     private static final String ALFABETO_SENHA = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%*-_";
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Logger LOGGER = LoggerFactory.getLogger(KeycloakAdminIdentityProvisioningService.class);
 
     private final RestClient restClient;
     private final String realm;
@@ -43,7 +46,7 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
     }
 
     @Override
-    public IdentidadeProvisionada provisionarFuncionario(Long colaboradorId, String nomeCompleto, String emailCorporativo) {
+    public IdentidadeProvisionada provisionarFuncionario(Long colaboradorId, String nomeCompleto, String emailPessoal) {
         validarConfiguracao();
         String token = null;
         String identidadeId = null;
@@ -55,7 +58,7 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
                     .uri("/admin/realms/{realm}/users", realm)
                     .headers(headers -> headers.setBearerAuth(tokenDeAcesso))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(usuario(colaboradorId, nomeCompleto, emailCorporativo))
+                    .body(usuario(colaboradorId, nomeCompleto, emailPessoal))
                     .retrieve()
                     .toBodilessEntity();
 
@@ -65,22 +68,16 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
             associarPerfilInicial(tokenDeAcesso, identidadeId);
             return new IdentidadeProvisionada(identidadeId, senhaTemporaria);
         } catch (RestClientResponseException exception) {
-            if (token != null && identidadeId != null) {
-                removerComToken(token, identidadeId);
-            }
+            compensarCriacao(token, identidadeId);
             if (exception.getStatusCode().value() == 409) {
-                throw new EmailCorporativoJaCadastradoException();
+                throw new EmailPessoalJaCadastradoException();
             }
             throw new ProvisionamentoIdentidadeException();
-        } catch (ProvisionamentoIdentidadeException | EmailCorporativoJaCadastradoException exception) {
-            if (token != null && identidadeId != null) {
-                removerComToken(token, identidadeId);
-            }
+        } catch (ProvisionamentoIdentidadeException | EmailPessoalJaCadastradoException exception) {
+            compensarCriacao(token, identidadeId);
             throw exception;
         } catch (RuntimeException exception) {
-            if (token != null && identidadeId != null) {
-                removerComToken(token, identidadeId);
-            }
+            compensarCriacao(token, identidadeId);
             throw new ProvisionamentoIdentidadeException();
         }
     }
@@ -92,13 +89,13 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
         }
         try {
             removerComToken(obterToken().accessToken(), identidadeId);
-        } catch (RuntimeException ignored) {
-            // A compensação não pode expor detalhes do diretório ou interromper o rollback local.
+        } catch (RuntimeException exception) {
+            throw new ProvisionamentoIdentidadeException();
         }
     }
 
     @Override
-    public void atualizarNomeFuncionario(Long colaboradorId, String nomeCompleto) {
+    public void atualizarPerfilFuncionario(Long colaboradorId, String nomeCompleto, String emailPessoal) {
         validarConfiguracao();
         try {
             String token = obterToken().accessToken();
@@ -112,7 +109,7 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
                             "username", usuario.username(),
                             "firstName", nome.primeiroNome(),
                             "lastName", nome.sobrenome(),
-                            "email", usuario.email(),
+                            "email", emailPessoal,
                             "enabled", Boolean.TRUE.equals(usuario.enabled())
                     ))
                     .retrieve()
@@ -187,6 +184,21 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
                 .toBodilessEntity();
     }
 
+    private void compensarCriacao(String token, String identidadeId) {
+        if (token == null || identidadeId == null) {
+            return;
+        }
+        try {
+            removerComToken(token, identidadeId);
+        } catch (RuntimeException exception) {
+            // Não há PII nem segredos no log; viabiliza a reconciliação operacional da falha.
+            LOGGER.error(
+                    "Não foi possível desfazer a criação de identidade no Keycloak ({})",
+                    exception.getClass().getSimpleName()
+            );
+        }
+    }
+
     private UsuarioKeycloak buscarUsuarioPorColaborador(String token, Long colaboradorId) {
         List<UsuarioKeycloak> usuarios = restClient.get()
                 .uri(uriBuilder -> uriBuilder
@@ -208,13 +220,13 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
         return usuario;
     }
 
-    private Map<String, Object> usuario(Long colaboradorId, String nomeCompleto, String emailCorporativo) {
+    private Map<String, Object> usuario(Long colaboradorId, String nomeCompleto, String emailPessoal) {
         NomeKeycloak nome = separarNome(nomeCompleto);
         return Map.of(
                 "username", "colaborador-" + colaboradorId,
                 "firstName", nome.primeiroNome(),
                 "lastName", nome.sobrenome(),
-                "email", emailCorporativo,
+                "email", emailPessoal,
                 "enabled", true,
                 "emailVerified", false
         );

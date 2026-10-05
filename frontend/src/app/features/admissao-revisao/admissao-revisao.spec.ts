@@ -43,7 +43,7 @@ describe('AdmissaoRevisaoComponent', () => {
     httpTesting.verify();
   });
 
-  it('efetiva uma única vez e mantém a senha inicial apenas no estado do componente', () => {
+  it('efetiva uma única vez sem receber a senha temporária na interface', () => {
     carregarRevisao(httpTesting);
 
     component.efetivar();
@@ -56,7 +56,6 @@ describe('AdmissaoRevisaoComponent', () => {
       status: 'ATIVO',
       contratoId: 12,
       matricula: 'MAT-00000012',
-      senhaInicialTemporaria: 'senha-apenas-uma-vez',
     });
 
     expect(component.efetivada()).toEqual({
@@ -64,7 +63,6 @@ describe('AdmissaoRevisaoComponent', () => {
       status: 'ATIVO',
       contratoId: 12,
       matricula: 'MAT-00000012',
-      senhaInicialTemporaria: 'senha-apenas-uma-vez',
     });
 
     component.efetivar();
@@ -88,7 +86,7 @@ function carregarRevisao(httpTesting: HttpTestingController): void {
     bairro: 'Sé',
     cidade: 'São Paulo',
     uf: 'SP',
-    emailCorporativo: 'maria.souza@asgard-cloud.net',
+    emailPessoal: 'maria.souza@example.com',
     dependentes: [],
     contrato: {
       id: 12,

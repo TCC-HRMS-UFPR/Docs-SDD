@@ -1,0 +1,106 @@
+:root {
+  --pf-v5-global--primary-color--100: #1e4fd8;
+  --pf-v5-global--primary-color--200: #193fae;
+  --pf-v5-global--link--Color: #1e4fd8;
+  --pf-v5-global--active-color--100: #1e4fd8;
+  --pf-v5-c-button--m-primary--BackgroundColor: #1e4fd8;
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: #193fae;
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: #193fae;
+  --pf-v5-c-nav__link--m-current--Color: #1e4fd8;
+  --pf-v5-c-nav__link--m-current--after--BorderColor: #1e4fd8;
+  --pf-v5-c-nav__link--hover--Color: #193fae;
+  --pf-v5-c-nav__link--focus--Color: #193fae;
+  color: #1f2937;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+html,
+body,
+#app {
+  min-width: 320px;
+  background:
+    radial-gradient(circle at 12% 8%, rgb(122 63 216 / 12%), transparent 28rem),
+    radial-gradient(circle at 88% 92%, rgb(30 79 216 / 12%), transparent 30rem),
+    #f8fafc;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+.pf-v5-c-masthead,
+.pf-v5-c-page__header {
+  border-bottom: 1px solid #dbe3ef;
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 0.35rem 1.2rem rgb(31 41 55 / 7%);
+}
+
+.pf-v5-c-masthead {
+  --pf-v5-c-masthead--BackgroundColor: #fff;
+}
+
+.pf-v5-c-brand {
+  max-height: 2.1rem;
+  padding: 0.15rem;
+  border-radius: 0.7rem;
+  background: #fff;
+  box-shadow: 0 0.25rem 0.75rem rgb(30 79 216 / 16%);
+}
+
+.pf-v5-c-page__main {
+  background: transparent;
+}
+
+.pf-v5-c-page__main-section,
+.pf-v5-c-page__sidebar {
+  background: transparent;
+}
+
+.pf-v5-c-card {
+  border: 1px solid #dbe3ef;
+  border-radius: 1rem;
+  box-shadow: 0 0.8rem 2rem rgb(31 41 55 / 8%);
+}
+
+.pf-v5-c-button.pf-m-primary {
+  border-radius: 0.6rem;
+  font-weight: 700;
+}
+
+.pf-v5-c-button:focus-visible,
+.pf-v5-c-nav__link:focus-visible,
+.pf-v5-c-menu-toggle:focus-visible,
+a:focus-visible {
+  outline: 3px solid rgb(30 79 216 / 28%);
+  outline-offset: 2px;
+}
+
+.pf-v5-c-page__sidebar {
+  border-right: 1px solid #dbe3ef;
+}
+
+.pf-v5-c-nav__link {
+  border-radius: 0.55rem;
+  font-weight: 600;
+}
+
+.pf-v5-c-alert {
+  border-radius: 0.75rem;
+}
+
+html.pf-v5-theme-dark,
+html.pf-v5-theme-dark body,
+html.pf-v5-theme-dark #app {
+  background:
+    radial-gradient(circle at 12% 8%, rgb(122 63 216 / 20%), transparent 28rem),
+    radial-gradient(circle at 88% 92%, rgb(30 79 216 / 20%), transparent 30rem),
+    #111827;
+}
+
+html.pf-v5-theme-dark .pf-v5-c-masthead,
+html.pf-v5-theme-dark .pf-v5-c-page__header {
+  border-bottom-color: #334155;
+  background: rgb(17 24 39 / 94%);
+}
+
+html.pf-v5-theme-dark .pf-v5-c-card,
+html.pf-v5-theme-dark .pf-v5-c-page__sidebar {
+  border-color: #334155;
+}

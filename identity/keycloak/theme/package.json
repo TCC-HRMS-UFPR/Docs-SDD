@@ -11,28 +11,33 @@
     "test": "tsc --noEmit -p tsconfig.app.json"
   },
   "dependencies": {
-    "@angular/common": "21.2.23",
-    "@angular/compiler": "21.2.23",
-    "@angular/core": "21.2.23",
-    "@angular/forms": "21.2.23",
-    "@angular/platform-browser": "21.2.23",
+    "@angular/common": "21.2.24",
+    "@angular/compiler": "21.2.24",
+    "@angular/core": "21.2.24",
+    "@angular/forms": "21.2.24",
+    "@angular/platform-browser": "21.2.24",
     "@keycloakify/angular": "21.1.5",
     "keycloakify": "11.15.3",
     "rxjs": "7.8.2",
     "tslib": "2.8.1"
   },
   "devDependencies": {
-    "@analogjs/platform": "2.6.0",
-    "@analogjs/vite-plugin-angular": "2.6.0",
-    "@angular/build": "21.2.23",
-    "@angular/cli": "21.2.23",
-    "@angular/compiler-cli": "21.2.23",
+    "@analogjs/platform": "2.8.0",
+    "@analogjs/vite-plugin-angular": "2.8.0",
+    "@angular/build": "21.2.24",
+    "@angular/cli": "21.2.24",
+    "@angular/compiler-cli": "21.2.24",
     "@types/node": "24.10.1",
     "@tailwindcss/postcss": "4.1.12",
     "postcss": "8.5.28",
     "tailwindcss": "4.1.12",
     "typescript": "5.9.2",
     "vite": "8.0.16"
+  },
+  "overrides": {
+    "piscina": "5.3.2",
+    "http-cache-semantics": "4.3.0",
+    "serialize-javascript": "7.1.2"
   },
   "engines": {
     "node": ">=24.0.0"
