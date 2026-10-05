@@ -11,7 +11,6 @@ import { canMatchPerfis, guardDePerfis } from './core/guards/role-guard';
 import { OrganogramaComponent } from './features/funcionarios/organograma/organograma';
 import { EquipeComponent } from './features/funcionarios/equipe/equipe';
 import { FolhaPagamentoComponent } from './features/rh/folha-pagamento/folha-pagamento';
-import { CargosComponent } from './features/rh-admin/cargos/cargos';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
@@ -102,7 +101,16 @@ export const routes: Routes = [
         path: 'gestor-rh',
         canActivate: [guardDePerfis('GESTOR_RH')],
         children: [
-          { path: 'cargos', component: CargosComponent },
+          {
+            path: 'empresa',
+            loadComponent: () =>
+              import('./features/rh-admin/empresa/empresa').then((m) => m.EmpresaComponent),
+          },
+          {
+            path: 'cargos',
+            loadComponent: () =>
+              import('./features/rh-admin/cargos/cargos').then((m) => m.CargosComponent),
+          },
           {
             path: 'departamentos',
             loadComponent: () =>

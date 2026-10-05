@@ -15,7 +15,9 @@ import { AdmissaoDocumentosComponent } from './features/admissao-documentos/admi
 import { AdmissaoContratoComponent } from './features/admissao-contrato/admissao-contrato';
 import { AdmissaoRevisaoComponent } from './features/admissao-revisao/admissao-revisao';
 import { DepartamentosComponent } from './features/rh-admin/departamentos/departamentos';
+import { EmpresaComponent } from './features/rh-admin/empresa/empresa';
 import { EstabelecimentosComponent } from './features/rh-admin/estabelecimentos/estabelecimentos';
+import { CargosComponent } from './features/rh-admin/cargos/cargos';
 
 describe('rotas de admissão', () => {
   it('configura os passos posteriores como rotas lazy com os guards de admissão', async () => {
@@ -101,13 +103,17 @@ describe('rotas do Gestor de RH', () => {
     return painel?.children?.find((route) => route.path === 'gestor-rh');
   }
 
-  it('carrega os cadastros de departamentos e estabelecimentos sob demanda', async () => {
+  it('carrega os cadastros de gestão de RH sob demanda', async () => {
     const rotasAdministrativas = rotaGestorRh()?.children;
+    const rotaEmpresa = rotasAdministrativas?.find((route) => route.path === 'empresa');
+    const rotaCargos = rotasAdministrativas?.find((route) => route.path === 'cargos');
     const rotaDepartamentos = rotasAdministrativas?.find((route) => route.path === 'departamentos');
     const rotaEstabelecimentos = rotasAdministrativas?.find(
       (route) => route.path === 'estabelecimentos',
     );
 
+    expect(await rotaEmpresa?.loadComponent?.()).toBe(EmpresaComponent);
+    expect(await rotaCargos?.loadComponent?.()).toBe(CargosComponent);
     expect(await rotaDepartamentos?.loadComponent?.()).toBe(DepartamentosComponent);
     expect(await rotaEstabelecimentos?.loadComponent?.()).toBe(EstabelecimentosComponent);
   });

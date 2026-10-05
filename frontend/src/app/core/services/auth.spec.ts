@@ -12,6 +12,7 @@ describe('AuthService', () => {
     } as Record<string, { roles: string[] }>,
     login: vi.fn().mockResolvedValue(undefined),
     logout: vi.fn().mockResolvedValue(undefined),
+    accountManagement: vi.fn().mockResolvedValue(undefined),
   };
 
   let service: AuthService;
@@ -19,6 +20,7 @@ describe('AuthService', () => {
   beforeEach(() => {
     keycloak.login.mockClear();
     keycloak.logout.mockClear();
+    keycloak.accountManagement.mockClear();
     TestBed.configureTestingModule({
       providers: [{ provide: Keycloak, useValue: keycloak }],
     });
@@ -36,7 +38,15 @@ describe('AuthService', () => {
     await service.login();
     await service.logout();
 
-    expect(keycloak.login).toHaveBeenCalledWith({ redirectUri: `${window.location.origin}/dashboard` });
+    expect(keycloak.login).toHaveBeenCalledWith({
+      redirectUri: `${window.location.origin}/dashboard`,
+    });
     expect(keycloak.logout).toHaveBeenCalledWith({ redirectUri: `${window.location.origin}/` });
+  });
+
+  it('delegates the account console redirect to the Keycloak adapter', async () => {
+    await service.abrirCentralDaConta();
+
+    expect(keycloak.accountManagement).toHaveBeenCalledOnce();
   });
 });

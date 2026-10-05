@@ -59,13 +59,8 @@ export class AuthService {
     });
   }
 
-  abrirCentralDaConta(): void {
-    if (!this.keycloak.authServerUrl || !this.keycloak.realm) {
-      throw new Error('A central de conta não está disponível nesta sessão.');
-    }
-    const base = this.keycloak.authServerUrl.replace(/\/$/, '');
-    const realm = encodeURIComponent(this.keycloak.realm);
-    window.location.assign(`${base}/realms/${realm}/account/`);
+  async abrirCentralDaConta(): Promise<void> {
+    await this.keycloak.accountManagement();
   }
 
   private currentRoleLabel(): string {

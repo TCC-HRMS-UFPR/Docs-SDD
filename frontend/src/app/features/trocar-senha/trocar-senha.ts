@@ -27,10 +27,10 @@ export class TrocarSenhaComponent {
     }
   }
 
-  abrirCentralDaConta(): void {
+  async abrirCentralDaConta(): Promise<void> {
     this.errorMessage = '';
     try {
-      this.authService.abrirCentralDaConta();
+      await this.authService.abrirCentralDaConta();
     } catch {
       this.errorMessage = 'Não foi possível abrir a central de segurança da conta.';
     }

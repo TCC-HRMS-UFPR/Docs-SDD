@@ -157,6 +157,36 @@ class SecurityConfigurationMvcTest {
     }
 
     @Test
+    void allowsGestorRhWhenWritingEmpresaAndCargoCatalogs() throws Exception {
+        mockMvc.perform(post("/api/empresas")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "razaoSocial":"Volsung Tecnologia Ltda.",
+                                  "cnpjPrincipal":"12345678000195",
+                                  "enquadramentoTributario":"Lucro Presumido",
+                                  "aliquotaRat":2,
+                                  "fatorFap":1
+                                }
+                                """)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR_RH"))))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/cargos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "titulo":"Analista de RH",
+                                  "pisoSalarial":3000,
+                                  "tetoSalarial":5000,
+                                  "ativo":true
+                                }
+                                """)
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR_RH"))))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void deniesFuncionarioRhWhenWritingRubricas() throws Exception {
         mockMvc.perform(post("/api/rubricas")
                         .contentType(MediaType.APPLICATION_JSON)
