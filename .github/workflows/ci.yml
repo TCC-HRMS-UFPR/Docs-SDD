@@ -16,6 +16,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  actions-lint:
+    name: CI — workflows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v6
+      - name: Validar workflows do GitHub Actions
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        with:
+          args: -color
+
   secret-scan:
     name: Segurança — segredos e configurações
     runs-on: ubuntu-latest
@@ -123,6 +134,7 @@ jobs:
     name: Imagens — build
     needs:
       - secret-scan
+      - actions-lint
       - backend
       - frontend
     runs-on: ubuntu-latest
@@ -337,15 +349,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
-          export KEYCLOAK_POSTGRES_PASSWORD="$(openssl rand -hex 32)"
-          export LDAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
-          export LDAP_KEYCLOAK_BIND_PASSWORD="$(openssl rand -hex 32)"
-          export LDAP_SEED_PASSWORD="$(openssl rand -hex 32)"
-          export LDAP_UPDATED_PASSWORD="V0lsung!$(openssl rand -hex 16)"
+          POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          KEYCLOAK_POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          LDAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+          LDAP_KEYCLOAK_BIND_PASSWORD="$(openssl rand -hex 32)"
+          LDAP_SEED_PASSWORD="$(openssl rand -hex 32)"
+          LDAP_UPDATED_PASSWORD="V0lsung!$(openssl rand -hex 16)"
+          export POSTGRES_PASSWORD KEYCLOAK_POSTGRES_PASSWORD LDAP_ADMIN_PASSWORD
+          export LDAP_KEYCLOAK_BIND_PASSWORD LDAP_SEED_PASSWORD LDAP_UPDATED_PASSWORD
           export KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME=ci-admin
-          export KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
-          export KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET="$(openssl rand -hex 32)"
+          KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+          KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET="$(openssl rand -hex 32)"
+          export KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET
           export PUBLIC_APP_ORIGIN=https://volsung.example.test
           export KEYCLOAK_PUBLIC_URL=https://volsung.example.test/auth
           export KEYCLOAK_ADMIN_PUBLIC_ORIGIN=https://keycloakadmin.example.test
@@ -374,6 +389,8 @@ jobs:
           "${compose[@]}" up --build --wait postgres-keycloak openldap keycloak
           "${compose[@]}" run --rm keycloak-config-cli
           "${compose[@]}" run --rm keycloak-config-cli
+          # As aspas preservam as variáveis para o bash dentro do contêiner Keycloak.
+          # shellcheck disable=SC2016
           "${compose[@]}" exec -T -e LDAP_UPDATED_PASSWORD="$LDAP_UPDATED_PASSWORD" keycloak bash -ec '
             /opt/keycloak/bin/kcadm.sh config credentials \
               --server http://localhost:8080/auth \
@@ -436,6 +453,8 @@ jobs:
                 | grep -q "\"username\" : \"$username\""
             done
           '
+          # As aspas preservam as variáveis para o bash dentro do contêiner Keycloak.
+          # shellcheck disable=SC2016
           "${compose[@]}" exec -T -e LDAP_UPDATED_PASSWORD="$LDAP_UPDATED_PASSWORD" keycloak bash -ec '
             /opt/keycloak/bin/kcadm.sh config credentials \
               --server http://localhost:8080/auth \
@@ -508,6 +527,8 @@ jobs:
             '(objectClass=*)' member)
           printf '%s\n' "$provisioned_membership" \
             | grep -Fx "member: $provisioned_user_dn" > /dev/null
+          # As aspas preservam as variáveis para o bash dentro do contêiner Keycloak.
+          # shellcheck disable=SC2016
           "${compose[@]}" exec -T -e LDAP_UPDATED_PASSWORD="$LDAP_UPDATED_PASSWORD" keycloak bash -ec '
             /opt/keycloak/bin/kcadm.sh config credentials \
               --server http://localhost:8080/auth \
