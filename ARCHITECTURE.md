@@ -49,12 +49,32 @@ identidade concentrada no Keycloak. O realm é aplicado de forma declarativa e
 idempotente por `keycloak-config-cli`; o banco do Keycloak é separado do banco
 transacional do HRMS.
 
-As páginas de autenticação do realm usam o tema `volsung`, compilado com
-Keycloakify/Angular e Tailwind. O artefato JAR é incorporado durante o build da
-imagem `volsung-keycloak`; login, recuperação/troca de senha, ações obrigatórias
-e TOTP/2FA preservam os formulários e fluxos do Keycloak. O Admin Console não
-recebe esse tema e continua acessível somente pela origem administrativa sob
-Cloudflare Access.
+As páginas de login do realm usam o tema `volsung`, compilado com
+Keycloakify/Angular e incorporado como JAR no build da imagem
+`volsung-keycloak`. Login, recuperação/troca de senha, ações obrigatórias e
+TOTP preservam os formulários e fluxos do Keycloak. O Admin Console não recebe
+esse tema e continua acessível somente pela origem administrativa sob Cloudflare
+Access.
+
+O usuário administra senha, TOTP e passkeys/WebAuthn pela área de segurança do
+Volsung, que o redireciona ao **Keycloak Account Console v3**. Esse console
+continua sendo a interface oficial do Keycloak: o tema-filho estático
+`keycloak.v3` apenas aplica logo, cores, tipografia e foco Volsung, sem recriar
+a gestão de credenciais em Angular. Assim, métodos novos suportados pelo
+Keycloak, incluindo passkeys, permanecem disponíveis sem uma implementação
+paralela.
+
+O Browser Flow `volsung-browser` usa senha como caminho padrão, pede TOTP após
+a senha somente para quem já o configurou e disponibiliza WebAuthn passwordless
+como alternativa voluntária. TOTP e passkeys não são impostos por padrão.
+
+## Primeiro acesso por e-mail
+
+Na efetivação da admissão, o backend cria a identidade no Keycloak e usa Resend
+para enviar as instruções de acesso. A senha temporária é marcada para troca no
+primeiro login e nunca integra a resposta da API, a interface ou logs. Se o e-mail
+falhar, a transação não efetiva a admissão e a identidade recém-criada é removida
+por compensação.
 
 ## Segurança de borda e acessos internos
 
@@ -100,17 +120,19 @@ da admissão.
 
 As rotas `/api/colaboradores` são exclusivas dos perfis de RH e atendem apenas
 colaboradores em estado `ATIVO`. Dados pessoais são atualizados sem troca de CPF
-ou e-mail corporativo; uma alteração efetiva grava um snapshot anterior/novo,
+ou data de nascimento; uma alteração efetiva grava um snapshot anterior/novo,
 data/hora e ator em `historicos_cadastrais_colaborador`, além do evento de
 auditoria. Quando o nome muda, o backend atualiza a representação correspondente
-no Keycloak para manter a identidade exibida coerente com o cadastro de RH.
+no Keycloak para manter a identidade exibida coerente com o cadastro de RH. A
+alteração do e-mail pessoal é validada como única e sincronizada com a identidade
+de acesso, com compensação se a transação local não confirmar.
 
 Mudanças contratuais não sobrescrevem a vigência anterior: ela recebe data de
 fim, suas rubricas são encerradas e uma nova `alteracoes_contratuais` registra
 cargo, departamento, jornada, tipo, remuneração, término previsto, cláusula,
 motivo e rubricas na nova data de vigência. A tela RH permite consultar ambas as
-trilhas. CPF e e-mail corporativo continuam fora desse fluxo para não alterar
-identidade/diretório de forma ambígua.
+trilhas. CPF continua fora desse fluxo; o e-mail pessoal pertence à atualização
+cadastral, que mantém identidade e diretório coerentes.
 
 ## Entrega contínua com GitHub Actions
 
