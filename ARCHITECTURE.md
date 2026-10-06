@@ -7,6 +7,8 @@ O Volsung é o HRMS da Asgard Cloud. A aplicação é composta por um frontend A
 - **Frontend:** Angular, responsável pela interface utilizada por colaboradores, gestores e equipe de RH.
 - **Backend:** Java com Spring Boot, onde ficam as regras de negócio, a API e o controle de acesso às informações.
 - **Banco de dados:** PostgreSQL, responsável pela persistência dos dados do HRMS.
+- **Documentos de admissão:** binários privados no Cloudflare R2, com upload,
+  listagem e download autenticados pelo backend; a etapa é opcional para RH.
 - **Identidade:** Keycloak para autenticação e autorização, integrado ao OpenLDAP para consulta de usuários e grupos.
 - **Proxy reverso:** Nginx, responsável por receber as requisições web, servir o frontend e encaminhar chamadas da API para o backend.
 - **Containers:** Docker e Docker Compose são usados para organizar e executar os serviços da aplicação.
@@ -47,12 +49,32 @@ identidade concentrada no Keycloak. O realm é aplicado de forma declarativa e
 idempotente por `keycloak-config-cli`; o banco do Keycloak é separado do banco
 transacional do HRMS.
 
-As páginas de autenticação do realm usam o tema `volsung`, compilado com
-Keycloakify/Angular e Tailwind. O artefato JAR é incorporado durante o build da
-imagem `volsung-keycloak`; login, recuperação/troca de senha, ações obrigatórias
-e TOTP/2FA preservam os formulários e fluxos do Keycloak. O Admin Console não
-recebe esse tema e continua acessível somente pela origem administrativa sob
-Cloudflare Access.
+As páginas de login do realm usam o tema `volsung`, compilado com
+Keycloakify/Angular e incorporado como JAR no build da imagem
+`volsung-keycloak`. Login, recuperação/troca de senha, ações obrigatórias e
+TOTP preservam os formulários e fluxos do Keycloak. O Admin Console não recebe
+esse tema e continua acessível somente pela origem administrativa sob Cloudflare
+Access.
+
+O usuário administra senha, TOTP e passkeys/WebAuthn pela área de segurança do
+Volsung, que o redireciona ao **Keycloak Account Console v3**. Esse console
+continua sendo a interface oficial do Keycloak: o tema-filho estático
+`keycloak.v3` apenas aplica logo, cores, tipografia e foco Volsung, sem recriar
+a gestão de credenciais em Angular. Assim, métodos novos suportados pelo
+Keycloak, incluindo passkeys, permanecem disponíveis sem uma implementação
+paralela.
+
+O Browser Flow `volsung-browser` usa senha como caminho padrão, pede TOTP após
+a senha somente para quem já o configurou e disponibiliza WebAuthn passwordless
+como alternativa voluntária. TOTP e passkeys não são impostos por padrão.
+
+## Primeiro acesso por e-mail
+
+Na efetivação da admissão, o backend cria a identidade no Keycloak e usa Resend
+para enviar as instruções de acesso. A senha temporária é marcada para troca no
+primeiro login e nunca integra a resposta da API, a interface ou logs. Se o e-mail
+falhar, a transação não efetiva a admissão e a identidade recém-criada é removida
+por compensação.
 
 ## Segurança de borda e acessos internos
 
@@ -76,6 +98,41 @@ O Nginx fica na borda da stack. O frontend, backend, Keycloak, OpenLDAP e
 PostgreSQL se comunicam pela rede interna definida pelo Compose. Apenas o
 Nginx possui listeners no host, em loopback (`8080`, `8081`, `8082`); banco,
 LDAP, Keycloak e API não possuem `ports:`.
+
+## Documentos de admissão e Cloudflare R2
+
+O backend contém uma porta de armazenamento com adaptador S3 compatível para o
+**Cloudflare R2**, desativado por padrão. Ao receber
+`VOLSUNG_DOCUMENTOS_R2_ENABLED=true`, endpoint HTTPS, bucket e credenciais de
+acesso mantidos fora do Git, o fluxo aceita PDF/JPEG/PNG de até 10 MiB.
+
+O bucket deve permanecer privado. A API Spring Boot é a autoridade para validar
+assinatura binária/tamanho e decidir quem pode enviar ou recuperar um documento;
+o frontend não recebe a chave de acesso, chave opaca nem URLs públicas/permanentes
+de objetos. O PostgreSQL preserva metadados e checksum; reenvios criam uma nova
+versão histórica e não removem a anterior.
+O cliente usa path-style, região `auto` e desativa o encoding chunked, exigidos
+pela compatibilidade do R2 com o AWS SDK Java v2. Sem a configuração segura do
+R2, a API falha fechada para documentos (HTTP 503), sem impedir as demais etapas
+da admissão.
+
+## Gestão de colaboradores ativos e histórico
+
+As rotas `/api/colaboradores` são exclusivas dos perfis de RH e atendem apenas
+colaboradores em estado `ATIVO`. Dados pessoais são atualizados sem troca de CPF
+ou data de nascimento; uma alteração efetiva grava um snapshot anterior/novo,
+data/hora e ator em `historicos_cadastrais_colaborador`, além do evento de
+auditoria. Quando o nome muda, o backend atualiza a representação correspondente
+no Keycloak para manter a identidade exibida coerente com o cadastro de RH. A
+alteração do e-mail pessoal é validada como única e sincronizada com a identidade
+de acesso, com compensação se a transação local não confirmar.
+
+Mudanças contratuais não sobrescrevem a vigência anterior: ela recebe data de
+fim, suas rubricas são encerradas e uma nova `alteracoes_contratuais` registra
+cargo, departamento, jornada, tipo, remuneração, término previsto, cláusula,
+motivo e rubricas na nova data de vigência. A tela RH permite consultar ambas as
+trilhas. CPF continua fora desse fluxo; o e-mail pessoal pertence à atualização
+cadastral, que mantém identidade e diretório coerentes.
 
 ## Entrega contínua com GitHub Actions
 
@@ -111,21 +168,22 @@ Com isso, o build acontece no GitHub Actions e a VPS recebe imagens já testadas
 
 ## Resumo das responsabilidades
 
-| Componente | Responsabilidade |
-| --- | --- |
-| Cloudflare | DNS, WAF e proteção da borda pública |
-| Cloudflare Zero Trust | Acesso seguro a serviços internos por Tunnel e Access |
-| Firewall da VPS | Primeira camada de filtragem antes do servidor |
-| Ubuntu firewall | Controle de portas e tráfego no sistema operacional |
-| Nginx | Entrada HTTP(S), frontend Angular e proxy para a API |
-| Angular | Interface web do Volsung |
-| Spring Boot | API e regras de negócio do HRMS |
-| Keycloak | Login, tokens, controle de acesso e tema de autenticação Volsung |
-| OpenLDAP | Diretório de usuários e grupos |
-| PostgreSQL | Dados transacionais do Volsung |
-| Docker Compose | Execução e organização dos serviços |
-| GitHub Actions | Testes, build e publicação de imagens |
-| GHCR | Registro das imagens Docker da aplicação |
+| Componente            | Responsabilidade                                                 |
+| --------------------- | ---------------------------------------------------------------- |
+| Cloudflare            | DNS, WAF e proteção da borda pública                             |
+| Cloudflare Zero Trust | Acesso seguro a serviços internos por Tunnel e Access            |
+| Firewall da VPS       | Primeira camada de filtragem antes do servidor                   |
+| Ubuntu firewall       | Controle de portas e tráfego no sistema operacional              |
+| Nginx                 | Entrada HTTP(S), frontend Angular e proxy para a API             |
+| Angular               | Interface web do Volsung                                         |
+| Spring Boot           | API e regras de negócio do HRMS                                  |
+| Keycloak              | Login, tokens, controle de acesso e tema de autenticação Volsung |
+| OpenLDAP              | Diretório de usuários e grupos                                   |
+| PostgreSQL            | Dados transacionais do Volsung                                   |
+| Cloudflare R2         | Armazenamento privado de binários de documentos de admissão      |
+| Docker Compose        | Execução e organização dos serviços                              |
+| GitHub Actions        | Testes, build e publicação de imagens                            |
+| GHCR                  | Registro das imagens Docker da aplicação                         |
 
 ## Boas práticas operacionais
 

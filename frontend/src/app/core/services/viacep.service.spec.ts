@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { vi } from 'vitest';
 import { ViaCepService } from './viacep.service';
 
 describe('ViaCepService', () => {
@@ -17,7 +18,7 @@ describe('ViaCepService', () => {
   });
 
   afterEach(() => {
-    httpTesting.verify();
+    httpTesting.verify({ ignoreCancelled: true });
   });
 
   it('adapta o retorno do ViaCEP para o formulário de endereço', () => {
@@ -47,5 +48,17 @@ describe('ViaCepService', () => {
 
     const httpRequest = httpTesting.expectOne('https://viacep.com.br/ws/99999999/json/');
     httpRequest.flush({ erro: true });
+  });
+
+  it('interrompe a consulta quando o ViaCEP excede o tempo limite', () => {
+    vi.useFakeTimers();
+    let erro: unknown;
+    service.buscar('01001000').subscribe({ error: (valor) => (erro = valor) });
+    httpTesting.expectOne('https://viacep.com.br/ws/01001000/json/');
+
+    vi.advanceTimersByTime(5000);
+
+    expect((erro as { name: string }).name).toBe('TimeoutError');
+    vi.useRealTimers();
   });
 });

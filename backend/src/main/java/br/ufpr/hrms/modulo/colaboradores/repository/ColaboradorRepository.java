@@ -2,8 +2,8 @@ package br.ufpr.hrms.modulo.colaboradores.repository;
 
 import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
 import br.ufpr.hrms.modulo.colaboradores.model.StatusColaborador;
-import java.util.Optional;
 import jakarta.persistence.LockModeType;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -14,7 +14,7 @@ public interface ColaboradorRepository extends JpaRepository<Colaborador, Long> 
 
     boolean existsByCpfAndStatusNot(String cpf, StatusColaborador status);
 
-    boolean existsByEmailCorporativoAndIdNot(String emailCorporativo, Long id);
+    boolean existsByEmailPessoalAndIdNot(String emailPessoal, Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select colaborador from Colaborador colaborador where colaborador.id = :id")

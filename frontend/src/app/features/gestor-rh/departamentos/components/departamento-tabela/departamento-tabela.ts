@@ -16,8 +16,6 @@ export class DepartamentoTabelaComponent {
   readonly rotuloPai = input<string | null>(null);
 
   readonly editar = output<DepartamentoLinha>();
-  readonly excluir = output<DepartamentoLinha>();
-
   colspan(): number {
     return this.rotuloPai() ? 6 : 5;
   }

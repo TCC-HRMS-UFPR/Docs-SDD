@@ -66,8 +66,10 @@ public class CargoService {
         cargoExistente.setCbo(dto.cbo());
         cargoExistente.setPisoSalarial(dto.pisoSalarial());
         cargoExistente.setTetoSalarial(dto.tetoSalarial());
-        cargoExistente.setAtivo(dto.ativo());
-        
+        if (dto.ativo() != null) {
+            cargoExistente.setAtivo(dto.ativo());
+        }
+
         return mapper.toDto(repository.save(cargoExistente));
     }
 

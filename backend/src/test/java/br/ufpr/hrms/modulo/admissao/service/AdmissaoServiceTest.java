@@ -8,9 +8,12 @@ import static org.mockito.Mockito.when;
 
 import br.ufpr.hrms.modulo.admissao.DTO.CriarAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.DTO.AtualizarContratoAdmissaoRequest;
+import br.ufpr.hrms.modulo.admissao.DTO.AtualizarDadosPessoaisAdmissaoRequest;
 import br.ufpr.hrms.modulo.auditoria.service.AuditoriaService;
 import br.ufpr.hrms.modulo.admissao.identidade.IdentidadeProvisionada;
 import br.ufpr.hrms.modulo.admissao.identidade.IdentityProvisioningService;
+import br.ufpr.hrms.modulo.admissao.notificacao.NotificacaoPrimeiroAcesso;
+import br.ufpr.hrms.modulo.admissao.notificacao.EntregaPrimeiroAcessoException;
 import br.ufpr.hrms.modulo.admissao.DTO.AtualizarDependentesAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.DTO.DependenteAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoCancelavelException;
@@ -19,6 +22,7 @@ import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoEfetivavelException;
 import br.ufpr.hrms.modulo.admissao.exception.ContratoAdmissaoInvalidoException;
 import br.ufpr.hrms.modulo.admissao.exception.CpfJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.exception.DependentesDuplicadosException;
+import br.ufpr.hrms.modulo.admissao.exception.EmailPessoalJaCadastradoException;
 import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
 import br.ufpr.hrms.modulo.colaboradores.model.Cargo;
 import br.ufpr.hrms.modulo.colaboradores.model.ContratoTrabalho;
@@ -58,6 +62,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionSynchronization;
 
 @ExtendWith(MockitoExtension.class)
 class AdmissaoServiceTest {
@@ -91,6 +96,9 @@ class AdmissaoServiceTest {
 
     @Mock
     private IdentityProvisioningService identityProvisioningService;
+
+    @Mock
+    private NotificacaoPrimeiroAcesso notificacaoPrimeiroAcesso;
 
     @Mock
     private AuditoriaService auditoriaService;
@@ -155,6 +163,16 @@ class AdmissaoServiceTest {
         assertThat(captor.getValue().getCpf()).isEqualTo("11144477735");
         assertThat(captor.getValue().getCep()).isEqualTo("01001000");
         assertThat(response.id()).isEqualTo(7L);
+    }
+
+    @Test
+    void rejectsAnAlreadyRegisteredPersonalEmailBeforePersisting() {
+        when(colaboradorRepository.existsByEmailPessoalAndIdNot("maria.souza@example.com", null)).thenReturn(true);
+
+        assertThatThrownBy(() -> admissaoService.iniciar(requestWithCpf("111.444.777-35")))
+                .isInstanceOf(EmailPessoalJaCadastradoException.class);
+
+        verify(colaboradorRepository, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
     }
 
     @Test
@@ -236,6 +254,41 @@ class AdmissaoServiceTest {
     }
 
     @Test
+    void updatesPersonalDataOnlyWhileTheAdmissionIsInProgressAndKeepsTheCpf() {
+        Colaborador colaborador = colaboradorEmAndamento(7L);
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
+        when(colaboradorRepository.save(colaborador)).thenReturn(colaborador);
+        when(contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(7L, StatusContrato.EM_ADMISSAO))
+                .thenReturn(Optional.empty());
+        when(contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(7L, StatusContrato.ATIVO))
+                .thenReturn(Optional.empty());
+        when(dependenteRepository.findByColaboradorId(7L)).thenReturn(List.of());
+
+        var response = admissaoService.atualizarDadosPessoais(7L, new AtualizarDadosPessoaisAdmissaoRequest(
+                "Maria da Silva",
+                LocalDate.of(1995, 6, 15),
+                Sexo.FEMININO,
+                EstadoCivil.CASADO,
+                "80010-000",
+                "Rua das Flores",
+                "55",
+                "Apto 10",
+                "Centro",
+                "Curitiba",
+                "pr",
+                null,
+                "maria.souza@example.com",
+                null
+        ));
+
+        assertThat(response.nomeCompleto()).isEqualTo("Maria da Silva");
+        assertThat(response.cpf()).isEqualTo("11144477735");
+        assertThat(response.cep()).isEqualTo("80010000");
+        assertThat(response.uf()).isEqualTo("PR");
+        verify(auditoriaService).registrar("DADOS_PESSOAIS_ADMISSAO_ATUALIZADOS", "COLABORADOR", 7L);
+    }
+
+    @Test
     void refusesToCancelAnActiveCollaborator() {
         Colaborador colaborador = colaboradorEmAndamento(7L);
         ReflectionTestUtils.setField(
@@ -255,7 +308,7 @@ class AdmissaoServiceTest {
     @Test
     void persistsAndNormalizesTheDependentListOfAnAdmissionInProgress() {
         Colaborador colaborador = colaboradorEmAndamento(7L);
-        when(colaboradorRepository.findById(7L)).thenReturn(java.util.Optional.of(colaborador));
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(java.util.Optional.of(colaborador));
         when(dependenteRepository.findByColaboradorId(7L)).thenReturn(List.of());
         when(dependenteRepository.save(org.mockito.ArgumentMatchers.any(Dependente.class)))
                 .thenAnswer(invocation -> {
@@ -275,6 +328,7 @@ class AdmissaoServiceTest {
         });
         ArgumentCaptor<Dependente> captor = ArgumentCaptor.forClass(Dependente.class);
         verify(dependenteRepository).save(captor.capture());
+        verify(colaboradorRepository).findByIdForUpdate(7L);
         assertThat(captor.getValue().getStatus()).isEqualTo(StatusDependente.ATIVO);
         assertThat(captor.getValue().getColaborador()).isSameAs(colaborador);
     }
@@ -283,7 +337,7 @@ class AdmissaoServiceTest {
     void inactivatesMissingDependentsInsteadOfDeletingTheirHistory() {
         Colaborador colaborador = colaboradorEmAndamento(7L);
         Dependente existente = dependente(colaborador, "39053344705");
-        when(colaboradorRepository.findById(7L)).thenReturn(java.util.Optional.of(colaborador));
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(java.util.Optional.of(colaborador));
         when(dependenteRepository.findByColaboradorId(7L)).thenReturn(List.of(existente));
         when(dependenteRepository.save(existente)).thenReturn(existente);
 
@@ -301,7 +355,7 @@ class AdmissaoServiceTest {
     @Test
     void rejectsDuplicateDependentCpfInTheSameRequest() {
         Colaborador colaborador = colaboradorEmAndamento(7L);
-        when(colaboradorRepository.findById(7L)).thenReturn(java.util.Optional.of(colaborador));
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(java.util.Optional.of(colaborador));
 
         assertThatThrownBy(() -> admissaoService.atualizarDependentes(
                 7L,
@@ -318,7 +372,7 @@ class AdmissaoServiceTest {
     void refusesToChangeACompletedOrCancelledAdmission() {
         Colaborador colaborador = colaboradorEmAndamento(7L);
         ReflectionTestUtils.setField(colaborador, "status", br.ufpr.hrms.modulo.colaboradores.model.StatusColaborador.CANCELADA);
-        when(colaboradorRepository.findById(7L)).thenReturn(java.util.Optional.of(colaborador));
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(java.util.Optional.of(colaborador));
 
         assertThatThrownBy(() -> admissaoService.atualizarDependentes(
                 7L,
@@ -338,7 +392,6 @@ class AdmissaoServiceTest {
         when(cargoRepository.findById(8L)).thenReturn(Optional.of(cargo));
         when(departamentoRepository.findById(9L)).thenReturn(Optional.of(departamento));
         when(jornadaTrabalhoRepository.findById(10L)).thenReturn(Optional.of(jornada));
-        when(colaboradorRepository.existsByEmailCorporativoAndIdNot("maria.souza@asgard-cloud.net", 7L)).thenReturn(false);
         when(contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(7L, StatusContrato.EM_ADMISSAO))
                 .thenReturn(Optional.empty());
         when(contratoTrabalhoRepository.saveAndFlush(org.mockito.ArgumentMatchers.any(ContratoTrabalho.class)))
@@ -355,7 +408,6 @@ class AdmissaoServiceTest {
         assertThat(response.id()).isEqualTo(12L);
         assertThat(response.status()).isEqualTo(StatusContrato.EM_ADMISSAO);
         assertThat(response.matricula()).isNull();
-        assertThat(colaborador.getEmailCorporativo()).isEqualTo("maria.souza@asgard-cloud.net");
         verify(contratoRubricaRepository).deleteByContratoId(12L);
     }
 
@@ -373,9 +425,8 @@ class AdmissaoServiceTest {
     }
 
     @Test
-    void efetivaTheDraftOnceGeneratesTheMatriculaAndProvisionsTheIdentity() {
+    void efetivaTheDraftOnceGeneratesTheMatriculaProvisionsTheIdentityAndSendsInstructions() {
         Colaborador colaborador = colaboradorEmAndamento(7L);
-        colaborador.definirEmailCorporativo("maria.souza@asgard-cloud.net");
         ContratoTrabalho contrato = contratoEmAdmissao(12L, colaborador);
         when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
         when(contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(7L, StatusContrato.EM_ADMISSAO))
@@ -383,7 +434,7 @@ class AdmissaoServiceTest {
         when(identityProvisioningService.provisionarFuncionario(
                 7L,
                 "Maria de Souza",
-                "maria.souza@asgard-cloud.net"
+                "maria.souza@example.com"
         )).thenReturn(new IdentidadeProvisionada("keycloak-user-id", "SenhaTemporaria!2"));
         when(contratoTrabalhoRepository.saveAndFlush(contrato)).thenReturn(contrato);
 
@@ -391,14 +442,18 @@ class AdmissaoServiceTest {
 
         assertThat(response.status()).isEqualTo(StatusColaborador.ATIVO);
         assertThat(response.matricula()).isEqualTo("MAT-00000012");
-        assertThat(response.senhaInicialTemporaria()).isEqualTo("SenhaTemporaria!2");
         assertThat(contrato.getStatus()).isEqualTo(StatusContrato.ATIVO);
+        verify(notificacaoPrimeiroAcesso).enviar(
+                "Maria de Souza",
+                "maria.souza@example.com",
+                "SenhaTemporaria!2"
+        );
         verify(alteracaoContratualRepository).save(org.mockito.ArgumentMatchers.any());
         verify(auditoriaService).registrar("ADMISSAO_EFETIVADA", "COLABORADOR", 7L);
     }
 
     @Test
-    void returnsTheCompletedAdmissionWithoutProvisioningOrRevealingThePasswordAgain() {
+    void returnsTheCompletedAdmissionWithoutProvisioningOrSendingInstructionsAgain() {
         Colaborador colaborador = colaboradorEmAndamento(7L);
         colaborador.efetivar();
         ContratoTrabalho contrato = contratoEmAdmissao(12L, colaborador);
@@ -410,12 +465,49 @@ class AdmissaoServiceTest {
         var response = admissaoService.efetivar(7L);
 
         assertThat(response.matricula()).isEqualTo("MAT-00000012");
-        assertThat(response.senhaInicialTemporaria()).isNull();
         verify(identityProvisioningService, never()).provisionarFuncionario(
                 org.mockito.ArgumentMatchers.anyLong(),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString()
         );
+        verify(notificacaoPrimeiroAcesso, never()).enviar(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString()
+        );
+    }
+
+    @Test
+    void removesTheProvisionedIdentityWhenTheFirstAccessEmailCannotBeDelivered() {
+        Colaborador colaborador = colaboradorEmAndamento(7L);
+        ContratoTrabalho contrato = contratoEmAdmissao(12L, colaborador);
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
+        when(contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(7L, StatusContrato.EM_ADMISSAO))
+                .thenReturn(Optional.of(contrato));
+        when(identityProvisioningService.provisionarFuncionario(
+                7L,
+                "Maria de Souza",
+                "maria.souza@example.com"
+        )).thenReturn(new IdentidadeProvisionada("keycloak-user-id", "SenhaTemporaria!2"));
+        org.mockito.Mockito.doThrow(new EntregaPrimeiroAcessoException("provedor indisponível"))
+                .when(notificacaoPrimeiroAcesso)
+                .enviar(
+                        "Maria de Souza",
+                        "maria.souza@example.com",
+                        "SenhaTemporaria!2"
+                );
+
+        assertThatThrownBy(() -> admissaoService.efetivar(7L))
+                .isInstanceOf(EntregaPrimeiroAcessoException.class);
+
+        TransactionSynchronizationManager.getSynchronizations().forEach(sincronizacao ->
+                sincronizacao.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK)
+        );
+
+        assertThat(colaborador.getStatus()).isEqualTo(StatusColaborador.ADMISSAO_EM_ANDAMENTO);
+        assertThat(contrato.getStatus()).isEqualTo(StatusContrato.EM_ADMISSAO);
+        verify(identityProvisioningService).remover("keycloak-user-id");
+        verify(contratoTrabalhoRepository, never()).saveAndFlush(contrato);
     }
 
     @Test
@@ -449,7 +541,10 @@ class AdmissaoServiceTest {
                 null,
                 "Sé",
                 "São Paulo",
-                "SP"
+                "SP",
+                null,
+                "maria.souza@example.com",
+                null
         );
     }
 
@@ -466,7 +561,10 @@ class AdmissaoServiceTest {
                 null,
                 "Sé",
                 "São Paulo",
-                "SP"
+                "SP",
+                null,
+                "maria.souza@example.com",
+                null
         );
         ReflectionTestUtils.setField(colaborador, "id", id);
         return colaborador;
@@ -506,8 +604,7 @@ class AdmissaoServiceTest {
                 null,
                 new BigDecimal("3500.00"),
                 false,
-                List.of(),
-                " Maria.Souza@asgard-cloud.net "
+                List.of()
         );
     }
 

@@ -59,6 +59,10 @@ export class AuthService {
     });
   }
 
+  async abrirCentralDaConta(): Promise<void> {
+    await this.keycloak.accountManagement();
+  }
+
   private currentRoleLabel(): string {
     if (this.hasAnyRole('GESTOR_RH')) {
       return 'Perfil Gestor de RH';

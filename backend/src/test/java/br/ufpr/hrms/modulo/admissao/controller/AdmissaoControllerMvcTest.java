@@ -5,7 +5,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -182,6 +181,18 @@ class AdmissaoControllerMvcTest {
     }
 
     @Test
+    void usesAnOperationNeutralMessageWhenAContractCannotBeEdited() throws Exception {
+        when(admissaoService.atualizarContrato(any(Long.class), any(AtualizarContratoAdmissaoRequest.class)))
+                .thenThrow(new AdmissaoNaoEditavelException());
+
+        mockMvc.perform(put("/api/admissoes/7/contrato")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validContractPayload()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Somente admissões em andamento podem ser alteradas."));
+    }
+
+    @Test
     void acceptsTheContractDraftAndKeepsTheAdmissionInProgress() throws Exception {
         when(admissaoService.atualizarContrato(any(Long.class), any(AtualizarContratoAdmissaoRequest.class)))
                 .thenReturn(new ContratoAdmissaoResponse(
@@ -211,23 +222,22 @@ class AdmissaoControllerMvcTest {
     }
 
     @Test
-    void rejectsAContractWithoutValidCorporateEmailBeforeCallingTheService() throws Exception {
-        mockMvc.perform(put("/api/admissoes/7/contrato")
+    void rejectsAnAdmissionWithoutValidPersonalEmailBeforeCallingTheService() throws Exception {
+        mockMvc.perform(post("/api/admissoes")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(validContractPayload().replace("maria.souza@asgard-cloud.net", "email-invalido")))
+                        .content(validPayload("111.444.777-35").replace("maria.souza@example.com", "email-invalido")))
                 .andExpect(status().isBadRequest());
 
-        verify(admissaoService, never()).atualizarContrato(org.mockito.ArgumentMatchers.anyLong(), any());
+        verify(admissaoService, never()).iniciar(any());
     }
 
     @Test
-    void finalizationReturnsTheTemporaryPasswordWithoutCachePermission() throws Exception {
+    void finalizationConfirmsAccessInstructionsWithoutExposingTheTemporaryPassword() throws Exception {
         when(admissaoService.efetivar(7L)).thenReturn(new AdmissaoEfetivadaResponse(
                 7L,
                 StatusColaborador.ATIVO,
                 12L,
-                "MAT-00000012",
-                "SenhaTemporaria!2"
+                "MAT-00000012"
         ));
 
         mockMvc.perform(post("/api/admissoes/7/efetivacao"))
@@ -235,7 +245,7 @@ class AdmissaoControllerMvcTest {
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .string("Cache-Control", "no-store, private"))
                 .andExpect(jsonPath("$.matricula").value("MAT-00000012"))
-                .andExpect(jsonPath("$.senhaInicialTemporaria").value("SenhaTemporaria!2"));
+                .andExpect(jsonPath("$.senhaInicialTemporaria").doesNotExist());
     }
 
     private String validPayload(String cpf) {
@@ -252,7 +262,8 @@ class AdmissaoControllerMvcTest {
                   "complemento": null,
                   "bairro": "Sé",
                   "cidade": "São Paulo",
-                  "uf": "SP"
+                  "uf": "SP",
+                  "emailPessoal": "maria.souza@example.com"
                 }
                 """.formatted(cpf);
     }
@@ -268,8 +279,7 @@ class AdmissaoControllerMvcTest {
                   "dataTerminoPrevista": null,
                   "remuneracaoAtual": 3500.00,
                   "clausulaAssecuratoria": false,
-                  "rubricaIds": [],
-                  "emailCorporativo": "maria.souza@asgard-cloud.net"
+                  "rubricaIds": []
                 }
                 """;
     }

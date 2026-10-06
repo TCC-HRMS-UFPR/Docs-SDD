@@ -1,10 +1,181 @@
-<section>
-  <header class="mb-8">
-    <h1 class="text-2xl font-bold text-slate-800">Cargos</h1>
-    <p class="text-slate-500 mt-1">Catálogo de cargos com faixas salariais e perfil de acesso.</p>
+<div class="mx-auto max-w-6xl">
+  <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <p class="mb-2 text-sm font-semibold text-volsung-accent">ESTRUTURA ORGANIZACIONAL</p>
+      <h1 class="text-3xl font-bold text-volsung-ink">Cargos</h1>
+      <p class="mt-2 text-volsung-muted">Catálogo de cargos, CBO e faixas salariais.</p>
+    </div>
+
+    <p-button label="Novo Cargo" icon="pi pi-plus" (onClick)="abrirCriacao()" />
   </header>
 
-  <div class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500">
-    Tela em construção. Endpoint previsto: GET /api/cargos
-  </div>
-</section>
+  @if (mensagemSucesso()) {
+    <p-message severity="success" styleClass="mb-6 w-full">{{ mensagemSucesso() }}</p-message>
+  }
+
+  @if (mensagemErro()) {
+    <p-message severity="error" styleClass="mb-6 w-full">{{ mensagemErro() }}</p-message>
+  }
+
+  <section class="rounded-lg border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7">
+    <div class="mb-5 max-w-md">
+      <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="busca-cargo"
+        >Pesquisar</label
+      >
+      <input
+        id="busca-cargo"
+        class="w-full"
+        pInputText
+        placeholder="Pesquisar por título ou CBO"
+        (input)="aoBuscar($event)"
+      />
+    </div>
+
+    <div class="overflow-x-auto">
+      <p-table
+        [value]="cargosFiltrados()"
+        [loading]="carregando()"
+        [tableStyle]="{ 'min-width': '46rem' }"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th>Cargo</th>
+            <th>CBO</th>
+            <th>Piso salarial</th>
+            <th>Teto salarial</th>
+            <th>Status</th>
+            <th class="text-right">Ações</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-cargo>
+          <tr>
+            <td class="font-semibold text-volsung-ink">{{ cargo.titulo }}</td>
+            <td>{{ cargo.cbo || '-' }}</td>
+            <td>{{ mostrarValorMonetario(cargo.pisoSalarial) }}</td>
+            <td>{{ mostrarValorMonetario(cargo.tetoSalarial) }}</td>
+            <td>{{ cargo.ativo ? 'Ativo' : 'Inativo' }}</td>
+            <td class="text-right">
+              <p-button
+                icon="pi pi-pencil"
+                severity="secondary"
+                variant="text"
+                [rounded]="true"
+                aria-label="Editar cargo"
+                (onClick)="abrirEdicao(cargo)"
+              />
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="6" class="py-8 text-center text-volsung-muted">
+              Nenhum cargo encontrado.
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  </section>
+
+  <p-dialog
+    [header]="cargoEditando() ? 'Editar Cargo' : 'Novo Cargo'"
+    [visible]="dialogoVisivel()"
+    [modal]="true"
+    [draggable]="false"
+    [resizable]="false"
+    [style]="{ width: 'min(38rem, calc(100vw - 2rem))' }"
+    (visibleChange)="fecharDialogo()"
+  >
+    <form class="space-y-5" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+      <div>
+        <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cargo-titulo"
+          >Título</label
+        >
+        <input
+          id="cargo-titulo"
+          class="w-full"
+          [class.p-invalid]="campoInvalido('titulo')"
+          formControlName="titulo"
+          pInputText
+          autocomplete="off"
+        />
+        @if (campoInvalido('titulo')) {
+          <small class="mt-1 block text-sm text-red-600">Informe o título do cargo.</small>
+        }
+      </div>
+
+      <div>
+        <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cargo-cbo">CBO</label>
+        <input id="cargo-cbo" class="w-full" formControlName="cbo" pInputText autocomplete="off" />
+      </div>
+
+      <div class="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cargo-piso"
+            >Piso salarial</label
+          >
+          <input
+            id="cargo-piso"
+            class="w-full"
+            [class.p-invalid]="campoInvalido('pisoSalarial')"
+            formControlName="pisoSalarial"
+            pInputText
+            type="number"
+            min="0"
+            step="0.01"
+          />
+          @if (campoInvalido('pisoSalarial')) {
+            <small class="mt-1 block text-sm text-red-600">Informe um piso válido.</small>
+          }
+        </div>
+        <div>
+          <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cargo-teto"
+            >Teto salarial</label
+          >
+          <input
+            id="cargo-teto"
+            class="w-full"
+            [class.p-invalid]="campoInvalido('tetoSalarial')"
+            formControlName="tetoSalarial"
+            pInputText
+            type="number"
+            min="0"
+            step="0.01"
+          />
+          @if (campoInvalido('tetoSalarial')) {
+            <small class="mt-1 block text-sm text-red-600">Informe um teto válido.</small>
+          }
+        </div>
+      </div>
+
+      @if (
+        form.hasError('faixaSalarialInvalida') &&
+        (form.controls.pisoSalarial.touched || form.controls.tetoSalarial.touched)
+      ) {
+        <p-message severity="error" styleClass="w-full"
+          >O teto salarial deve ser maior que o piso salarial.</p-message
+        >
+      }
+
+      <label
+        class="flex items-center gap-2 text-sm font-semibold text-volsung-ink"
+        for="cargo-ativo"
+      >
+        <input id="cargo-ativo" formControlName="ativo" type="checkbox" />
+        Cargo ativo
+      </label>
+
+      <div class="flex justify-end gap-3 pt-2">
+        <p-button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          variant="text"
+          [disabled]="salvando()"
+          (onClick)="fecharDialogo()"
+        />
+        <p-button type="submit" label="Salvar" [loading]="salvando()" [disabled]="salvando()" />
+      </div>
+    </form>
+  </p-dialog>
+</div>

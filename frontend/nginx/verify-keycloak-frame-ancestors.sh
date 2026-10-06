@@ -48,8 +48,8 @@ spa_headers=$(headers_for /)
 spa_csp=$(printf '%s\n' "$spa_headers" | sed -n "s/.*Content-Security-Policy: \(.*\)/\1/p" | head -n 1)
 printf '%s\n' "$spa_csp" | grep -Eq "script-src 'self' 'nonce-[A-Za-z0-9]+' https://static\.cloudflareinsights\.com" \
     || { echo "CSP da SPA nao tem nonce e origem minima do Web Analytics" >&2; exit 1; }
-printf '%s\n' "$spa_csp" | grep -F "connect-src 'self'" >/dev/null \
-    || { echo "CSP da SPA perdeu connect-src same-origin" >&2; exit 1; }
+printf '%s\n' "$spa_csp" | grep -F "connect-src 'self' https://viacep.com.br" >/dev/null \
+    || { echo "CSP da SPA não liberou exclusivamente a origem do ViaCEP" >&2; exit 1; }
 
 second_spa_headers=$(headers_for /)
 second_spa_csp=$(printf '%s\n' "$second_spa_headers" | sed -n "s/.*Content-Security-Policy: \(.*\)/\1/p" | head -n 1)

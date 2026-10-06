@@ -12,7 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
-import { combineLatest, finalize } from 'rxjs';
+import { finalize, forkJoin } from 'rxjs';
 import { EstabelecimentoService } from '../../../../rh-admin/estabelecimentos/estabelecimentos.service';
 import {
   ConfiguracaoDepartamentoCrud,
@@ -25,7 +25,6 @@ import {
   montarDepartamentoLinha,
 } from '../../departamentos.models';
 import { DepartamentoService } from '../../departamentos.service';
-import { ConfirmacaoExclusaoComponent } from '../confirmacao-exclusao/confirmacao-exclusao';
 import { DepartamentoFormComponent } from '../departamento-form/departamento-form';
 import { DepartamentoTabelaComponent } from '../departamento-tabela/departamento-tabela';
 
@@ -36,7 +35,6 @@ import { DepartamentoTabelaComponent } from '../departamento-tabela/departamento
     ButtonModule,
     InputTextModule,
     MessageModule,
-    ConfirmacaoExclusaoComponent,
     DepartamentoFormComponent,
     DepartamentoTabelaComponent,
   ],
@@ -59,8 +57,6 @@ export class DepartamentoCrudComponent implements OnInit {
   readonly formAberto = signal(false);
   readonly departamentoEditando = signal<Departamento | null>(null);
   readonly salvando = signal(false);
-  readonly excluindoAlvo = signal<DepartamentoLinha | null>(null);
-  readonly excluindo = signal(false);
   readonly mensagemSucesso = signal('');
   readonly mensagemErro = signal('');
 
@@ -85,7 +81,12 @@ export class DepartamentoCrudComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    combineLatest({
+    this.carregar();
+  }
+
+  private carregar(): void {
+    this.carregando.set(true);
+    forkJoin({
       registros: this.departamentoService.listarPorTipo(this.config().tipo),
       gestores: this.departamentoService.listarGestores(),
       opcoesPai: this.departamentoService.listarOpcoesPai(this.config().tipo),
@@ -147,45 +148,10 @@ export class DepartamentoCrudComponent implements OnInit {
         );
         this.formAberto.set(false);
         this.departamentoEditando.set(null);
+        this.carregar();
       },
       error: (error: unknown) => this.mensagemErro.set(this.mensagemDoErro(error)),
     });
-  }
-
-  solicitarExclusao(linha: DepartamentoLinha): void {
-    this.limparMensagens();
-    this.excluindoAlvo.set(linha);
-  }
-
-  confirmarExclusao(): void {
-    const alvo = this.excluindoAlvo();
-    if (!alvo) {
-      return;
-    }
-
-    this.excluindo.set(true);
-    this.departamentoService
-      .excluirLocal(alvo.id)
-      .pipe(finalize(() => this.excluindo.set(false)))
-      .subscribe({
-        next: () => {
-          this.mensagemSucesso.set(`${this.config().rotuloEntidade} excluída com sucesso.`);
-          this.excluindoAlvo.set(null);
-        },
-        error: (error: unknown) => {
-          this.mensagemErro.set(this.mensagemDoErro(error));
-          this.excluindoAlvo.set(null);
-        },
-      });
-  }
-
-  cancelarExclusao(): void {
-    this.excluindoAlvo.set(null);
-  }
-
-  textoConfirmacaoExclusao(): string {
-    const alvo = this.excluindoAlvo();
-    return alvo ? `Tem certeza que deseja excluir "${alvo.nomeDepartamento}"?` : '';
   }
 
   private limparMensagens(): void {

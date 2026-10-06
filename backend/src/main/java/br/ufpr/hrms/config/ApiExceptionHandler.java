@@ -9,14 +9,21 @@ import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoEfetivavelException;
 import br.ufpr.hrms.modulo.admissao.exception.ContratoAdmissaoInvalidoException;
 import br.ufpr.hrms.modulo.admissao.exception.CpfJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.exception.DependentesDuplicadosException;
-import br.ufpr.hrms.modulo.admissao.exception.EmailCorporativoJaCadastradoException;
+import br.ufpr.hrms.modulo.admissao.exception.EmailPessoalJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.exception.ProvisionamentoIdentidadeException;
+import br.ufpr.hrms.modulo.admissao.notificacao.EntregaPrimeiroAcessoException;
 import br.ufpr.hrms.modulo.colaboradores.exception.CargoComContratoAtivoException;
+import br.ufpr.hrms.modulo.colaboradores.exception.AlteracaoContratualInvalidaException;
+import br.ufpr.hrms.modulo.colaboradores.exception.DependenteInvalidoException;
+import br.ufpr.hrms.modulo.documentos.exception.ArmazenamentoDocumentosIndisponivelException;
+import br.ufpr.hrms.modulo.documentos.exception.DocumentoAdmissaoInvalidoException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import jakarta.validation.ConstraintViolationException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -28,9 +35,9 @@ public class ApiExceptionHandler {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
     }
 
-    @ExceptionHandler(EmailCorporativoJaCadastradoException.class)
-    public ResponseEntity<ProblemDetail> handleEmailCorporativoJaCadastrado(EmailCorporativoJaCadastradoException exception) {
-        return problem(HttpStatus.CONFLICT, "E-mail corporativo já cadastrado", exception.getMessage());
+    @ExceptionHandler(EmailPessoalJaCadastradoException.class)
+    public ResponseEntity<ProblemDetail> handleEmailPessoalJaCadastrado(EmailPessoalJaCadastradoException exception) {
+        return problem(HttpStatus.CONFLICT, "E-mail pessoal já cadastrado", exception.getMessage());
     }
 
     @ExceptionHandler(FaixaSalarialInvalidaException.class)
@@ -80,9 +87,46 @@ public class ApiExceptionHandler {
         return problem(HttpStatus.CONFLICT, "Cargo possui contratos ativos", exception.getMessage());
     }
 
+    @ExceptionHandler(AlteracaoContratualInvalidaException.class)
+    public ResponseEntity<ProblemDetail> handleAlteracaoContratualInvalida(AlteracaoContratualInvalidaException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Alteração contratual inválida", exception.getMessage());
+    }
+
     @ExceptionHandler(DependentesDuplicadosException.class)
     public ResponseEntity<ProblemDetail> handleDependentesDuplicados(DependentesDuplicadosException exception) {
         return problem(HttpStatus.BAD_REQUEST, "Dependentes duplicados", exception.getMessage());
+    }
+
+    @ExceptionHandler(DependenteInvalidoException.class)
+    public ResponseEntity<ProblemDetail> handleDependenteInvalido(DependenteInvalidoException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Dependente inválido", exception.getMessage());
+    }
+
+    @ExceptionHandler(DocumentoAdmissaoInvalidoException.class)
+    public ResponseEntity<ProblemDetail> handleDocumentoAdmissaoInvalido(DocumentoAdmissaoInvalidoException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Documento de admissão inválido", exception.getMessage());
+    }
+
+    @ExceptionHandler(ArmazenamentoDocumentosIndisponivelException.class)
+    public ResponseEntity<ProblemDetail> handleArmazenamentoDocumentosIndisponivel(
+            ArmazenamentoDocumentosIndisponivelException exception
+    ) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Armazenamento de documentos indisponível", exception.getMessage());
+    }
+
+    @ExceptionHandler(EntregaPrimeiroAcessoException.class)
+    public ResponseEntity<ProblemDetail> handleEntregaPrimeiroAcesso(EntregaPrimeiroAcessoException exception) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Instruções de acesso indisponíveis", exception.getMessage());
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ProblemDetail> handleConstraintViolation(ConstraintViolationException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Dados inválidos", "Um ou mais parâmetros são inválidos.");
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Void> handleAccessDenied() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
     }
 
     private ResponseEntity<ProblemDetail> problem(HttpStatus status, String title, String detail) {

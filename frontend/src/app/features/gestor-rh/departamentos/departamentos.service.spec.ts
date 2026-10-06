@@ -9,7 +9,6 @@ describe('DepartamentoService', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
-    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -17,55 +16,57 @@ describe('DepartamentoService', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => {
-    http.verify();
-    localStorage.clear();
-  });
+  afterEach(() => http.verify());
 
-  it('carrega o JSON e inicializa o localStorage na primeira utilização', () => {
+  it('consulta departamentos na API autenticada', () => {
     let registros: Departamento[] = [];
     service.listarTodos().subscribe((value) => (registros = value));
 
-    http.expectOne('/mock-data/estrutura-organizacional.json').flush({
-      departamentos: [
-        {
-          id: 1,
-          nomeDepartamento: 'Diretoria de Tecnologia',
-          centroCusto: 'CC-TEC-001',
-          estabelecimentoId: 1,
-          departamentoPaiId: null,
-          gestorResponsavelId: null,
-        },
-      ],
-      gestores: [],
-    });
+    const request = http.expectOne('/api/departamentos');
+    expect(request.request.method).toBe('GET');
+    request.flush([
+      {
+        id: 1,
+        nomeDepartamento: 'Diretoria de Tecnologia',
+        centroCusto: 'CC-TEC-001',
+        estabelecimentoId: 1,
+        departamentoPaiId: null,
+        gestorResponsavelId: null,
+      },
+    ]);
 
     expect(registros).toHaveLength(1);
-    expect(localStorage.getItem('volsung:departamentos:v1')).toContain('Diretoria de Tecnologia');
   });
 
-  it('usa os dados existentes no localStorage sem sobrescrevê-los pelo JSON', () => {
-    localStorage.setItem(
-      'volsung:departamentos:v1',
-      JSON.stringify({
-        registros: [
-          {
-            id: 8,
-            nomeDepartamento: 'Diretoria Local',
-            centroCusto: 'CC-LOCAL',
-            estabelecimentoId: 1,
-            departamentoPaiId: null,
-            gestorResponsavelId: null,
-          },
-        ],
-        gestores: [],
-      }),
-    );
+  it('cria departamento pelo endpoint do backend', () => {
+    service
+      .criar('DIRETORIA', {
+        nomeDepartamento: ' Diretoria de Operações ',
+        centroCusto: ' CC-OPE-001 ',
+        estabelecimentoId: 1,
+        departamentoPaiId: 99,
+        gestorResponsavelId: null,
+      })
+      .subscribe();
 
-    let registros: Departamento[] = [];
-    service.listarTodos().subscribe((value) => (registros = value));
+    const request = http.expectOne('/api/departamentos');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      nomeDepartamento: 'Diretoria de Operações',
+      centroCusto: 'CC-OPE-001',
+      estabelecimentoId: 1,
+      departamentoPaiId: null,
+      gestorResponsavelId: null,
+    });
+    request.flush({ id: 7 });
+  });
 
-    http.expectNone('/mock-data/estrutura-organizacional.json');
-    expect(registros[0].nomeDepartamento).toBe('Diretoria Local');
+  it('obtém colaboradores ativos para a seleção de gestor', () => {
+    let gestores: { id: number; nome: string }[] = [];
+    service.listarGestores().subscribe((value) => (gestores = value));
+
+    http.expectOne('/api/colaboradores').flush([{ id: 4, nomeCompleto: 'Ana Souza' }]);
+
+    expect(gestores).toEqual([{ id: 4, nome: 'Ana Souza' }]);
   });
 });

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, timeout } from 'rxjs';
 
 interface ViaCepResponse {
   erro?: boolean;
@@ -23,6 +23,7 @@ export class ViaCepService {
 
   buscar(cep: string): Observable<EnderecoCep | null> {
     return this.http.get<ViaCepResponse>(`https://viacep.com.br/ws/${cep}/json/`).pipe(
+      timeout(5000),
       map((response) => {
         if (response.erro) {
           return null;

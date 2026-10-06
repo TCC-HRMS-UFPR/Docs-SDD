@@ -54,6 +54,34 @@ public record CriarAdmissaoRequest(
 
         @NotBlank(message = "A UF é obrigatória")
         @Pattern(regexp = "[A-Za-z]{2}", message = "A UF deve conter duas letras")
-        String uf
+        String uf,
+
+        @Size(max = 20, message = "O RG deve ter no máximo 20 caracteres")
+        String rg,
+
+        @NotBlank(message = "O e-mail pessoal é obrigatório")
+        @jakarta.validation.constraints.Email(message = "Informe um e-mail pessoal válido")
+        @Size(max = 254, message = "O e-mail pessoal deve ter no máximo 254 caracteres")
+        String emailPessoal,
+
+        @Size(max = 20, message = "O telefone deve ter no máximo 20 caracteres")
+        String telefone
 ) {
+    public CriarAdmissaoRequest(
+            String nomeCompleto,
+            String cpf,
+            LocalDate dataNascimento,
+            Sexo sexo,
+            EstadoCivil estadoCivil,
+            String cep,
+            String logradouro,
+            String numero,
+            String complemento,
+            String bairro,
+            String cidade,
+            String uf
+    ) {
+        this(nomeCompleto, cpf, dataNascimento, sexo, estadoCivil, cep, logradouro, numero, complemento, bairro, cidade, uf,
+                null, "", null);
+    }
 }

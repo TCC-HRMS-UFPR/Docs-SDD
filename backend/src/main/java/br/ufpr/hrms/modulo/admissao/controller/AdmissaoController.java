@@ -5,6 +5,7 @@ import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoCanceladaResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoDetalheResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoEfetivadaResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AtualizarContratoAdmissaoRequest;
+import br.ufpr.hrms.modulo.admissao.DTO.AtualizarDadosPessoaisAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.DTO.ContratoAdmissaoResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AtualizarDependentesAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.DTO.CriarAdmissaoRequest;
@@ -60,6 +61,14 @@ public class AdmissaoController {
     @PostMapping("/{id}/cancelamento")
     public ResponseEntity<AdmissaoCanceladaResponse> cancelar(@PathVariable Long id) {
         return ResponseEntity.ok(admissaoService.cancelar(id));
+    }
+
+    @PutMapping("/{id}/dados-pessoais")
+    public ResponseEntity<AdmissaoDetalheResponse> atualizarDadosPessoais(
+            @PathVariable Long id,
+            @Valid @RequestBody AtualizarDadosPessoaisAdmissaoRequest request
+    ) {
+        return ResponseEntity.ok(admissaoService.atualizarDadosPessoais(id, request));
     }
 
     @PutMapping("/{id}/dependentes")

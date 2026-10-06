@@ -9,7 +9,24 @@ on:
 permissions:
   contents: read
 
+# Mantém somente a execução mais recente por PR/branch; a publicação da versão
+# mais nova continua aguardando todas as validações do respectivo commit.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  actions-lint:
+    name: CI — workflows
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter código
+        uses: actions/checkout@v6
+      - name: Validar workflows do GitHub Actions
+        uses: docker://rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+        with:
+          args: -color
+
   secret-scan:
     name: Segurança — segredos e configurações
     runs-on: ubuntu-latest
@@ -117,6 +134,7 @@ jobs:
     name: Imagens — build
     needs:
       - secret-scan
+      - actions-lint
       - backend
       - frontend
     runs-on: ubuntu-latest
@@ -132,6 +150,8 @@ jobs:
           file: ./backend/Dockerfile
           push: false
           tags: volsung-backend:ci-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-backend
+          cache-to: type=gha,mode=max,scope=volsung-backend
       - name: Buildar frontend
         uses: docker/build-push-action@v7
         with:
@@ -140,6 +160,8 @@ jobs:
           push: false
           load: true
           tags: volsung-frontend:ci-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-frontend
+          cache-to: type=gha,mode=max,scope=volsung-frontend
       - name: Validar proteção de framing do Keycloak
         shell: bash
         run: frontend/nginx/verify-keycloak-frame-ancestors.sh "volsung-frontend:ci-${{ github.sha }}"
@@ -151,6 +173,8 @@ jobs:
           push: false
           load: true
           tags: volsung-keycloak:ci-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-keycloak
+          cache-to: type=gha,mode=max,scope=volsung-keycloak
       - name: Verificar provider do tema na imagem Keycloak
         shell: bash
         run: |
@@ -165,6 +189,8 @@ jobs:
           push: false
           load: true
           tags: volsung-openldap:ci-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-openldap
+          cache-to: type=gha,mode=max,scope=volsung-openldap
       - name: Smoke test do OpenLDAP
         shell: bash
         run: |
@@ -323,15 +349,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
-          export KEYCLOAK_POSTGRES_PASSWORD="$(openssl rand -hex 32)"
-          export LDAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
-          export LDAP_KEYCLOAK_BIND_PASSWORD="$(openssl rand -hex 32)"
-          export LDAP_SEED_PASSWORD="$(openssl rand -hex 32)"
-          export LDAP_UPDATED_PASSWORD="V0lsung!$(openssl rand -hex 16)"
+          POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          KEYCLOAK_POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          LDAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+          LDAP_KEYCLOAK_BIND_PASSWORD="$(openssl rand -hex 32)"
+          LDAP_SEED_PASSWORD="$(openssl rand -hex 32)"
+          LDAP_UPDATED_PASSWORD="V0lsung!$(openssl rand -hex 16)"
+          export POSTGRES_PASSWORD KEYCLOAK_POSTGRES_PASSWORD LDAP_ADMIN_PASSWORD
+          export LDAP_KEYCLOAK_BIND_PASSWORD LDAP_SEED_PASSWORD LDAP_UPDATED_PASSWORD
           export KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME=ci-admin
-          export KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
-          export KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET="$(openssl rand -hex 32)"
+          KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD="$(openssl rand -hex 32)"
+          KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET="$(openssl rand -hex 32)"
+          export KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET
           export PUBLIC_APP_ORIGIN=https://volsung.example.test
           export KEYCLOAK_PUBLIC_URL=https://volsung.example.test/auth
           export KEYCLOAK_ADMIN_PUBLIC_ORIGIN=https://keycloakadmin.example.test
@@ -359,7 +388,11 @@ jobs:
           test -f "$realm_mount_source/volsung-realm.json"
           "${compose[@]}" up --build --wait postgres-keycloak openldap keycloak
           "${compose[@]}" run --rm keycloak-config-cli
-          "${compose[@]}" run --rm keycloak-config-cli
+          # Exerce a atualização de um realm existente; o cache normalmente
+          # pula uma importação cujo checksum não mudou.
+          "${compose[@]}" run --rm -e IMPORT_CACHE_ENABLED=false keycloak-config-cli
+          # As aspas preservam as variáveis para o bash dentro do contêiner Keycloak.
+          # shellcheck disable=SC2016
           "${compose[@]}" exec -T -e LDAP_UPDATED_PASSWORD="$LDAP_UPDATED_PASSWORD" keycloak bash -ec '
             /opt/keycloak/bin/kcadm.sh config credentials \
               --server http://localhost:8080/auth \
@@ -369,6 +402,24 @@ jobs:
             test -f /opt/keycloak/providers/volsung-keycloak-theme.jar
             realm=$(/opt/keycloak/bin/kcadm.sh get realms/volsung)
             printf "%s\n" "$realm" | grep -q "\"loginTheme\" : \"volsung\""
+            account_client_id=$(/opt/keycloak/bin/kcadm.sh get clients -r volsung \
+              -q clientId=account --fields id --format csv --noquotes)
+            account_console=$(/opt/keycloak/bin/kcadm.sh get clients -r volsung \
+              -q clientId=account-console)
+            account_console_id=$(/opt/keycloak/bin/kcadm.sh get clients -r volsung \
+              -q clientId=account-console --fields id --format csv --noquotes)
+            test -n "$account_client_id"
+            test -n "$account_console_id"
+            printf "%s\n" "$account_console" | grep -q "\"fullScopeAllowed\" : false"
+            printf "%s\n" "$account_console" | grep -q "\"directAccessGrantsEnabled\" : false"
+            account_scopes=$(/opt/keycloak/bin/kcadm.sh get \
+              "clients/$account_console_id/scope-mappings/clients/$account_client_id" -r volsung \
+              --fields name --format csv --noquotes)
+            test "$(printf "%s\n" "$account_scopes" | wc -l)" -eq 2
+            for role in manage-account view-groups; do
+              printf "%s\n" "$account_scopes" | grep -Fx "$role" > /dev/null \
+                || { echo "Account Console perdeu o escopo nativo $role após atualizar o realm" >&2; exit 1; }
+            done
             fetch_keycloak_resource() {
               exec 3<>/dev/tcp/127.0.0.1/8080
               printf "GET %s HTTP/1.0\r\nHost: volsung.example.test\r\nConnection: close\r\n\r\n" "$1" >&3
@@ -422,6 +473,8 @@ jobs:
                 | grep -q "\"username\" : \"$username\""
             done
           '
+          # As aspas preservam as variáveis para o bash dentro do contêiner Keycloak.
+          # shellcheck disable=SC2016
           "${compose[@]}" exec -T -e LDAP_UPDATED_PASSWORD="$LDAP_UPDATED_PASSWORD" keycloak bash -ec '
             /opt/keycloak/bin/kcadm.sh config credentials \
               --server http://localhost:8080/auth \
@@ -494,6 +547,8 @@ jobs:
             '(objectClass=*)' member)
           printf '%s\n' "$provisioned_membership" \
             | grep -Fx "member: $provisioned_user_dn" > /dev/null
+          # As aspas preservam as variáveis para o bash dentro do contêiner Keycloak.
+          # shellcheck disable=SC2016
           "${compose[@]}" exec -T -e LDAP_UPDATED_PASSWORD="$LDAP_UPDATED_PASSWORD" keycloak bash -ec '
             /opt/keycloak/bin/kcadm.sh config credentials \
               --server http://localhost:8080/auth \
@@ -563,6 +618,8 @@ jobs:
           file: ./backend/Dockerfile
           push: true
           tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-backend:sha-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-backend
+          cache-to: type=gha,mode=max,scope=volsung-backend
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -573,6 +630,8 @@ jobs:
           file: ./frontend/Dockerfile
           push: true
           tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-frontend:sha-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-frontend
+          cache-to: type=gha,mode=max,scope=volsung-frontend
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -583,6 +642,8 @@ jobs:
           file: ./identity/keycloak/Dockerfile
           push: true
           tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-keycloak:sha-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-keycloak
+          cache-to: type=gha,mode=max,scope=volsung-keycloak
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -593,6 +654,8 @@ jobs:
           file: ./infra/openldap/Dockerfile.dev
           push: true
           tags: ghcr.io/${{ steps.ghcr_namespace.outputs.value }}/volsung-openldap:sha-${{ github.sha }}
+          cache-from: type=gha,scope=volsung-openldap
+          cache-to: type=gha,mode=max,scope=volsung-openldap
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}

@@ -1,7 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, defer, map, of, throwError } from 'rxjs';
-import { readLocalValue, writeLocalValue } from '../../../core/storage/local-storage-value';
 import {
   CalculoContratoFolha,
   ColaboradorFolhaLocal,
@@ -549,4 +548,22 @@ function calculosExemplo(colaboradores: ColaboradorFolhaLocal[]): CalculoContrat
 
 function somenteDigitos(valor: string): string {
   return valor.replace(/\D/g, '');
+}
+
+function readLocalValue<T>(key: string): T | null {
+  const rawValue = localStorage.getItem(key);
+  if (rawValue === null) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(rawValue) as T;
+  } catch {
+    localStorage.removeItem(key);
+    return null;
+  }
+}
+
+function writeLocalValue<T>(key: string, value: T): void {
+  localStorage.setItem(key, JSON.stringify(value));
 }

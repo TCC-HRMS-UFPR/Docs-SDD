@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { ReactiveFormsModule, Validators, NonNullableFormBuilder } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { debounceTime, distinctUntilChanged, take } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
@@ -11,6 +11,7 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { SelectModule } from 'primeng/select';
 import {
   AdmissaoApiService,
+  AtualizarDadosPessoaisAdmissaoRequest,
   CriarAdmissaoRequest,
   EstadoCivil,
   Sexo,
@@ -27,6 +28,8 @@ import { SidebarComponent } from '../../layout/sidebar/sidebar';
 
 type EstadoCpf = 'inicial' | 'consultando' | 'disponivel' | 'cadastrado';
 type EstadoCep = 'inicial' | 'consultando' | 'encontrado' | 'manual';
+
+const CAMPOS_ENDERECO_AUTOMATICO = ['logradouro', 'bairro', 'cidade', 'uf'] as const;
 
 interface Opcao<T extends string> {
   label: string;
@@ -54,6 +57,7 @@ export class AdmissaoDadosPessoaisComponent {
   private readonly viaCep = inject(ViaCepService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
   readonly sexoOptions: Opcao<Sexo>[] = [
     { label: 'Masculino', value: 'MASCULINO' },
@@ -104,6 +108,13 @@ export class AdmissaoDadosPessoaisComponent {
     dataNascimento: this.formBuilder.control('', [Validators.required, pastDateValidator()]),
     sexo: this.formBuilder.control<Sexo | ''>('', Validators.required),
     estadoCivil: this.formBuilder.control<EstadoCivil | ''>('', Validators.required),
+    rg: this.formBuilder.control('', Validators.maxLength(20)),
+    emailPessoal: this.formBuilder.control('', [
+      Validators.required,
+      Validators.email,
+      Validators.maxLength(254),
+    ]),
+    telefone: this.formBuilder.control('', Validators.maxLength(20)),
     cep: this.formBuilder.control('', [Validators.required, Validators.pattern(/^\d{5}-?\d{3}$/)]),
     logradouro: this.formBuilder.control('', [Validators.required, Validators.maxLength(160)]),
     numero: this.formBuilder.control('', [Validators.required, Validators.maxLength(20)]),
@@ -119,7 +130,10 @@ export class AdmissaoDadosPessoaisComponent {
   readonly cancelando = signal(false);
   readonly cancelarVisivel = signal(false);
   readonly erroEnvio = signal('');
+  readonly mensagemCep = signal('');
   readonly admissaoCriada = signal<number | null>(null);
+  readonly admissaoExistente = signal(false);
+  readonly carregandoAdmissao = signal(false);
 
   constructor() {
     this.form.controls.cpf.valueChanges
@@ -144,8 +158,14 @@ export class AdmissaoDadosPessoaisComponent {
           this.form.controls.cep.setValue(formatted, { emitEvent: false });
         }
 
+        this.habilitarCamposEnderecoAutomatico();
         this.consultarCep(digitsOnly(formatted));
       });
+
+    const admissaoId = this.idDaRota();
+    if (admissaoId !== null) {
+      this.carregarAdmissaoPersistida(admissaoId);
+    }
   }
 
   campoInvalido(campo: keyof typeof this.form.controls): boolean {
@@ -154,12 +174,11 @@ export class AdmissaoDadosPessoaisComponent {
   }
 
   podeAvancarParaDependentes(): boolean {
-    return (
-      this.form.valid &&
-      this.estadoCpf() === 'disponivel' &&
-      !this.salvando() &&
-      this.admissaoCriada() === null
-    );
+    if (!this.admissaoExistente() && this.admissaoCriada() !== null) {
+      return false;
+    }
+    const cpfDisponivel = this.admissaoExistente() || this.estadoCpf() === 'disponivel';
+    return this.form.valid && cpfDisponivel && !this.salvando() && !this.carregandoAdmissao();
   }
 
   verificarCpf(): void {
@@ -238,7 +257,6 @@ export class AdmissaoDadosPessoaisComponent {
 
   private finalizarCancelamentoLocal(): void {
     this.form.reset();
-    this.liberarEndereco();
     this.admissaoCriada.set(null);
     this.cancelarVisivel.set(false);
     this.router.navigate(['/dashboard']);
@@ -246,6 +264,33 @@ export class AdmissaoDadosPessoaisComponent {
 
   enviar(): void {
     this.erroEnvio.set('');
+    const admissaoExistente = this.admissaoCriada();
+    if (this.admissaoExistente() && admissaoExistente !== null) {
+      this.form.markAllAsTouched();
+      if (!this.podeAvancarParaDependentes()) {
+        return;
+      }
+      this.salvando.set(true);
+      this.admissaoApi
+        .atualizarDadosPessoais(admissaoExistente, this.atualizarDadosPessoaisRequest())
+        .pipe(take(1))
+        .subscribe({
+          next: () => {
+            this.salvando.set(false);
+            this.router.navigate(['/rh/admissoes', admissaoExistente, 'dependentes']);
+          },
+          error: (error: { status?: number; error?: { detail?: string } }) => {
+            this.salvando.set(false);
+            this.erroEnvio.set(
+              error.status === 401 || error.status === 403
+                ? 'Sua sessão não tem permissão para alterar esta admissão.'
+                : (error.error?.detail ?? 'Não foi possível atualizar os dados. Tente novamente.'),
+            );
+          },
+        });
+      return;
+    }
+
     this.form.markAllAsTouched();
 
     if (!this.podeAvancarParaDependentes()) {
@@ -262,8 +307,17 @@ export class AdmissaoDadosPessoaisComponent {
           this.admissaoCriada.set(id);
           this.router.navigate(['/rh/admissoes', id, 'dependentes']);
         },
-        error: (error: { status?: number; error?: { detail?: string } }) => {
+        error: (error: { status?: number; error?: { title?: string; detail?: string } }) => {
           this.salvando.set(false);
+
+          if (error.status === 409 && error.error?.title === 'E-mail pessoal já cadastrado') {
+            this.form.controls.emailPessoal.setErrors({
+              ...this.form.controls.emailPessoal.errors,
+              emailPessoalJaCadastrado: true,
+            });
+            this.erroEnvio.set('Este e-mail pessoal já está cadastrado no sistema.');
+            return;
+          }
 
           if (error.status === 409) {
             this.form.controls.cpf.setErrors({
@@ -286,11 +340,12 @@ export class AdmissaoDadosPessoaisComponent {
   private consultarCep(cep: string): void {
     if (cep.length !== 8) {
       this.estadoCep.set('inicial');
-      this.liberarEndereco();
+      this.mensagemCep.set('');
       return;
     }
 
     this.estadoCep.set('consultando');
+    this.mensagemCep.set('');
     this.viaCep
       .buscar(cep)
       .pipe(take(1))
@@ -307,20 +362,93 @@ export class AdmissaoDadosPessoaisComponent {
             !endereco.cidade ||
             !endereco.uf
           ) {
+            this.form.patchValue({
+              ...(endereco?.logradouro ? { logradouro: endereco.logradouro } : {}),
+              ...(endereco?.bairro ? { bairro: endereco.bairro } : {}),
+              ...(endereco?.cidade ? { cidade: endereco.cidade } : {}),
+              ...(endereco?.uf ? { uf: endereco.uf } : {}),
+            });
             this.estadoCep.set('manual');
-            this.liberarEndereco();
+            this.mensagemCep.set(
+              'CEP não possui endereço completo. Preencha os campos restantes manualmente.',
+            );
             return;
           }
 
-          this.form.patchValue(endereco);
-          this.bloquearEndereco();
+          this.form.patchValue({
+            ...(endereco.logradouro ? { logradouro: endereco.logradouro } : {}),
+            ...(endereco.bairro ? { bairro: endereco.bairro } : {}),
+            cidade: endereco.cidade,
+            uf: endereco.uf,
+          });
+          this.desabilitarCamposEnderecoAutomatico();
           this.estadoCep.set('encontrado');
+          this.mensagemCep.set(
+            'Endereço preenchido pelo CEP. Altere o CEP para consultar outro endereço.',
+          );
         },
-        error: () => {
+        error: (error: { name?: string }) => {
           this.estadoCep.set('manual');
-          this.liberarEndereco();
+          this.mensagemCep.set(
+            error.name === 'TimeoutError'
+              ? 'A consulta de CEP demorou demais. Preencha o endereço manualmente.'
+              : 'Não foi possível consultar o CEP agora. Preencha o endereço manualmente.',
+          );
         },
       });
+  }
+
+  private carregarAdmissaoPersistida(admissaoId: number): void {
+    this.carregandoAdmissao.set(true);
+    this.admissaoApi
+      .buscar(admissaoId)
+      .pipe(take(1))
+      .subscribe({
+        next: (admissao) => {
+          this.carregandoAdmissao.set(false);
+          if (admissao.status !== 'ADMISSAO_EM_ANDAMENTO') {
+            this.erroEnvio.set('Esta admissão não está disponível para alteração.');
+            return;
+          }
+
+          this.form.patchValue(
+            {
+              nomeCompleto: admissao.nomeCompleto,
+              cpf: formatCpf(admissao.cpf),
+              dataNascimento: admissao.dataNascimento,
+              sexo: admissao.sexo,
+              estadoCivil: admissao.estadoCivil,
+              rg: admissao.rg ?? '',
+              emailPessoal: admissao.emailPessoal ?? '',
+              telefone: admissao.telefone ?? '',
+              cep: formatCep(admissao.cep),
+              logradouro: admissao.logradouro,
+              numero: admissao.numero,
+              complemento: admissao.complemento ?? '',
+              bairro: admissao.bairro,
+              cidade: admissao.cidade,
+              uf: admissao.uf,
+            },
+            { emitEvent: false },
+          );
+          this.form.controls.cpf.disable({ emitEvent: false });
+          this.admissaoCriada.set(admissao.id);
+          this.admissaoExistente.set(true);
+        },
+        error: (error: { status?: number; error?: { detail?: string } }) => {
+          this.carregandoAdmissao.set(false);
+          this.erroEnvio.set(
+            error.status === 401 || error.status === 403
+              ? 'Sua sessão não tem permissão para consultar esta admissão.'
+              : (error.error?.detail ?? 'Não foi possível carregar a admissão.'),
+          );
+        },
+      });
+  }
+
+  private idDaRota(): number | null {
+    const value = Number(this.route.snapshot.paramMap.get('id'));
+    return Number.isSafeInteger(value) && value > 0 ? value : null;
   }
 
   private criarRequest(): CriarAdmissaoRequest {
@@ -339,21 +467,27 @@ export class AdmissaoDadosPessoaisComponent {
       bairro: dados.bairro.trim(),
       cidade: dados.cidade.trim(),
       uf: dados.uf,
+      rg: dados.rg.trim() || null,
+      emailPessoal: dados.emailPessoal.trim(),
+      telefone: dados.telefone.trim() || null,
     };
   }
 
-  private bloquearEndereco(): void {
-    this.form.controls.logradouro.disable({ emitEvent: false });
-    this.form.controls.bairro.disable({ emitEvent: false });
-    this.form.controls.cidade.disable({ emitEvent: false });
-    this.form.controls.uf.disable({ emitEvent: false });
+  private atualizarDadosPessoaisRequest(): AtualizarDadosPessoaisAdmissaoRequest {
+    const { cpf: _cpf, ...dados } = this.criarRequest();
+    return dados;
   }
 
-  private liberarEndereco(): void {
-    this.form.controls.logradouro.enable({ emitEvent: false });
-    this.form.controls.bairro.enable({ emitEvent: false });
-    this.form.controls.cidade.enable({ emitEvent: false });
-    this.form.controls.uf.enable({ emitEvent: false });
+  private habilitarCamposEnderecoAutomatico(): void {
+    CAMPOS_ENDERECO_AUTOMATICO.forEach((campo) =>
+      this.form.controls[campo].enable({ emitEvent: false }),
+    );
+  }
+
+  private desabilitarCamposEnderecoAutomatico(): void {
+    CAMPOS_ENDERECO_AUTOMATICO.forEach((campo) =>
+      this.form.controls[campo].disable({ emitEvent: false }),
+    );
   }
 
   private clearCpfCadastradoError(): void {
