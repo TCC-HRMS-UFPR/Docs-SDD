@@ -1,0 +1,201 @@
+<section class="mx-auto w-full max-w-7xl">
+  <header class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+    <div>
+      <p class="text-sm font-semibold text-volsung-primary">REVISÃO DA FOLHA</p>
+      <div class="mt-1 flex flex-wrap items-center gap-3">
+        <h1 class="text-2xl font-bold text-volsung-ink">Competência {{ rotuloCompetencia() }}</h1>
+        @if (resumo(); as dados) {
+          <p-tag
+            [value]="rotuloStatusCompetencia(dados.competencia.status)"
+            [severity]="severidadeCompetencia(dados.competencia.status)"
+          />
+        }
+      </div>
+      <p class="mt-1 text-sm text-volsung-muted">
+        Confira os valores consolidados antes do fechamento.
+      </p>
+    </div>
+
+    <div class="flex flex-wrap gap-2">
+      <p-button
+        icon="pi pi-arrow-left"
+        label="Voltar"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="voltar()"
+      />
+      @if (resumo(); as dados) {
+        <p-button
+          icon="pi pi-refresh"
+          label="Recalcular lote"
+          severity="secondary"
+          [disabled]="dados.competencia.status !== 'EM_ABERTO' || processando()"
+          [loading]="processando()"
+          (onClick)="recalcular()"
+        />
+        @if (gestorRh && dados.competencia.status === 'EM_ABERTO') {
+          <p-button
+            icon="pi pi-lock"
+            label="Fechar competência"
+            [disabled]="possuiErros() || !dados.contratos.length || processando()"
+            (onClick)="confirmarFechamento.set(true)"
+          />
+        }
+        @if (gestorRh && dados.competencia.status === 'FECHADA') {
+          <p-button
+            icon="pi pi-lock-open"
+            label="Reabrir competência"
+            severity="danger"
+            [disabled]="processando()"
+            (onClick)="abrirReabertura()"
+          />
+        }
+      }
+    </div>
+  </header>
+
+  @if (mensagemSucesso()) {
+    <p-message class="mb-4 block" severity="success" [text]="mensagemSucesso()" />
+  }
+  @if (mensagemErro()) {
+    <p-message class="mb-4 block" severity="error" [text]="mensagemErro()" />
+  }
+
+  @if (carregando()) {
+    <div class="flex min-h-64 items-center justify-center" aria-live="polite">
+      <p-progress-spinner ariaLabel="Carregando revisão da folha" />
+    </div>
+  } @else if (resumo(); as dados) {
+    <div
+      class="mb-6 grid gap-px overflow-hidden border border-volsung-border bg-volsung-border md:grid-cols-3"
+    >
+      <div class="bg-white px-5 py-4">
+        <p class="text-sm text-volsung-muted">Custo total da folha</p>
+        <p class="mt-1 text-xl font-bold text-volsung-ink">
+          {{ formatarMoeda(dados.totais.custoTotalFolha) }}
+        </p>
+      </div>
+      <div class="bg-white px-5 py-4">
+        <p class="text-sm text-volsung-muted">Total líquido a pagar</p>
+        <p class="mt-1 text-xl font-bold text-volsung-ink">
+          {{ formatarMoeda(dados.totais.totalLiquido) }}
+        </p>
+      </div>
+      <div class="bg-white px-5 py-4">
+        <p class="text-sm text-volsung-muted">Encargos sociais</p>
+        <p class="mt-1 text-xl font-bold text-volsung-ink">
+          {{ formatarMoeda(dados.totais.totalEncargosSociais) }}
+        </p>
+      </div>
+    </div>
+
+    <div class="overflow-hidden border border-volsung-border bg-white">
+      <p-table
+        [value]="dados.contratos"
+        [tableStyle]="{ 'min-width': '72rem' }"
+        styleClass="p-datatable-sm"
+      >
+        <ng-template #header>
+          <tr>
+            <th>Matrícula</th>
+            <th>Colaborador</th>
+            <th>Departamento</th>
+            <th>Salário base</th>
+            <th>Total proventos</th>
+            <th>Total descontos</th>
+            <th>Líquido</th>
+            <th>Status do cálculo</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-contrato>
+          <tr>
+            <td class="font-medium">{{ contrato.matricula }}</td>
+            <td>{{ contrato.colaborador }}</td>
+            <td>{{ contrato.departamento }}</td>
+            <td>{{ formatarMoeda(contrato.salarioBase) }}</td>
+            <td>{{ formatarMoeda(contrato.totalProventos) }}</td>
+            <td>{{ formatarMoeda(contrato.totalDescontos) }}</td>
+            <td class="font-semibold">{{ formatarMoeda(contrato.liquido) }}</td>
+            <td>
+              <p-tag
+                [value]="rotuloStatusCalculo(contrato.status)"
+                [severity]="severidadeCalculo(contrato.status)"
+              />
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template #emptymessage>
+          <tr>
+            <td colspan="8" class="py-12 text-center text-volsung-muted">
+              Esta competência ainda não possui cálculos. Use “Recalcular lote” para gerar a prévia.
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  }
+</section>
+
+<p-dialog
+  header="Fechar competência"
+  [visible]="confirmarFechamento()"
+  (visibleChange)="confirmarFechamento.set($event)"
+  [modal]="true"
+  [style]="{ width: 'min(32rem, calc(100vw - 2rem))' }"
+>
+  <p class="text-sm leading-6 text-volsung-muted">
+    O fechamento consolida a folha e bloqueia alterações de jornada. Confirme somente depois de
+    revisar todos os contratos.
+  </p>
+  <ng-template #footer>
+    <p-button
+      label="Cancelar"
+      severity="secondary"
+      [text]="true"
+      (onClick)="confirmarFechamento.set(false)"
+    />
+    <p-button icon="pi pi-lock" label="Confirmar fechamento" (onClick)="fechar()" />
+  </ng-template>
+</p-dialog>
+
+<p-dialog
+  header="Reabrir competência"
+  [visible]="dialogoReabertura()"
+  (visibleChange)="dialogoReabertura.set($event)"
+  [modal]="true"
+  [style]="{ width: 'min(36rem, calc(100vw - 2rem))' }"
+>
+  <label class="flex flex-col gap-2 text-sm font-medium text-volsung-ink">
+    Justificativa
+    <textarea
+      pTextarea
+      rows="5"
+      maxlength="500"
+      [ngModel]="justificativa()"
+      (ngModelChange)="justificativa.set($event)"
+      placeholder="Informe o motivo da reabertura"
+    ></textarea>
+  </label>
+  <div
+    class="mt-2 flex justify-between text-xs"
+    [class.text-volsung-danger]="justificativa().length > 0 && !justificativaValida()"
+  >
+    <span>Mínimo de 20 caracteres</span>
+    <span>{{ justificativa().length }}/500</span>
+  </div>
+  <ng-template #footer>
+    <p-button
+      label="Cancelar"
+      severity="secondary"
+      [text]="true"
+      (onClick)="dialogoReabertura.set(false)"
+    />
+    <p-button
+      icon="pi pi-lock-open"
+      label="Confirmar reabertura"
+      severity="danger"
+      [disabled]="!justificativaValida()"
+      (onClick)="reabrir()"
+    />
+  </ng-template>
+</p-dialog>

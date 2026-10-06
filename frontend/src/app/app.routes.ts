@@ -10,7 +10,6 @@ import { canMatchPerfis, guardDePerfis } from './core/guards/role-guard';
 
 import { OrganogramaComponent } from './features/funcionarios/organograma/organograma';
 import { EquipeComponent } from './features/funcionarios/equipe/equipe';
-import { FolhaPagamentoComponent } from './features/rh/folha-pagamento/folha-pagamento';
 
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
@@ -94,7 +93,29 @@ export const routes: Routes = [
       {
         path: 'funcionario-rh',
         canActivate: [guardDePerfis('FUNCIONARIO_RH')],
-        children: [{ path: 'folha', component: FolhaPagamentoComponent }],
+        children: [
+          {
+            path: 'folha',
+            loadComponent: () =>
+              import('./features/rh/folha-pagamento/folha-pagamento').then(
+                (module) => module.FolhaPagamentoComponent,
+              ),
+          },
+          {
+            path: 'folha/competencias/:competenciaId/jornada',
+            loadComponent: () =>
+              import('./features/rh/folha-pagamento/jornada-competencia').then(
+                (module) => module.JornadaCompetenciaComponent,
+              ),
+          },
+          {
+            path: 'folha/competencias/:competenciaId/revisao',
+            loadComponent: () =>
+              import('./features/rh/folha-pagamento/revisao-folha').then(
+                (module) => module.RevisaoFolhaComponent,
+              ),
+          },
+        ],
       },
 
       {

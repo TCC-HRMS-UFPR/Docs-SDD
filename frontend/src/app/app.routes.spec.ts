@@ -18,6 +18,9 @@ import { DepartamentosComponent } from './features/rh-admin/departamentos/depart
 import { EmpresaComponent } from './features/rh-admin/empresa/empresa';
 import { EstabelecimentosComponent } from './features/rh-admin/estabelecimentos/estabelecimentos';
 import { CargosComponent } from './features/rh-admin/cargos/cargos';
+import { FolhaPagamentoComponent } from './features/rh/folha-pagamento/folha-pagamento';
+import { JornadaCompetenciaComponent } from './features/rh/folha-pagamento/jornada-competencia';
+import { RevisaoFolhaComponent } from './features/rh/folha-pagamento/revisao-folha';
 import { JornadaComponent } from './features/rh/jornada/jornada';
 
 describe('rotas de admissão', () => {
@@ -127,5 +130,27 @@ describe('rotas do Gestor de RH', () => {
     expect(route).toBeDefined();
     expect(route?.canActivate).toHaveLength(1);
     expect(route?.canActivate?.[0]).toEqual(expect.any(Function));
+  });
+});
+
+describe('rotas da folha de pagamento', () => {
+  function rotasFolha(): Route[] | undefined {
+    const painel = routes.find((route) => route.path === '');
+    return painel?.children?.find((route) => route.path === 'funcionario-rh')?.children;
+  }
+
+  it('registra competências, jornada e revisão na área de RH', async () => {
+    const rotas = rotasFolha();
+    const competencias = rotas?.find((route) => route.path === 'folha');
+    const jornada = rotas?.find(
+      (route) => route.path === 'folha/competencias/:competenciaId/jornada',
+    );
+    const revisao = rotas?.find(
+      (route) => route.path === 'folha/competencias/:competenciaId/revisao',
+    );
+
+    expect(await competencias?.loadComponent?.()).toBe(FolhaPagamentoComponent);
+    expect(await jornada?.loadComponent?.()).toBe(JornadaCompetenciaComponent);
+    expect(await revisao?.loadComponent?.()).toBe(RevisaoFolhaComponent);
   });
 });

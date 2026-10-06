@@ -21,3 +21,13 @@ describe('menu de Gestao RH', () => {
     }
   });
 });
+
+describe('menu de Operações RH', () => {
+  it('oferece acesso à folha para Funcionário de RH e Gestor de RH', () => {
+    const secao = MENU_LATERAL.find((item) => item.titulo === 'Operações RH');
+    const folha = secao?.itens.find((item) => item.rota === '/funcionario-rh/folha');
+
+    expect(folha?.rotulo).toBe('Folha de pagamento');
+    expect(folha?.perfis).toEqual(['FUNCIONARIO_RH', 'GESTOR_RH']);
+  });
+});
