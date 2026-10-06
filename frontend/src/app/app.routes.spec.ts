@@ -149,7 +149,7 @@ describe('rotas da folha de pagamento', () => {
       (route) => route.path === 'folha/competencias/:competenciaId/revisao',
     );
 
-    expect(competencias?.component).toBe(FolhaPagamentoComponent);
+    expect(await competencias?.loadComponent?.()).toBe(FolhaPagamentoComponent);
     expect(await jornada?.loadComponent?.()).toBe(JornadaCompetenciaComponent);
     expect(await revisao?.loadComponent?.()).toBe(RevisaoFolhaComponent);
   });
