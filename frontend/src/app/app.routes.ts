@@ -106,14 +106,28 @@ export const routes: Routes = [
       // RH operacional (Funcionário de RH e Gestor de RH)
       {
         path: 'funcionario-rh',
-        canActivate: [guardDePerfis('FUNCIONARIO_RH')],
+        canActivate: [guardDePerfis('FUNCIONARIO_RH', 'GESTOR_RH')],
         children: [
           //{ path: 'ferias/recibo', component: ReciboFeriasComponent },
           //{ path: 'rescisao', component: RescisaoComponent },
           //{ path: 'jornada', component: JornadaComponent },
           //{ path: 'contratos/templates', component: ContratosTemplatesComponent },
           //{ path: 'contratos/rubricas', component: ContratosRubricasComponent },
-          //{ path: 'folha', component: FolhaPagamentoComponent },
+          { path: 'folha', component: FolhaPagamentoComponent },
+          {
+            path: 'folha/competencias/:competenciaId/jornada',
+            loadComponent: () =>
+              import('./features/rh/folha-pagamento/jornada-competencia').then(
+                (module) => module.JornadaCompetenciaComponent,
+              ),
+          },
+          {
+            path: 'folha/competencias/:competenciaId/revisao',
+            loadComponent: () =>
+              import('./features/rh/folha-pagamento/revisao-folha').then(
+                (module) => module.RevisaoFolhaComponent,
+              ),
+          },
         ],
       },
 

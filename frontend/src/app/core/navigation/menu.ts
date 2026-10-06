@@ -36,14 +36,17 @@ export const MENU_LATERAL: SecaoMenu[] = [
   {
     titulo: 'Operações RH',
     itens: [
-      { rotulo: 'Em desenvolvimento', rota: '/rh/admissoes/nova', perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'] }
-      //{ rotulo: 'Admissão', rota: '/rh/admissoes/nova', perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'] },
+      { rotulo: 'Admissões', rota: '/rh/admissoes/nova', perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'] },
+      {
+        rotulo: 'Folha de pagamento',
+        rota: '/funcionario-rh/folha',
+        perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'],
+      },
       //{ rotulo: 'Recibo de férias', rota: '/rh/ferias/recibo', perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'] },
       //{ rotulo: 'Rescisão', rota: '/rh/rescisao', perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'] },
       //{ rotulo: 'Jornada', rota: '/rh/jornada', perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'] },
       //{ rotulo: 'Templates de contrato', rota: '/rh/contratos/templates', perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'] },
       //{ rotulo: 'Contratos e rubricas', rota: '/rh/contratos/rubricas', perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'] },
-      //{ rotulo: 'Folha de pagamento', rota: '/rh/folha', perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'] },
     ],
   },
   {
