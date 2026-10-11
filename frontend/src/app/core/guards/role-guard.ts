@@ -27,7 +27,7 @@ export const guardDePerfis =
   };
 
 /**
- * Guard de MATCH para os casos "gotcha": mesmo caminho de rota com pequenas
+ * Guarda de correspondência para rotas com o mesmo caminho: mesmo caminho de rota com pequenas
  * variações entre perfis. O Angular avalia as rotas na ordem declarada e usa
  * a primeira cujo canMatch retornar true, então as roles mais específicas
  * devem vir primeiro.
