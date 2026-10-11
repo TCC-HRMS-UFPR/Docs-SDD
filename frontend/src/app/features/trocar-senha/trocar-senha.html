@@ -1,36 +1,93 @@
-<main class="mx-auto w-full max-w-2xl p-5 sm:p-8">
+<main class="mx-auto w-full max-w-3xl p-5 sm:p-8">
   <section class="rounded-2xl border border-volsung-border bg-volsung-surface p-6 shadow-sm sm:p-8">
     <p class="text-sm font-semibold tracking-wide text-volsung-accent">CONTA</p>
     <h1 class="mt-2 text-2xl font-bold tracking-tight text-volsung-ink">Segurança da conta</h1>
     <p class="mt-2 text-sm text-volsung-muted">
-      Senha e métodos de autenticação são administrados com segurança pelo Keycloak.
+      Gerencie sua senha, aplicativo autenticador e passkeys.
     </p>
-
     @if (errorMessage) {
       <p-message severity="error" styleClass="mt-6 w-full">{{ errorMessage }}</p-message>
     }
-
-    <div class="mt-8 grid gap-3 sm:grid-cols-2">
+    <div
+      class="mt-8 flex flex-wrap items-center justify-between gap-4 border-b border-volsung-border pb-6"
+    >
+      <div>
+        <h2 class="font-semibold text-volsung-ink">Senha</h2>
+        <p class="mt-1 text-sm text-volsung-muted">Use uma senha exclusiva para sua conta.</p>
+      </div>
       <p-button
-        type="button"
         label="Alterar senha"
         icon="pi pi-key"
         [disabled]="loading"
-        (click)="alterarSenha()"
-        [loading]="loading"
+        (onClick)="alterarSenha()"
       />
+    </div>
+    <div class="mt-6 flex flex-wrap gap-3">
       <p-button
-        type="button"
-        label="Métodos de acesso"
+        label="Configurar autenticador"
         icon="pi pi-shield"
         severity="secondary"
         variant="outlined"
-        (onClick)="abrirCentralDaConta()"
+        [disabled]="loading || carregando()"
+        (onClick)="configurarTotp()"
+      />
+      <p-button
+        label="Cadastrar passkey"
+        icon="pi pi-lock"
+        severity="secondary"
+        variant="outlined"
+        [disabled]="loading || carregando()"
+        (onClick)="cadastrarPasskey()"
       />
     </div>
-    <p class="mt-5 text-sm text-volsung-muted">
-      Na central, você pode gerenciar aplicativo autenticador, passkeys e outros métodos liberados
-      para sua conta.
+    <p class="mt-4 text-sm text-volsung-muted">
+      Para confirmar uma alteração, você deverá autenticar novamente. A confirmação mantém o visual
+      do Volsung e retorna a esta página.
     </p>
+    <div class="mt-8 flex items-center justify-between gap-3">
+      <h2 class="font-semibold text-volsung-ink">Métodos cadastrados</h2>
+      <p-button
+        label="Atualizar"
+        icon="pi pi-refresh"
+        variant="text"
+        [disabled]="carregando() || loading"
+        (onClick)="carregar()"
+      />
+    </div>
+    @if (carregando()) {
+      <p class="mt-4 text-sm text-volsung-muted" role="status">Consultando métodos de acesso…</p>
+    } @else if (!errorMessage && credenciais().length === 0) {
+      <p class="mt-4 rounded-xl bg-volsung-canvas p-4 text-sm text-volsung-muted">
+        Você ainda não cadastrou autenticador ou passkey.
+      </p>
+    }
+    <ul class="mt-4 grid gap-3" aria-label="Métodos de autenticação cadastrados">
+      @for (credencial of credenciais(); track credencial.id) {
+        <li
+          class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-volsung-border p-4"
+        >
+          <div class="min-w-0">
+            <h3 class="font-semibold text-volsung-ink">{{ nomeMetodo(credencial) }}</h3>
+            <p class="mt-1 break-words text-sm text-volsung-muted">
+              {{ credencial.userLabel || 'Sem nome' }}
+            </p>
+            @if (credencial.createdDate) {
+              <p class="mt-1 text-xs text-volsung-muted">
+                Cadastrado em {{ credencial.createdDate | date: 'dd/MM/yyyy' }}
+              </p>
+            }
+          </div>
+          <p-button
+            label="Remover"
+            severity="danger"
+            variant="text"
+            icon="pi pi-trash"
+            [disabled]="loading"
+            [ariaLabel]="'Remover ' + (credencial.userLabel || nomeMetodo(credencial))"
+            (onClick)="remover(credencial)"
+          />
+        </li>
+      }
+    </ul>
   </section>
 </main>

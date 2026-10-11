@@ -53,14 +53,24 @@ export class AuthService {
   }
 
   async updatePassword(): Promise<void> {
-    await this.keycloak.login({
-      action: 'UPDATE_PASSWORD',
-      redirectUri: this.applicationUrl('/dashboard'),
-    });
+    await this.acaoSeguranca('UPDATE_PASSWORD');
   }
-
-  async abrirCentralDaConta(): Promise<void> {
-    await this.keycloak.accountManagement();
+  async configurarTotp(): Promise<void> {
+    await this.acaoSeguranca('CONFIGURE_TOTP');
+  }
+  async cadastrarPasskey(): Promise<void> {
+    await this.acaoSeguranca('webauthn-register-passwordless');
+  }
+  async removerCredencial(id: string): Promise<void> {
+    if (!/^[a-zA-Z0-9-]+$/.test(id)) throw new Error('Identificador de credencial inválido.');
+    await this.acaoSeguranca(`delete_credential:${id}`);
+  }
+  private async acaoSeguranca(action: string): Promise<void> {
+    await this.keycloak.login({
+      action,
+      maxAge: 0,
+      redirectUri: this.applicationUrl('/trocar-senha'),
+    });
   }
 
   private currentRoleLabel(): string {
@@ -79,7 +89,7 @@ export class AuthService {
     return '';
   }
 
-  private applicationUrl(path: '/dashboard' | '/'): string {
+  private applicationUrl(path: '/dashboard' | '/' | '/trocar-senha'): string {
     return new URL(path, window.location.origin).toString();
   }
 }
