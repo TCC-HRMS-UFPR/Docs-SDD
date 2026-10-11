@@ -59,19 +59,18 @@ body,
   border-radius: 0.85rem 0.85rem 1.35rem 1.35rem;
   background: var(--color-volsung-surface);
   box-shadow: 0 0.4rem 1rem rgb(30 79 216 / 18%);
-  content: '';
+  content: "";
 }
 
-.card-pf,
-#kc-content {
+.card-pf {
+  width: 100%;
+  max-width: 31rem;
+  margin: 0 auto;
+  padding: 2rem;
   border: 1px solid var(--color-volsung-border);
   border-radius: 1.25rem;
   background: var(--color-volsung-surface);
   box-shadow: 0 1.25rem 3.5rem rgb(31 41 55 / 10%);
-}
-
-.card-pf {
-  padding: 2rem;
 }
 
 #kc-content-wrapper,
@@ -102,10 +101,10 @@ label {
 }
 
 .form-control,
-input[type='text'],
-input[type='password'],
-input[type='email'],
-input[type='tel'] {
+input[type="text"],
+input[type="password"],
+input[type="email"],
+input[type="tel"] {
   min-height: 2.75rem;
   border: 1px solid var(--color-volsung-border);
   border-radius: 0.7rem;
@@ -115,14 +114,11 @@ input[type='tel'] {
   font-family: var(--font-sans);
 }
 
-/* A falha de credencial do Keycloak é global; ela não identifica um campo. */
-#kc-form-login input[aria-invalid='true'],
-#kc-form-login .form-control[aria-invalid='true'],
-#kc-form-login .pf-v5-c-form-control[aria-invalid='true'],
-#kc-form-login .pf-c-form-control[aria-invalid='true'] {
-  padding-right: 0.75rem !important;
-  border-color: var(--color-volsung-border) !important;
+input[aria-invalid="true"],
+.pf-c-form-control[aria-invalid="true"] {
+  border-color: var(--color-volsung-danger) !important;
   background-image: none !important;
+  background-repeat: no-repeat;
 }
 
 #kc-form-login #input-error {
@@ -137,9 +133,9 @@ input[type='tel'] {
   font-weight: 600;
 }
 
-#kc-content .alert[role='alert'],
-#kc-content .pf-v5-c-alert[role='alert'],
-#kc-content .pf-c-alert[role='alert'] {
+#kc-content .alert[role="alert"],
+#kc-content .pf-v5-c-alert[role="alert"],
+#kc-content .pf-c-alert[role="alert"] {
   display: flex;
   align-items: flex-start;
   gap: 0.65rem;
@@ -156,8 +152,8 @@ input:focus {
 }
 
 .btn-primary,
-input[type='submit'],
-button[type='submit'] {
+input[type="submit"],
+button[type="submit"] {
   min-height: 2.75rem;
   border: 1px solid var(--color-volsung-primary);
   border-radius: 0.7rem;
@@ -170,10 +166,10 @@ button[type='submit'] {
 
 .btn-primary:hover,
 .btn-primary:focus,
-input[type='submit']:hover,
-input[type='submit']:focus,
-button[type='submit']:hover,
-button[type='submit']:focus {
+input[type="submit"]:hover,
+input[type="submit"]:focus,
+button[type="submit"]:hover,
+button[type="submit"]:focus {
   border-color: var(--color-volsung-primary-hover);
   background: var(--color-volsung-primary-hover);
   color: #fff;
@@ -224,10 +220,40 @@ a:focus {
 #kc-reset-password-form .form-group {
   margin-bottom: 1.15rem;
 }
+.volsung-otp-methods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 0.75rem;
+}
+.volsung-otp-methods input[type="radio"] {
+  position: absolute;
+  display: block;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.volsung-otp-methods label {
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--color-volsung-border);
+  border-radius: 0.7rem;
+  background: var(--color-volsung-surface);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.volsung-otp-methods input:checked + label {
+  border-color: var(--color-volsung-primary);
+  background: #f8fafc;
+}
+.volsung-otp-methods input:focus-visible + label {
+  outline: 3px solid rgb(30 79 216 / 30%);
+  outline-offset: 3px;
+}
 
 #kc-info-wrapper {
-  margin-top: 1.25rem;
-  border-radius: 0 0 1.25rem 1.25rem;
+  padding: 1rem;
+  border-radius: 0.7rem;
   background: #f1f5f9;
 }
 
@@ -246,6 +272,179 @@ a:focus {
   }
 
   .card-pf {
-    padding: 1.4rem;
+    padding: 1.25rem;
+  }
+}
+
+#kc-content {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#kc-content-wrapper {
+  margin: 0;
+}
+#kc-username {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-bottom: 1.5rem;
+  overflow-wrap: anywhere;
+}
+#kc-attempted-username {
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.form-group {
+  margin-bottom: 1.25rem;
+}
+label {
+  display: block;
+  margin-bottom: 0.45rem;
+}
+input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) {
+  padding: 0.65rem 0.8rem;
+}
+.pf-c-form-control {
+  width: 100%;
+}
+input:disabled,
+button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+.pf-c-input-group {
+  align-items: stretch;
+}
+.pf-c-input-group > input {
+  border-radius: 0.7rem 0 0 0.7rem;
+}
+.pf-c-input-group > button {
+  min-width: 2.75rem;
+  border: 1px solid var(--color-volsung-border);
+  border-left: 0;
+  border-radius: 0 0.7rem 0.7rem 0;
+  background: #f8fafc;
+  color: var(--color-volsung-ink);
+}
+#kc-form-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+#kc-form-buttons input[type="submit"] {
+  width: 100%;
+}
+#kc-select-credential-form .select-auth-container {
+  display: grid;
+  gap: 0.75rem;
+}
+#kc-select-credential-form .select-auth-box-parent {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 1rem;
+  border: 1px solid var(--color-volsung-border);
+  border-radius: 0.8rem;
+  background: var(--color-volsung-surface);
+  color: var(--color-volsung-ink);
+  text-align: left;
+  box-shadow: none;
+}
+#kc-select-credential-form .select-auth-box-parent:hover {
+  border-color: var(--color-volsung-primary);
+  background: #f8fafc;
+}
+#kc-select-credential-form .select-auth-box-icon {
+  flex: 0 0 1.75rem;
+  margin: 0;
+  padding: 0;
+  color: var(--color-volsung-primary);
+}
+#kc-select-credential-form .kcSelectAuthListItemBodyClass {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#kc-select-credential-form .kcSelectAuthListItemFillClass {
+  display: none;
+}
+#kc-select-credential-form .select-auth-box-headline,
+#kc-select-credential-form .select-auth-box-paragraph {
+  color: var(--color-volsung-ink);
+  font-weight: 700;
+}
+#kc-select-credential-form .select-auth-box-desc {
+  margin-top: 0.3rem;
+  color: var(--color-volsung-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+#kc-select-credential-form .select-auth-box-arrow {
+  flex: 0 0 auto;
+  margin: 0;
+  color: var(--color-volsung-muted);
+}
+button[name="cancel-aia"],
+input[name="cancel-aia"] {
+  border: 1px solid var(--color-volsung-border);
+  background: var(--color-volsung-surface);
+  color: var(--color-volsung-ink);
+  box-shadow: none;
+}
+button[name="cancel-aia"]:hover,
+input[name="cancel-aia"]:hover {
+  border-color: var(--color-volsung-primary);
+  background: #f8fafc;
+  color: var(--color-volsung-ink);
+}
+#kc-select-credential-form .select-auth-box-parent:focus-visible,
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid rgb(30 79 216 / 30%);
+  outline-offset: 3px;
+}
+[id^="input-error"] {
+  display: block;
+  margin-top: 0.5rem;
+  color: var(--color-volsung-danger);
+  font-size: 0.875rem;
+}
+#kc-content .alert {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+  padding: 0.85rem;
+  margin-bottom: 1.25rem;
+  border: 1px solid var(--color-volsung-border);
+}
+#kc-totp-settings {
+  padding-left: 1.25rem;
+}
+#kc-totp-settings li {
+  margin-bottom: 1rem;
+}
+#kc-totp-secret-qr-code {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1rem auto;
+}
+#kc-totp-secret-key {
+  overflow-wrap: anywhere;
+}
+#kc-info {
+  margin: 1.25rem 0 0;
+}
+#kc-info:has(#kc-info-wrapper:empty) {
+  display: none;
+}
+@media (max-width: 480px) {
+  #kc-select-credential-form .select-auth-box-parent {
+    gap: 0.65rem;
+    padding: 0.85rem;
   }
 }
