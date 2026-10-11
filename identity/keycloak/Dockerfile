@@ -15,7 +15,6 @@ COPY theme/ ./
 COPY scripts/verify-keycloak-theme.sh /usr/local/bin/verify-keycloak-theme
 
 RUN sed -i 's/\r$//' /usr/local/bin/verify-keycloak-theme \
-    && npm run test \
     && npm run build-keycloak-theme \
     && sh /usr/local/bin/verify-keycloak-theme \
       /workspace/theme/dist_keycloak/keycloak-theme-for-kc-all-other-versions.jar

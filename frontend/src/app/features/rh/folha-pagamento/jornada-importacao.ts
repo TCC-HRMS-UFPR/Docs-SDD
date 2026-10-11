@@ -107,7 +107,7 @@ function numeroNaoNegativo(valor: string, linha: number, coluna: string): number
   }
 
   const numero = Number(valor.replace(',', '.'));
-  if (!Number.isFinite(numero) || numero < 0) {
+  if (!/^\d+(?:[.,]\d+)?$/.test(valor) || !Number.isFinite(numero) || numero < 0) {
     throw new Error(`Erro na linha ${linha}: valor inválido para ${coluna}.`);
   }
   return numero;

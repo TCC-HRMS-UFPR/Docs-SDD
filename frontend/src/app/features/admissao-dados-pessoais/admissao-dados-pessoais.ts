@@ -6,6 +6,7 @@ import { debounceTime, distinctUntilChanged, take } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
+import { InputMaskModule } from 'primeng/inputmask';
 import { MessageModule } from 'primeng/message';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { SelectModule } from 'primeng/select';
@@ -19,11 +20,15 @@ import {
 import { ViaCepService } from '../../core/services/viacep.service';
 import {
   cpfValidator,
+  textoObrigatorio,
+  UF_PATTERN,
+  TELEFONE_PATTERN,
+  formatTelefone,
   digitsOnly,
   formatCep,
   formatCpf,
   pastDateValidator,
-} from './admissao-dados-pessoais.validators';
+} from '../../core/forms/input.validators';
 import { SidebarComponent } from '../../layout/sidebar/sidebar';
 
 type EstadoCpf = 'inicial' | 'consultando' | 'disponivel' | 'cadastrado';
@@ -43,6 +48,7 @@ interface Opcao<T extends string> {
     ButtonModule,
     DialogModule,
     InputTextModule,
+    InputMaskModule,
     MessageModule,
     ProgressSpinnerModule,
     SelectModule,
@@ -103,7 +109,7 @@ export class AdmissaoDadosPessoaisComponent {
   ].map((uf) => ({ label: uf, value: uf }));
 
   readonly form = this.formBuilder.group({
-    nomeCompleto: this.formBuilder.control('', [Validators.required, Validators.maxLength(150)]),
+    nomeCompleto: this.formBuilder.control('', [textoObrigatorio, Validators.maxLength(150)]),
     cpf: this.formBuilder.control('', [Validators.required, cpfValidator()]),
     dataNascimento: this.formBuilder.control('', [Validators.required, pastDateValidator()]),
     sexo: this.formBuilder.control<Sexo | ''>('', Validators.required),
@@ -114,14 +120,17 @@ export class AdmissaoDadosPessoaisComponent {
       Validators.email,
       Validators.maxLength(254),
     ]),
-    telefone: this.formBuilder.control('', Validators.maxLength(20)),
+    telefone: this.formBuilder.control('', [
+      Validators.maxLength(20),
+      Validators.pattern(TELEFONE_PATTERN),
+    ]),
     cep: this.formBuilder.control('', [Validators.required, Validators.pattern(/^\d{5}-?\d{3}$/)]),
-    logradouro: this.formBuilder.control('', [Validators.required, Validators.maxLength(160)]),
-    numero: this.formBuilder.control('', [Validators.required, Validators.maxLength(20)]),
+    logradouro: this.formBuilder.control('', [textoObrigatorio, Validators.maxLength(160)]),
+    numero: this.formBuilder.control('', [textoObrigatorio, Validators.maxLength(20)]),
     complemento: this.formBuilder.control('', Validators.maxLength(100)),
-    bairro: this.formBuilder.control('', [Validators.required, Validators.maxLength(100)]),
-    cidade: this.formBuilder.control('', [Validators.required, Validators.maxLength(100)]),
-    uf: this.formBuilder.control('', [Validators.required, Validators.pattern(/^[A-Z]{2}$/)]),
+    bairro: this.formBuilder.control('', [textoObrigatorio, Validators.maxLength(100)]),
+    cidade: this.formBuilder.control('', [textoObrigatorio, Validators.maxLength(100)]),
+    uf: this.formBuilder.control('', [Validators.required, Validators.pattern(UF_PATTERN)]),
   });
 
   readonly estadoCpf = signal<EstadoCpf>('inicial');
@@ -136,36 +145,27 @@ export class AdmissaoDadosPessoaisComponent {
   readonly carregandoAdmissao = signal(false);
 
   constructor() {
-    this.form.controls.cpf.valueChanges
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((value) => {
-        const formatted = formatCpf(value);
-
-        if (value !== formatted) {
-          this.form.controls.cpf.setValue(formatted, { emitEvent: false });
-        }
-
-        this.estadoCpf.set('inicial');
-        this.clearCpfCadastradoError();
-      });
+    this.form.controls.cpf.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      this.estadoCpf.set('inicial');
+      this.clearCpfCadastradoError();
+    });
 
     this.form.controls.cep.valueChanges
       .pipe(debounceTime(250), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
       .subscribe((value) => {
-        const formatted = formatCep(value);
-
-        if (value !== formatted) {
-          this.form.controls.cep.setValue(formatted, { emitEvent: false });
-        }
-
         this.habilitarCamposEnderecoAutomatico();
-        this.consultarCep(digitsOnly(formatted));
+        this.consultarCep(digitsOnly(value));
       });
 
     const admissaoId = this.idDaRota();
     if (admissaoId !== null) {
       this.carregarAdmissaoPersistida(admissaoId);
     }
+  }
+
+  formatarTelefone(): void {
+    const control = this.form.controls.telefone;
+    control.setValue(formatTelefone(control.value));
   }
 
   campoInvalido(campo: keyof typeof this.form.controls): boolean {
@@ -420,7 +420,7 @@ export class AdmissaoDadosPessoaisComponent {
               estadoCivil: admissao.estadoCivil,
               rg: admissao.rg ?? '',
               emailPessoal: admissao.emailPessoal ?? '',
-              telefone: admissao.telefone ?? '',
+              telefone: formatTelefone(admissao.telefone ?? ''),
               cep: formatCep(admissao.cep),
               logradouro: admissao.logradouro,
               numero: admissao.numero,
@@ -431,6 +431,13 @@ export class AdmissaoDadosPessoaisComponent {
             },
             { emitEvent: false },
           );
+          if (admissao.contrato) {
+            const dataAdmissao = admissao.contrato.dataAdmissao;
+            this.form.controls.dataNascimento.addValidators((control) =>
+              control.value && control.value >= dataAdmissao ? { dataInvalida: true } : null,
+            );
+            this.form.controls.dataNascimento.updateValueAndValidity({ emitEvent: false });
+          }
           this.form.controls.cpf.disable({ emitEvent: false });
           this.admissaoCriada.set(admissao.id);
           this.admissaoExistente.set(true);

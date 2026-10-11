@@ -28,6 +28,8 @@ jobs:
     if: >-
       (github.event_name == 'workflow_run' &&
        github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
        github.event.workflow_run.head_branch == github.event.repository.default_branch) ||
       (github.event_name == 'workflow_dispatch' &&
        github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
@@ -44,10 +46,17 @@ jobs:
       IMAGE_TAG: ${{ github.event_name == 'workflow_run' && format('sha-{0}', github.event.workflow_run.head_sha) || inputs.image_tag }}
       KEYCLOAK_CONFIG_DIRECTORY: ${{ github.workspace }}
     steps:
-      - name: Obter configuração da branch padrão
+      - name: Selecionar revisão correspondente às imagens
+        id: revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$IMAGE_TAG" =~ ^sha-[0-9a-f]{40}$ ]]
+          printf 'sha=%s\n' "${IMAGE_TAG#sha-}" >> "$GITHUB_OUTPUT"
+      - name: Obter configuração da revisão selecionada
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.event.repository.default_branch }}
+          ref: ${{ steps.revision.outputs.sha }}
       - name: Validar pré-requisitos e tag
         shell: bash
         run: |
@@ -90,12 +99,13 @@ jobs:
           compose=(docker compose --project-directory "$DEPLOY_DIRECTORY" --env-file "$DEPLOY_DIRECTORY/.env" -f "$GITHUB_WORKSPACE/docker-compose.production.yml")
           IMAGE_TAG="$IMAGE_TAG" "${compose[@]}" up -d backend frontend
           "${compose[@]}" ps
-      - name: Verificar proxy local
+      - name: Verificar proxy e API locais
         shell: bash
         run: |
           set -euo pipefail
           for _ in {1..12}; do
-            if curl --fail --silent --show-error http://127.0.0.1:8080/health >/dev/null; then
+            if curl --fail --silent --show-error http://127.0.0.1:8080/health >/dev/null &&
+               curl --fail --silent --show-error http://127.0.0.1:8080/api/status >/dev/null; then
               exit 0
             fi
             sleep 5

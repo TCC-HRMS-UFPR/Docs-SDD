@@ -108,8 +108,16 @@
           <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label class="md:col-span-2"
               ><span class="mb-1 block text-sm font-medium">Nome completo</span
-              ><input class="w-full" formControlName="nomeCompleto" pInputText
-            /></label>
+              ><input class="w-full" formControlName="nomeCompleto" pInputText maxlength="150" />
+              @if (
+                dadosPessoaisForm.controls.nomeCompleto.invalid &&
+                dadosPessoaisForm.controls.nomeCompleto.touched
+              ) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Informe o nome completo, com até 150 caracteres.</small
+                >
+              }
+            </label>
             <label
               ><span class="mb-1 block text-sm font-medium">Data de nascimento</span
               ><input class="w-full" type="date" [value]="dados.dataNascimento" disabled pInputText
@@ -122,7 +130,13 @@
                 [options]="sexoOptions"
                 optionLabel="label"
                 optionValue="value"
-            /></label>
+              />
+              @if (
+                dadosPessoaisForm.controls.sexo.invalid && dadosPessoaisForm.controls.sexo.touched
+              ) {
+                <small class="mt-1 block text-sm text-red-600">Selecione o sexo.</small>
+              }
+            </label>
             <label
               ><span class="mb-1 block text-sm font-medium">Estado civil</span
               ><p-select
@@ -131,11 +145,29 @@
                 [options]="estadoCivilOptions"
                 optionLabel="label"
                 optionValue="value"
-            /></label>
+              />
+              @if (
+                dadosPessoaisForm.controls.estadoCivil.invalid &&
+                dadosPessoaisForm.controls.estadoCivil.touched
+              ) {
+                <small class="mt-1 block text-sm text-red-600">Selecione o estado civil.</small>
+              }
+            </label>
             <label
               ><span class="mb-1 block text-sm font-medium">RG</span
-              ><input class="w-full" formControlName="rg" autocomplete="off" pInputText
-            /></label>
+              ><input
+                class="w-full"
+                formControlName="rg"
+                autocomplete="off"
+                pInputText
+                maxlength="20"
+              />
+              @if (dadosPessoaisForm.controls.rg.invalid && dadosPessoaisForm.controls.rg.touched) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >O RG deve ter no máximo 20 caracteres.</small
+                >
+              }
+            </label>
             <label
               ><span class="mb-1 block text-sm font-medium">Telefone</span
               ><input
@@ -144,7 +176,18 @@
                 autocomplete="tel"
                 inputmode="tel"
                 pInputText
-            /></label>
+                maxlength="20"
+                (blur)="formatarTelefone()"
+              />
+              @if (
+                dadosPessoaisForm.controls.telefone.invalid &&
+                dadosPessoaisForm.controls.telefone.touched
+              ) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Informe o telefone com DDD e 10 ou 11 dígitos; o prefixo +55 é opcional.</small
+                >
+              }
+            </label>
             <label class="md:col-span-2"
               ><span class="mb-1 block text-sm font-medium">E-mail pessoal usado para acesso</span
               ><input
@@ -153,35 +196,104 @@
                 formControlName="emailPessoal"
                 autocomplete="email"
                 pInputText
-            /></label>
+                maxlength="254"
+              />
+              @if (
+                dadosPessoaisForm.controls.emailPessoal.invalid &&
+                dadosPessoaisForm.controls.emailPessoal.touched
+              ) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Informe um e-mail pessoal válido, com até 254 caracteres.</small
+                >
+              }
+            </label>
             <label
               ><span class="mb-1 block text-sm font-medium">CEP</span
-              ><input class="w-full" formControlName="cep" pInputText
-            /></label>
+              ><p-inputmask
+                styleClass="w-full"
+                formControlName="cep"
+                mask="99999-999"
+                [maxlength]="9"
+                [autoClear]="false"
+                [pt]="{ pcInputText: { root: { inputmode: 'numeric' } } }"
+              />
+              @if (
+                dadosPessoaisForm.controls.cep.invalid && dadosPessoaisForm.controls.cep.touched
+              ) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Informe um CEP com oito dígitos.</small
+                >
+              }
+            </label>
             <label class="md:col-span-2"
               ><span class="mb-1 block text-sm font-medium">Logradouro</span
-              ><input class="w-full" formControlName="logradouro" pInputText
-            /></label>
+              ><input class="w-full" formControlName="logradouro" pInputText maxlength="160" />
+              @if (
+                dadosPessoaisForm.controls.logradouro.invalid &&
+                dadosPessoaisForm.controls.logradouro.touched
+              ) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Informe o logradouro, com até 160 caracteres.</small
+                >
+              }
+            </label>
             <label
               ><span class="mb-1 block text-sm font-medium">Número</span
-              ><input class="w-full" formControlName="numero" pInputText
-            /></label>
+              ><input class="w-full" formControlName="numero" pInputText maxlength="20" />
+              @if (
+                dadosPessoaisForm.controls.numero.invalid &&
+                dadosPessoaisForm.controls.numero.touched
+              ) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Informe o número, com até 20 caracteres.</small
+                >
+              }
+            </label>
             <label
               ><span class="mb-1 block text-sm font-medium">Complemento</span
-              ><input class="w-full" formControlName="complemento" pInputText
-            /></label>
+              ><input class="w-full" formControlName="complemento" pInputText maxlength="100" />
+              @if (
+                dadosPessoaisForm.controls.complemento.invalid &&
+                dadosPessoaisForm.controls.complemento.touched
+              ) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >O complemento deve ter no máximo 100 caracteres.</small
+                >
+              }
+            </label>
             <label
               ><span class="mb-1 block text-sm font-medium">Bairro</span
-              ><input class="w-full" formControlName="bairro" pInputText
-            /></label>
+              ><input class="w-full" formControlName="bairro" pInputText maxlength="100" />
+              @if (
+                dadosPessoaisForm.controls.bairro.invalid &&
+                dadosPessoaisForm.controls.bairro.touched
+              ) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Informe o bairro, com até 100 caracteres.</small
+                >
+              }
+            </label>
             <label
               ><span class="mb-1 block text-sm font-medium">Cidade</span
-              ><input class="w-full" formControlName="cidade" pInputText
-            /></label>
+              ><input class="w-full" formControlName="cidade" pInputText maxlength="100" />
+              @if (
+                dadosPessoaisForm.controls.cidade.invalid &&
+                dadosPessoaisForm.controls.cidade.touched
+              ) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Informe a cidade, com até 100 caracteres.</small
+                >
+              }
+            </label>
             <label
               ><span class="mb-1 block text-sm font-medium">UF</span
-              ><input class="w-full" formControlName="uf" maxlength="2" pInputText
-            /></label>
+              ><input class="w-full" formControlName="uf" maxlength="2" pInputText />
+              @if (dadosPessoaisForm.controls.uf.invalid && dadosPessoaisForm.controls.uf.touched) {
+                <small class="mt-1 block text-sm text-red-600"
+                  >Selecione uma UF brasileira válida.</small
+                >
+              }
+            </label>
           </div>
           <div class="flex justify-end">
             <p-button
@@ -379,14 +491,16 @@
             /></label>
             <label
               ><span class="mb-1 block text-sm font-medium">Remuneração</span
-              ><input
-                class="w-full"
-                type="number"
-                min="0.01"
-                step="0.01"
+              ><p-inputnumber
+                styleClass="w-full"
+                [min]="0.01"
                 formControlName="remuneracaoAtual"
                 [disabled]="!podeAlterarDadosContratuaisPrivilegiados"
-                pInputText
+                mode="currency"
+                currency="BRL"
+                locale="pt-BR"
+                [minFractionDigits]="2"
+                [maxFractionDigits]="2"
             /></label>
             <label
               ><span class="mb-1 block text-sm font-medium">Término previsto</span
@@ -415,6 +529,23 @@
                 optionValue="id"
                 placeholder="Selecione, se aplicável"
             /></label>
+            @if (contratoForm.invalid && contratoForm.touched) {
+              <p-message severity="error"
+                >Informe campos contratuais válidos, datas reais e remuneração positiva com até duas
+                casas decimais.</p-message
+              >
+            }
+            @if (datasContratuaisInvalidas()) {
+              <p-message severity="error"
+                >A vigência não pode anteceder a admissão; o término deve ser posterior à
+                vigência.</p-message
+              >
+            }
+            @if (faixaSalarialInvalida()) {
+              <p-message severity="error"
+                >A remuneração deve respeitar a faixa salarial do cargo.</p-message
+              >
+            }
             <label class="flex items-center gap-2 text-sm font-medium md:col-span-2"
               ><input type="checkbox" formControlName="clausulaAssecuratoria" /> Contrato contém
               cláusula assecuratória.</label
@@ -520,21 +651,26 @@
     <form class="space-y-4" [formGroup]="dependenteForm" (ngSubmit)="salvarDependente()" novalidate>
       <label>
         <span class="mb-1 block text-sm font-medium">Nome completo</span>
-        <input class="w-full" formControlName="nomeCompleto" autocomplete="name" pInputText />
+        <input
+          class="w-full"
+          formControlName="nomeCompleto"
+          autocomplete="name"
+          pInputText
+          maxlength="150"
+        />
       </label>
       <div class="grid gap-4 sm:grid-cols-2">
         <label>
           <span class="mb-1 block text-sm font-medium">CPF</span>
-          <input
-            class="w-full"
+          <p-inputmask
+            styleClass="w-full"
             formControlName="cpf"
-            inputmode="numeric"
+            mask="999.999.999-99"
+            [maxlength]="14"
+            [autoClear]="false"
+            [pt]="{ pcInputText: { root: { inputmode: 'numeric' } } }"
             autocomplete="off"
-            [attr.aria-invalid]="
-              dependenteForm.controls.cpf.invalid && dependenteForm.controls.cpf.touched
-            "
-            (input)="formatarCpfDependente()"
-            pInputText
+            [invalid]="dependenteForm.controls.cpf.invalid && dependenteForm.controls.cpf.touched"
           />
           @if (dependenteForm.controls.cpf.invalid && dependenteForm.controls.cpf.touched) {
             <small class="mt-1 block text-red-600">Informe um CPF válido.</small>

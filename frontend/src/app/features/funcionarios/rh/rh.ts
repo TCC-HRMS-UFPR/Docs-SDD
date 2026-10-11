@@ -4,6 +4,8 @@ import { Router } from '@angular/router';
 import { forkJoin, take } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { InputNumberModule } from 'primeng/inputnumber';
+import { InputMaskModule } from 'primeng/inputmask';
 import { MessageModule } from 'primeng/message';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
@@ -34,9 +36,17 @@ import {
 import { AuthService } from '../../../core/services/auth.service';
 import {
   cpfValidator,
+  decimalValidator,
+  dateValidator,
+  textoObrigatorio,
+  UF_PATTERN,
+  TELEFONE_PATTERN,
+  formatTelefone,
   formatCpf,
+  formatCep,
+  temAteQuatorzeAnos,
   pastDateValidator,
-} from '../../admissao-dados-pessoais/admissao-dados-pessoais.validators';
+} from '../../../core/forms/input.validators';
 
 interface Opcao<T extends string> {
   label: string;
@@ -50,6 +60,8 @@ interface Opcao<T extends string> {
     ReactiveFormsModule,
     ButtonModule,
     InputTextModule,
+    InputNumberModule,
+    InputMaskModule,
     MessageModule,
     MultiSelectModule,
     ProgressSpinnerModule,
@@ -68,7 +80,7 @@ export class FuncionariosRhComponent {
 
   readonly buscaForm = this.formBuilder.group({ busca: this.formBuilder.control('') });
   readonly dadosPessoaisForm = this.formBuilder.group({
-    nomeCompleto: this.formBuilder.control('', [Validators.required, Validators.maxLength(150)]),
+    nomeCompleto: this.formBuilder.control('', [textoObrigatorio, Validators.maxLength(150)]),
     sexo: this.formBuilder.control<Sexo | ''>('', Validators.required),
     estadoCivil: this.formBuilder.control<EstadoCivil | ''>('', Validators.required),
     rg: this.formBuilder.control('', Validators.maxLength(20)),
@@ -77,29 +89,39 @@ export class FuncionariosRhComponent {
       Validators.email,
       Validators.maxLength(254),
     ]),
-    telefone: this.formBuilder.control('', Validators.maxLength(20)),
+    telefone: this.formBuilder.control('', [
+      Validators.maxLength(20),
+      Validators.pattern(TELEFONE_PATTERN),
+    ]),
     cep: this.formBuilder.control('', [Validators.required, Validators.pattern(/^\d{5}-?\d{3}$/)]),
-    logradouro: this.formBuilder.control('', [Validators.required, Validators.maxLength(160)]),
-    numero: this.formBuilder.control('', [Validators.required, Validators.maxLength(20)]),
+    logradouro: this.formBuilder.control('', [textoObrigatorio, Validators.maxLength(160)]),
+    numero: this.formBuilder.control('', [textoObrigatorio, Validators.maxLength(20)]),
     complemento: this.formBuilder.control('', Validators.maxLength(100)),
-    bairro: this.formBuilder.control('', [Validators.required, Validators.maxLength(100)]),
-    cidade: this.formBuilder.control('', [Validators.required, Validators.maxLength(100)]),
-    uf: this.formBuilder.control('', [Validators.required, Validators.pattern(/^[A-Z]{2}$/)]),
+    bairro: this.formBuilder.control('', [textoObrigatorio, Validators.maxLength(100)]),
+    cidade: this.formBuilder.control('', [textoObrigatorio, Validators.maxLength(100)]),
+    uf: this.formBuilder.control('', [Validators.required, Validators.pattern(UF_PATTERN)]),
   });
   readonly contratoForm = this.formBuilder.group({
     cargoId: this.formBuilder.control(0, Validators.min(1)),
     departamentoId: this.formBuilder.control(0, Validators.min(1)),
     jornadaTrabalhoId: this.formBuilder.control(0, Validators.min(1)),
     tipoContrato: this.formBuilder.control<TipoContrato | ''>('', Validators.required),
-    dataTerminoPrevista: this.formBuilder.control(''),
-    remuneracaoAtual: this.formBuilder.control(0, Validators.min(0.01)),
+    dataTerminoPrevista: this.formBuilder.control('', dateValidator()),
+    remuneracaoAtual: this.formBuilder.control(0, [
+      Validators.required,
+      Validators.min(0.01),
+      decimalValidator(2),
+    ]),
     clausulaAssecuratoria: this.formBuilder.control(false),
     rubricaIds: this.formBuilder.control<number[]>([]),
-    dataVigencia: this.formBuilder.control(this.dataAtual(), Validators.required),
+    dataVigencia: this.formBuilder.control(this.dataAtual(), [
+      Validators.required,
+      dateValidator(),
+    ]),
     motivo: this.formBuilder.control<MotivoAlteracaoContratual | ''>('', Validators.required),
   });
   readonly dependenteForm = this.formBuilder.group({
-    nomeCompleto: this.formBuilder.control('', [Validators.required, Validators.maxLength(150)]),
+    nomeCompleto: this.formBuilder.control('', [textoObrigatorio, Validators.maxLength(150)]),
     cpf: this.formBuilder.control('', [Validators.required, cpfValidator()]),
     dataNascimento: this.formBuilder.control('', [Validators.required, pastDateValidator()]),
     grauParentesco: this.formBuilder.control<GrauParentesco | ''>('', Validators.required),
@@ -291,9 +313,9 @@ export class FuncionariosRhComponent {
       ['Sexo', colaborador.sexo, dados.sexo],
       ['Estado civil', colaborador.estadoCivil, dados.estadoCivil],
       ['RG', colaborador.rg, dados.rg],
-      ['Telefone', colaborador.telefone, dados.telefone],
+      ['Telefone', formatTelefone(colaborador.telefone ?? ''), formatTelefone(dados.telefone)],
       ['E-mail pessoal', colaborador.emailPessoal, dados.emailPessoal],
-      ['CEP', colaborador.cep, dados.cep],
+      ['CEP', formatCep(colaborador.cep), formatCep(dados.cep)],
       ['Logradouro', colaborador.logradouro, dados.logradouro],
       ['Número', colaborador.numero, dados.numero],
       ['Complemento', colaborador.complemento, dados.complemento],
@@ -310,13 +332,36 @@ export class FuncionariosRhComponent {
       }));
   }
 
+  datasContratuaisInvalidas(): boolean {
+    const colaborador = this.colaborador();
+    const { dataVigencia, dataTerminoPrevista } = this.contratoForm.getRawValue();
+    return Boolean(
+      colaborador &&
+      dataVigencia &&
+      (dataVigencia < colaborador.contrato.dataAdmissao ||
+        (dataTerminoPrevista && dataTerminoPrevista <= dataVigencia)),
+    );
+  }
+
+  faixaSalarialInvalida(): boolean {
+    const { cargoId, remuneracaoAtual } = this.contratoForm.getRawValue();
+    const cargo = this.cargos().find((item) => item.id === cargoId);
+    return Boolean(
+      cargo && (remuneracaoAtual < cargo.pisoSalarial || remuneracaoAtual > cargo.tetoSalarial),
+    );
+  }
+
   salvarContrato(): void {
     const colaborador = this.colaborador();
     if (!colaborador || this.salvandoContrato()) {
       return;
     }
     this.contratoForm.markAllAsTouched();
-    if (this.contratoForm.invalid) {
+    if (
+      this.contratoForm.invalid ||
+      this.datasContratuaisInvalidas() ||
+      this.faixaSalarialInvalida()
+    ) {
       return;
     }
     const dados = this.contratoForm.getRawValue();
@@ -472,11 +517,6 @@ export class FuncionariosRhComponent {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
   }
 
-  formatarCpfDependente(): void {
-    const controle = this.dependenteForm.controls.cpf;
-    controle.setValue(formatCpf(controle.value), { emitEvent: false });
-  }
-
   rubricasDoHistorico(item: HistoricoContratualResponse): string {
     return item.rubricas.map((rubrica) => rubrica.descricao).join(', ') || '—';
   }
@@ -516,8 +556,8 @@ export class FuncionariosRhComponent {
       estadoCivil: colaborador.estadoCivil,
       rg: colaborador.rg ?? '',
       emailPessoal: colaborador.emailPessoal ?? '',
-      telefone: colaborador.telefone ?? '',
-      cep: colaborador.cep,
+      telefone: formatTelefone(colaborador.telefone ?? ''),
+      cep: formatCep(colaborador.cep),
       logradouro: colaborador.logradouro,
       numero: colaborador.numero,
       complemento: colaborador.complemento ?? '',
@@ -577,7 +617,7 @@ export class FuncionariosRhComponent {
 
   private atualizarElegibilidadeDependente(): void {
     const controle = this.dependenteForm.controls.elegivelSalarioFamilia;
-    if (this.temAteQuatorzeAnos(this.dependenteForm.controls.dataNascimento.value)) {
+    if (temAteQuatorzeAnos(this.dependenteForm.controls.dataNascimento.value)) {
       controle.enable({ emitEvent: false });
       return;
     }
@@ -585,24 +625,9 @@ export class FuncionariosRhComponent {
     controle.disable({ emitEvent: false });
   }
 
-  private temAteQuatorzeAnos(dataNascimento: string): boolean {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dataNascimento)) {
-      return false;
-    }
-    const nascimento = new Date(`${dataNascimento}T00:00:00`);
-    const hoje = new Date();
-    const inicioDeHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
-    if (Number.isNaN(nascimento.getTime()) || nascimento >= inicioDeHoje) {
-      return false;
-    }
-    let idade = hoje.getFullYear() - nascimento.getFullYear();
-    if (
-      hoje.getMonth() < nascimento.getMonth() ||
-      (hoje.getMonth() === nascimento.getMonth() && hoje.getDate() < nascimento.getDate())
-    ) {
-      idade -= 1;
-    }
-    return idade >= 0 && idade <= 14;
+  formatarTelefone(): void {
+    const control = this.dadosPessoaisForm.controls.telefone;
+    control.setValue(formatTelefone(control.value));
   }
 
   private mensagemDeErro(

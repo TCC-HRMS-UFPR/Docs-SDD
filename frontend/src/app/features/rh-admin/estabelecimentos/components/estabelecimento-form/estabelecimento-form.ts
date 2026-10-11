@@ -1,3 +1,4 @@
+import { textoObrigatorio } from '../../../../../core/forms/input.validators';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,12 +8,7 @@ import {
   output,
   untracked,
 } from '@angular/core';
-import {
-  NonNullableFormBuilder,
-  ReactiveFormsModule,
-  ValidatorFn,
-  Validators,
-} from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -22,9 +18,6 @@ import {
   Estabelecimento,
   EstabelecimentoFormValue,
 } from '../../estabelecimentos.models';
-
-const textoObrigatorio: ValidatorFn = (control) =>
-  typeof control.value === 'string' && control.value.trim() ? null : { required: true };
 
 @Component({
   selector: 'app-estabelecimento-form',

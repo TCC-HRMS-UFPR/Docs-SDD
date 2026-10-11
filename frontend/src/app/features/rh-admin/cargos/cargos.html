@@ -96,6 +96,7 @@
           class="w-full"
           [class.p-invalid]="campoInvalido('titulo')"
           formControlName="titulo"
+          maxlength="255"
           pInputText
           autocomplete="off"
         />
@@ -106,7 +107,14 @@
 
       <div>
         <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cargo-cbo">CBO</label>
-        <input id="cargo-cbo" class="w-full" formControlName="cbo" pInputText autocomplete="off" />
+        <input
+          id="cargo-cbo"
+          class="w-full"
+          formControlName="cbo"
+          maxlength="7"
+          pInputText
+          autocomplete="off"
+        />
       </div>
 
       <div class="grid gap-5 sm:grid-cols-2">
@@ -114,15 +122,17 @@
           <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cargo-piso"
             >Piso salarial</label
           >
-          <input
-            id="cargo-piso"
-            class="w-full"
-            [class.p-invalid]="campoInvalido('pisoSalarial')"
+          <p-inputnumber
+            inputId="cargo-piso"
+            styleClass="w-full"
+            [invalid]="campoInvalido('pisoSalarial')"
             formControlName="pisoSalarial"
-            pInputText
-            type="number"
-            min="0"
-            step="0.01"
+            [min]="0"
+            mode="currency"
+            currency="BRL"
+            locale="pt-BR"
+            [minFractionDigits]="2"
+            [maxFractionDigits]="2"
           />
           @if (campoInvalido('pisoSalarial')) {
             <small class="mt-1 block text-sm text-red-600">Informe um piso válido.</small>
@@ -132,15 +142,17 @@
           <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cargo-teto"
             >Teto salarial</label
           >
-          <input
-            id="cargo-teto"
-            class="w-full"
-            [class.p-invalid]="campoInvalido('tetoSalarial')"
+          <p-inputnumber
+            inputId="cargo-teto"
+            styleClass="w-full"
+            [invalid]="campoInvalido('tetoSalarial')"
             formControlName="tetoSalarial"
-            pInputText
-            type="number"
-            min="0"
-            step="0.01"
+            [min]="0"
+            mode="currency"
+            currency="BRL"
+            locale="pt-BR"
+            [minFractionDigits]="2"
+            [maxFractionDigits]="2"
           />
           @if (campoInvalido('tetoSalarial')) {
             <small class="mt-1 block text-sm text-red-600">Informe um teto válido.</small>

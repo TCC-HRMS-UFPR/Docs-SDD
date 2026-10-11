@@ -10,15 +10,26 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record AtualizarContratoColaboradorRequest(
-        @NotNull Long cargoId,
-        @NotNull Long departamentoId,
-        @NotNull Long jornadaTrabalhoId,
-        @NotNull TipoContrato tipoContrato,
+        @NotNull(message = "O cargo é obrigatório")
+        Long cargoId,
+        @NotNull(message = "O departamento é obrigatório")
+        Long departamentoId,
+        @NotNull(message = "A jornada de trabalho é obrigatória")
+        Long jornadaTrabalhoId,
+        @NotNull(message = "O tipo de contrato é obrigatório")
+        TipoContrato tipoContrato,
         LocalDate dataTerminoPrevista,
-        @NotNull @DecimalMin("0.01") @Digits(integer = 17, fraction = 2) BigDecimal remuneracaoAtual,
-        @NotNull Boolean clausulaAssecuratoria,
-        @NotNull List<@NotNull Long> rubricaIds,
-        @NotNull LocalDate dataVigencia,
-        @NotNull MotivoAlteracaoContratual motivo
+        @NotNull(message = "A remuneração é obrigatória")
+        @DecimalMin(value = "0.01", message = "A remuneração deve ser maior que zero")
+        @Digits(integer = 17, fraction = 2, message = "A remuneração deve ter no máximo 17 dígitos inteiros e duas casas decimais")
+        BigDecimal remuneracaoAtual,
+        @NotNull(message = "Informe a cláusula assecuratória")
+        Boolean clausulaAssecuratoria,
+        @NotNull(message = "A lista de rubricas é obrigatória")
+        List<@NotNull(message = "A rubrica é obrigatória") Long> rubricaIds,
+        @NotNull(message = "A data de vigência é obrigatória")
+        LocalDate dataVigencia,
+        @NotNull(message = "O motivo da alteração é obrigatório")
+        MotivoAlteracaoContratual motivo
 ) {
 }

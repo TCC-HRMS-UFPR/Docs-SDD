@@ -425,6 +425,40 @@ class AdmissaoServiceTest {
     }
 
     @Test
+    void rejectsAdmissionOnOrBeforeBirthWithoutPersistingAContract() {
+        Colaborador colaborador = colaboradorEmAndamento(7L);
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
+        when(cargoRepository.findById(8L)).thenReturn(Optional.of(cargo(8L, true)));
+        when(departamentoRepository.findById(9L)).thenReturn(Optional.of(departamento(9L)));
+        when(jornadaTrabalhoRepository.findById(10L)).thenReturn(Optional.of(jornada(10L, true)));
+        var request = new AtualizarContratoAdmissaoRequest(8L, 9L, 10L,
+                TipoContrato.CLT_PRAZO_INDETERMINADO, colaborador.getDataNascimento(), null,
+                new BigDecimal("3500.00"), false, List.of());
+
+        assertThatThrownBy(() -> admissaoService.atualizarContrato(7L, request))
+                .isInstanceOf(ContratoAdmissaoInvalidoException.class)
+                .hasMessage("A data de admissão deve ser posterior à data de nascimento.");
+        verify(contratoTrabalhoRepository, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void rejectsBirthCorrectionThatWouldInvalidateTheDraftContract() {
+        Colaborador colaborador = colaboradorEmAndamento(7L);
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
+        when(contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(7L, StatusContrato.EM_ADMISSAO))
+                .thenReturn(Optional.of(contratoEmAdmissao(12L, colaborador)));
+        var request = new AtualizarDadosPessoaisAdmissaoRequest("Pessoa de teste",
+                LocalDate.of(2026, 10, 1), Sexo.FEMININO, EstadoCivil.SOLTEIRO,
+                "01001-000", "Rua de teste", "1", null, "Bairro", "Cidade", "SP",
+                null, "pessoa@example.test", null);
+
+        assertThatThrownBy(() -> admissaoService.atualizarDadosPessoais(7L, request))
+                .isInstanceOf(ContratoAdmissaoInvalidoException.class);
+        assertThat(colaborador.getDataNascimento()).isEqualTo(LocalDate.of(1995, 6, 15));
+        verify(colaboradorRepository, never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void efetivaTheDraftOnceGeneratesTheMatriculaProvisionsTheIdentityAndSendsInstructions() {
         Colaborador colaborador = colaboradorEmAndamento(7L);
         ContratoTrabalho contrato = contratoEmAdmissao(12L, colaborador);

@@ -15,6 +15,7 @@ import {
 import { routes } from './app.routes';
 import { RuntimeConfig } from './core/config/runtime-config';
 import { VolsungPreset } from './core/theme/volsung.preset';
+import { ptBrTranslations } from './core/config/pt-br';
 
 export const apiBearerCondition = createInterceptorCondition({
   urlPattern: /^\/api(?:\/|$)/,
@@ -49,6 +50,7 @@ export function createAppConfig(runtimeConfig: RuntimeConfig): ApplicationConfig
       provideHttpClient(withInterceptors([includeBearerTokenInterceptor])),
       provideRouter(routes),
       providePrimeNG({
+        translation: ptBrTranslations,
         theme: {
           preset: VolsungPreset,
           options: {

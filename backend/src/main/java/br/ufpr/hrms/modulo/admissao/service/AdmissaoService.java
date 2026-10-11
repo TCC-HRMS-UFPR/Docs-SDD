@@ -172,6 +172,10 @@ public class AdmissaoService {
             AtualizarDadosPessoaisAdmissaoRequest request
     ) {
         Colaborador colaborador = buscarAdmissaoEmAndamento(admissaoId, true);
+        contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(
+                colaborador.getId(), StatusContrato.EM_ADMISSAO
+        ).ifPresent(contrato -> validarDatasDoContrato(request.dataNascimento(),
+                contrato.getDataAdmissao(), contrato.getDataTerminoPrevista()));
         String emailPessoal = normalizarEmail(request.emailPessoal());
         validarEmailPessoalDisponivel(emailPessoal, colaborador.getId());
         colaborador.atualizarDadosPessoais(
@@ -232,7 +236,7 @@ public class AdmissaoService {
         Departamento departamento = departamentoRepository.findById(request.departamentoId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Departamento"));
         JornadaTrabalho jornada = buscarJornadaAtiva(request.jornadaTrabalhoId());
-        validarDatasDoContrato(request.dataAdmissao(), request.dataTerminoPrevista());
+        validarDatasDoContrato(colaborador.getDataNascimento(), request.dataAdmissao(), request.dataTerminoPrevista());
         validarRemuneracao(cargo, request.remuneracaoAtual());
 
         List<Rubrica> rubricas = buscarRubricasAtivas(request.rubricaIds());
@@ -421,7 +425,10 @@ public class AdmissaoService {
         return rubricas;
     }
 
-    private void validarDatasDoContrato(LocalDate dataAdmissao, LocalDate dataTerminoPrevista) {
+    private void validarDatasDoContrato(LocalDate dataNascimento, LocalDate dataAdmissao, LocalDate dataTerminoPrevista) {
+        if (!dataAdmissao.isAfter(dataNascimento)) {
+            throw new ContratoAdmissaoInvalidoException("A data de admissão deve ser posterior à data de nascimento.");
+        }
         if (dataTerminoPrevista != null && !dataTerminoPrevista.isAfter(dataAdmissao)) {
             throw new ContratoAdmissaoInvalidoException(
                     "A data de término prevista deve ser posterior à data de admissão."
@@ -445,7 +452,7 @@ public class AdmissaoService {
         if (!Boolean.TRUE.equals(contrato.getJornadaTrabalho().getAtivo())) {
             throw new AdmissaoNaoEfetivavelException("A jornada do contrato foi inativada antes da efetivação.");
         }
-        validarDatasDoContrato(contrato.getDataAdmissao(), contrato.getDataTerminoPrevista());
+        validarDatasDoContrato(colaborador.getDataNascimento(), contrato.getDataAdmissao(), contrato.getDataTerminoPrevista());
         validarRemuneracao(contrato.getCargo(), contrato.getRemuneracaoAtual());
     }
 

@@ -46,6 +46,25 @@ describe('AdmissaoContratoComponent', () => {
     httpTesting.verify();
   });
 
+  it.each([
+    { dataAdmissao: '2026-02-30', remuneracaoAtual: 3500 },
+    { dataAdmissao: '1995-06-15', remuneracaoAtual: 3500 },
+    { dataAdmissao: '2026-10-01', remuneracaoAtual: 3500.001 },
+    { dataAdmissao: '2026-10-01', remuneracaoAtual: NaN },
+  ])('bloqueia datas ou valores inconsistentes antes de chamar a API: %j', (entrada) => {
+    carregarFormulario(httpTesting);
+    component.form.patchValue({
+      cargoId: 8,
+      departamentoId: 9,
+      jornadaTrabalhoId: 10,
+      tipoContrato: 'CLT_PRAZO_INDETERMINADO',
+      ...entrada,
+    });
+    component.salvar();
+    httpTesting.expectNone('/api/admissoes/7/contrato');
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it('envia apenas valores contratuais válidos ao avançar para a revisão', () => {
     carregarFormulario(httpTesting);
     component.form.setValue({

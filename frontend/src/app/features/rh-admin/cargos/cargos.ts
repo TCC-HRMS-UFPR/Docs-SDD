@@ -1,3 +1,4 @@
+import { textoObrigatorio, decimalValidator } from '../../../core/forms/input.validators';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -18,14 +19,12 @@ import {
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
+import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { TableModule } from 'primeng/table';
 import { finalize } from 'rxjs';
 import { Cargo, CargoFormValue, formatarValorMonetario } from './cargos.models';
 import { CargoService } from './cargos.service';
-
-const textoObrigatorio: ValidatorFn = (control): ValidationErrors | null =>
-  typeof control.value === 'string' && control.value.trim() ? null : { required: true };
 
 const faixaSalarialValida: ValidatorFn = (control): ValidationErrors | null => {
   const piso = control.get('pisoSalarial')?.value;
@@ -43,6 +42,7 @@ const faixaSalarialValida: ValidatorFn = (control): ValidationErrors | null => {
     ButtonModule,
     DialogModule,
     InputTextModule,
+    InputNumberModule,
     MessageModule,
     TableModule,
   ],
@@ -65,10 +65,18 @@ export class CargosComponent implements OnInit {
 
   readonly form = this.fb.group(
     {
-      titulo: this.fb.control('', [textoObrigatorio]),
-      cbo: this.fb.control(''),
-      pisoSalarial: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
-      tetoSalarial: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
+      titulo: this.fb.control('', [textoObrigatorio, Validators.maxLength(255)]),
+      cbo: this.fb.control('', Validators.maxLength(7)),
+      pisoSalarial: this.fb.control<number | null>(null, [
+        Validators.required,
+        Validators.min(0),
+        decimalValidator(2),
+      ]),
+      tetoSalarial: this.fb.control<number | null>(null, [
+        Validators.required,
+        Validators.min(0),
+        decimalValidator(2),
+      ]),
       ativo: this.fb.control(true),
     },
     { validators: faixaSalarialValida },

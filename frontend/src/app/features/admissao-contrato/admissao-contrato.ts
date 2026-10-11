@@ -1,9 +1,11 @@
+import { dateValidator, decimalValidator } from '../../core/forms/input.validators';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin, take } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
@@ -32,6 +34,7 @@ interface Opcao<T extends string> {
     ReactiveFormsModule,
     ButtonModule,
     InputTextModule,
+    InputNumberModule,
     MessageModule,
     MultiSelectModule,
     ProgressSpinnerModule,
@@ -59,11 +62,12 @@ export class AdmissaoContratoComponent {
     departamentoId: this.formBuilder.control<number | null>(null, Validators.required),
     jornadaTrabalhoId: this.formBuilder.control<number | null>(null, Validators.required),
     tipoContrato: this.formBuilder.control<TipoContrato | ''>('', Validators.required),
-    dataAdmissao: this.formBuilder.control('', Validators.required),
-    dataTerminoPrevista: this.formBuilder.control(''),
+    dataAdmissao: this.formBuilder.control('', [Validators.required, dateValidator()]),
+    dataTerminoPrevista: this.formBuilder.control('', dateValidator()),
     remuneracaoAtual: this.formBuilder.control<number | null>(null, [
       Validators.required,
       Validators.min(0.01),
+      decimalValidator(2),
     ]),
     clausulaAssecuratoria: this.formBuilder.control(false),
     rubricaIds: this.formBuilder.control<number[]>([]),
@@ -111,7 +115,10 @@ export class AdmissaoContratoComponent {
   datasInvalidas(): boolean {
     const inicio = this.form.controls.dataAdmissao.value;
     const termino = this.form.controls.dataTerminoPrevista.value;
-    return Boolean(inicio && termino && termino <= inicio);
+    return Boolean(
+      inicio &&
+      ((termino && termino <= inicio) || inicio <= (this.admissao()?.dataNascimento ?? '')),
+    );
   }
 
   faixaSalarialSelecionada(): string | null {

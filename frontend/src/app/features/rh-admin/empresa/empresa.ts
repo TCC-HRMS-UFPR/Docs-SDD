@@ -1,3 +1,4 @@
+import { textoObrigatorio, decimalValidator } from '../../../core/forms/input.validators';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,13 +9,7 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  ValidatorFn,
-  Validators,
-} from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -23,9 +18,6 @@ import { TableModule } from 'primeng/table';
 import { finalize } from 'rxjs';
 import { Empresa, EmpresaFormValue, formatarCnpj } from './empresa.models';
 import { EmpresaService } from './empresa.service';
-
-const textoObrigatorio: ValidatorFn = (control): ValidationErrors | null =>
-  typeof control.value === 'string' && control.value.trim() ? null : { required: true };
 
 @Component({
   selector: 'app-empresa',
@@ -59,11 +51,16 @@ export class EmpresaComponent implements OnInit {
     razaoSocial: this.fb.control('', [textoObrigatorio, Validators.maxLength(180)]),
     cnpjPrincipal: this.fb.control('', [Validators.required, Validators.pattern(/^\d{14}$/)]),
     enquadramentoTributario: this.fb.control('', [textoObrigatorio, Validators.maxLength(80)]),
-    aliquotaRat: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
+    aliquotaRat: this.fb.control<number | null>(null, [
+      Validators.required,
+      Validators.min(0),
+      decimalValidator(4, 3),
+    ]),
     fatorFap: this.fb.control<number | null>(null, [
       Validators.required,
       Validators.min(0.5),
       Validators.max(2),
+      decimalValidator(4, 3),
     ]),
   });
 

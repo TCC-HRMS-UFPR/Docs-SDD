@@ -23,3 +23,7 @@ temp/
 # Docker
 docker-compose.override.yml
 compose.override.yml
+
+# Artefatos transferidos entre jobs do CI
+backend/.ci/
+frontend/.ci/
