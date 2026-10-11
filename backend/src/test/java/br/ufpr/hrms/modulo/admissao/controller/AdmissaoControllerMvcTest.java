@@ -94,6 +94,28 @@ class AdmissaoControllerMvcTest {
     }
 
     @Test
+    void rejectsAnImpossibleDateWithoutCallingTheService() throws Exception {
+        mockMvc.perform(post("/api/admissoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload("11144477735").replace("1995-06-15", "1995-02-30")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Dados inválidos"))
+                .andExpect(jsonPath("$.detail").value("Não foi possível ler os dados. Verifique os formatos, números e datas informados."));
+        verify(admissaoService, never()).iniciar(any());
+    }
+
+    @Test
+    void rejectsAnInvalidUfWithAPortugueseMessageWithoutCallingTheService() throws Exception {
+        mockMvc.perform(post("/api/admissoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(validPayload("11144477735").replace("\"SP\"", "\"ZZ\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Dados inválidos"))
+                .andExpect(jsonPath("$.detail").value("Informe uma UF brasileira válida"));
+        verify(admissaoService, never()).iniciar(any());
+    }
+
+    @Test
     void cancelsAnAdmissionInProgress() throws Exception {
         when(admissaoService.cancelar(7L))
                 .thenReturn(new AdmissaoCanceladaResponse(7L, StatusColaborador.CANCELADA));

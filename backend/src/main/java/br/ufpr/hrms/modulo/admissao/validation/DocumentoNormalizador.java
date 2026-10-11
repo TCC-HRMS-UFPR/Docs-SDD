@@ -5,6 +5,9 @@ import java.util.regex.Pattern;
 
 public final class DocumentoNormalizador {
 
+    public static final String UF_PATTERN = "(?i)(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)";
+    public static final String TELEFONE_PATTERN = "(?:\\+55 ?)?(?:\\([1-9]\\d\\) ?|[1-9]\\d)[2-9]\\d{3,4}-?\\d{4}";
+
     private static final Pattern CPF_NUMERICO = Pattern.compile("\\d{11}");
     private static final Pattern CPF_COM_MASCARA = Pattern.compile("\\d{3}\\.\\d{3}\\.\\d{3}-\\d{2}");
 

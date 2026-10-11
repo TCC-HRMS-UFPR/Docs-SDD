@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import jakarta.validation.constraints.Digits;
 
 @ValorRubricaValido
 public record RubricaDTO(
@@ -26,9 +27,11 @@ public record RubricaDTO(
     TipoValorRubrica tipoValor,
 
     @DecimalMin(value = "0.0", inclusive = true, message = "O valor fixo não pode ser negativo")
+    @Digits(integer = 17, fraction = 2, message = "O valor fixo deve ter no máximo 17 dígitos inteiros e duas casas decimais")
     BigDecimal valorFixo,
 
     @DecimalMin(value = "0.0", inclusive = false, message = "O percentual deve ser maior que zero")
+    @Digits(integer = 3, fraction = 4, message = "O percentual deve ter no máximo três dígitos inteiros e quatro casas decimais")
     BigDecimal percentualSobreSalarioBase,
 
     @Size(max = 2000, message = "A fórmula customizada deve ter no máximo 2000 caracteres")

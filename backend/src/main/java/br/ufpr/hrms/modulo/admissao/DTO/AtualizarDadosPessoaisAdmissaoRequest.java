@@ -1,5 +1,6 @@
 package br.ufpr.hrms.modulo.admissao.DTO;
 
+import br.ufpr.hrms.modulo.admissao.validation.DocumentoNormalizador;
 import br.ufpr.hrms.modulo.colaboradores.model.EstadoCivil;
 import br.ufpr.hrms.modulo.colaboradores.model.Sexo;
 import jakarta.validation.constraints.NotBlank;
@@ -49,7 +50,7 @@ public record AtualizarDadosPessoaisAdmissaoRequest(
         String cidade,
 
         @NotBlank(message = "A UF é obrigatória")
-        @Pattern(regexp = "[A-Za-z]{2}", message = "A UF deve conter duas letras")
+        @Pattern(regexp = DocumentoNormalizador.UF_PATTERN, message = "Informe uma UF brasileira válida")
         String uf,
 
         @Size(max = 20, message = "O RG deve ter no máximo 20 caracteres")
@@ -61,6 +62,7 @@ public record AtualizarDadosPessoaisAdmissaoRequest(
         String emailPessoal,
 
         @Size(max = 20, message = "O telefone deve ter no máximo 20 caracteres")
+        @Pattern(regexp = "(?:" + DocumentoNormalizador.TELEFONE_PATTERN + ")?", message = "Informe um telefone com DDD e 10 ou 11 dígitos; o prefixo +55 é opcional")
         String telefone
 ) {
     public AtualizarDadosPessoaisAdmissaoRequest(

@@ -115,6 +115,18 @@ class SecurityConfigurationMvcTest {
     }
 
     @Test
+    void rejectsFractionalHoursInsteadOfTruncatingThem() throws Exception {
+        mockMvc.perform(post("/api/jornadas-trabalho")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR_RH")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"descricao":"Jornada de teste","horasSemanais":44.5,"horasMensais":220}
+                                """))
+                .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verify(jornadaTrabalhoService, org.mockito.Mockito.never()).criar(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
     void allowsRhToReadTheAdmissionCatalogs() throws Exception {
         for (String endpoint : List.of(
                 "/api/estabelecimentos",

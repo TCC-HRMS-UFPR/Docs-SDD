@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import jakarta.validation.constraints.Digits;
 
 public record EmpresaDTO(
         Long id,
@@ -25,11 +26,13 @@ public record EmpresaDTO(
 
         @NotNull(message = "A alíquota RAT é obrigatória")
         @DecimalMin(value = "0.0", inclusive = true, message = "A alíquota RAT não pode ser negativa")
-        BigDecimal aliquotaRat,
+        @Digits(integer = 3, fraction = 4, message = "O valor deve ter no máximo 3 dígitos inteiros e 4 casas decimais")
+    BigDecimal aliquotaRat,
 
         @NotNull(message = "O fator FAP é obrigatório")
         @DecimalMin(value = "0.5", message = "O fator FAP deve ser no mínimo 0,5")
         @DecimalMax(value = "2.0", message = "O fator FAP deve ser no máximo 2,0")
-        BigDecimal fatorFap
+        @Digits(integer = 3, fraction = 4, message = "O valor deve ter no máximo 3 dígitos inteiros e 4 casas decimais")
+    BigDecimal fatorFap
 ) {
 }

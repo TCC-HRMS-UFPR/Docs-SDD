@@ -63,11 +63,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/**
- * Módulo profundo para gestão de colaboradores ativos. Ele concentra regras de
- * autorização de estado, snapshots cadastrais e vigências contratuais, sem
- * deixar controladores ou telas manipularem entidades diretamente.
- */
 @Service
 public class GestaoColaboradorService {
 

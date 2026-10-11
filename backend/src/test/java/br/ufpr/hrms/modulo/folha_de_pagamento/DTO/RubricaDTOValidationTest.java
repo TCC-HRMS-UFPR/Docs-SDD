@@ -61,6 +61,14 @@ class RubricaDTOValidationTest {
         ))).isEmpty();
     }
 
+    @Test
+    void rejectsPrecisionThatWouldBeRoundedInTheDatabase() {
+        assertThat(validator.validate(rubrica(TipoRubrica.DESCONTO, TipoValorRubrica.VALOR_FIXO,
+                null, new BigDecimal("250.001"), null, null))).isNotEmpty();
+        assertThat(validator.validate(rubrica(TipoRubrica.DESCONTO, TipoValorRubrica.PERCENTUAL_SALARIO_BASE,
+                null, null, new BigDecimal("6.00001"), null))).isNotEmpty();
+    }
+
     private RubricaDTO rubrica(
             TipoRubrica tipo,
             TipoValorRubrica tipoValor,

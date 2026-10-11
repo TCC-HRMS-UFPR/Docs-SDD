@@ -24,9 +24,39 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import jakarta.validation.ConstraintViolationException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import java.util.List;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ProblemDetail> handleInvalidBody(MethodArgumentNotValidException exception) {
+        List<String> messages = exception.getBindingResult().getAllErrors().stream()
+                .map(error -> error.getDefaultMessage() == null ? "Campo inválido." : error.getDefaultMessage())
+                .distinct().sorted().toList();
+        return problem(HttpStatus.BAD_REQUEST, "Dados inválidos", String.join(". ", messages));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ProblemDetail> handleUnreadableBody() {
+        return problem(HttpStatus.BAD_REQUEST, "Dados inválidos",
+                "Não foi possível ler os dados. Verifique os formatos, números e datas informados.");
+    }
+
+    @ExceptionHandler({HandlerMethodValidationException.class, MethodArgumentTypeMismatchException.class})
+    public ResponseEntity<ProblemDetail> handleInvalidParameter() {
+        return problem(HttpStatus.BAD_REQUEST, "Dados inválidos", "Um ou mais parâmetros são inválidos.");
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ProblemDetail> handleUploadTooLarge() {
+        return problem(HttpStatus.PAYLOAD_TOO_LARGE, "Arquivo muito grande", "O arquivo deve ter no máximo 10 MiB.");
+    }
 
     @ExceptionHandler(CpfJaCadastradoException.class)
     public ResponseEntity<ProblemDetail> handleCpfJaCadastrado(CpfJaCadastradoException exception) {

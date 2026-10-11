@@ -5,7 +5,7 @@ import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-/** Validates that an access token was explicitly minted for this resource server. */
+/** Exige que o token de acesso tenha sido emitido para este servidor de recursos. */
 public final class RequiredAudienceValidator implements OAuth2TokenValidator<Jwt> {
 
     private static final OAuth2Error INVALID_AUDIENCE = new OAuth2Error(
