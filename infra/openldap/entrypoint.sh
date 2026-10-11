@@ -236,6 +236,22 @@ else
     fi
 fi
 
+# O histórico pertence ao diretório que armazena os hashes; reconciliar somente a
+# entrada de política ausente, com slapd parado, sem alterar políticas existentes.
+policy_state="${LDAP_RUN_DIR}/password-policy-state.ldif"
+as_ldap slapcat -f "$LDAP_CONF" -b "$LDAP_BASE_DN" \
+    -a '(&(objectClass=pwdPolicy)(cn=volsung-password-policy))' > "$policy_state" \
+    || die "falha ao consultar a politica de senhas"
+if ! grep -q '^dn:' "$policy_state"; then
+    policy_ldif="${LDAP_RUN_DIR}/password-policy.ldif"
+    render "${LDAP_SHARE_DIR}/password-policy.ldif.tmpl" "$policy_ldif"
+    own_for_slapd "$policy_ldif"
+    as_ldap slapadd -f "$LDAP_CONF" -b "$LDAP_BASE_DN" -l "$policy_ldif" \
+        || die "falha ao criar a politica de historico de senhas"
+    rm -f "$policy_ldif"
+fi
+rm -f "$policy_state"
+
 log "iniciando slapd"
 exec slapd -u "$LDAP_USER" -g "$LDAP_GROUP" -f "$LDAP_CONF" \
            -h "$LDAP_URLS" -d "$LDAP_LOG_LEVEL"

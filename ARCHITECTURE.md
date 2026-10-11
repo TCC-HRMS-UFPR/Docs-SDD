@@ -16,7 +16,7 @@ A aplicação é um backend modular Spring Boot, uma SPA Angular e serviços sep
 | OpenLDAP                       | Diretório de identidade e grupos de perfil, consultado e atualizado pelo Keycloak.                                                                         |
 | `keycloak-config-cli`          | Aplicação declarativa do realm após a disponibilidade de Keycloak e LDAP.                                                                                  |
 | Nginx                          | Angular, proxy `/api` e `/auth`, bloqueio administrativo na origem pública e listeners de administração.                                                   |
-| R2 / Resend / ViaCEP           | Documentos privados via backend; e-mail de primeiro acesso via backend; consulta de CEP pelo navegador.                                                    |
+| R2 / Resend / ViaCEP           | Documentos privados via backend; e-mail de primeiro acesso via backend e recuperação via SMTP do Keycloak; consulta de CEP pelo navegador.                 |
 
 ```mermaid
 flowchart LR
@@ -28,7 +28,8 @@ flowchart LR
     kc --> ldap[OpenLDAP]
     kc --> kcdb[(PostgreSQL Keycloak)]
     api --> r2[Cloudflare R2 privado]
-    api --> resend[Resend]
+    api -->|API HTTP| resend[Resend]
+    kc -->|SMTP TLS| resend
 ```
 
 ## Hospedagem, domínios e exposição
@@ -40,7 +41,7 @@ Os hostnames abaixo constam de [.env.example](.env.example):
 | Hostname                         | Destino na VPS          | Finalidade                                                                    |
 | -------------------------------- | ----------------------- | ----------------------------------------------------------------------------- |
 | `volsung.asgard-cloud.net`       | `http://127.0.0.1:8080` | Aplicação, `/api` e autenticação pública em `/auth`.                          |
-| `keycloakadmin.asgard-cloud.net` | `http://127.0.0.1:8081` | Console e API administrativos do Keycloak sob `/auth`, com Cloudflare Access.
+| `keycloakadmin.asgard-cloud.net` | `http://127.0.0.1:8081` | Console e API administrativos do Keycloak sob `/auth`, com Cloudflare Access. |
 
 DNS e HTTPS público são gerenciados na Cloudflare; WAF e Access precisam ser configurados na conta. O Tunnel estabelece a conexão de saída da VPS, sem exigir abertura pública desses listeners. Os firewalls do provedor e do Ubuntu restringem a exposição da origem e devem permitir a conectividade necessária ao Tunnel e aos serviços externos. Não há uma cadeia HTTP passando por portas públicas da VPS antes do Nginx.
 
@@ -50,12 +51,12 @@ O TLS público termina na Cloudflare. Nginx, backend e Keycloak usam HTTP intern
 
 Os dois Compose publicam somente `127.0.0.1:8080`, `8081` e `8082`, todos no serviço `frontend`. API, PostgreSQL, Keycloak e OpenLDAP não têm `ports:` no host.
 
-| Rede                          | Participantes                                                          | Uso                                                |
-| ----------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------- |
-| `application`                 | Frontend/Nginx e backend                                               | Proxy da API e conectividade externa da aplicação. |
-| `data` (`internal: true`)     | Backend e PostgreSQL HRMS                                              | Persistência transacional.                         |
-| `identity` (`internal: true`) | Backend, frontend/Nginx, Keycloak, CLI, OpenLDAP e PostgreSQL Keycloak | Login e administração interna de identidade.       |
-| `ldap-tools` (externa)        | Frontend/Nginx e ferramenta provisionada separadamente                 | Acesso ao phpLDAPadmin por `LDAP_ADMIN_UPSTREAM`.  |
+| Rede                          | Participantes                                                          | Uso                                               |
+| ----------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------- |
+| `application`                 | Frontend/Nginx, backend e Keycloak                                     | Proxy da API e saída externa (API/SMTP).          |
+| `data` (`internal: true`)     | Backend e PostgreSQL HRMS                                              | Persistência transacional.                        |
+| `identity` (`internal: true`) | Backend, frontend/Nginx, Keycloak, CLI, OpenLDAP e PostgreSQL Keycloak | Login e administração interna de identidade.      |
+| `ldap-tools` (externa)        | Frontend/Nginx e ferramenta provisionada separadamente                 | Acesso ao phpLDAPadmin por `LDAP_ADMIN_UPSTREAM`. |
 
 O phpLDAPadmin não é um serviço deste Compose. Sua stack deve disponibilizar a rede externa e um upstream interno alcançável pelo Nginx, sem publicar uma porta administrativa na internet.
 
@@ -80,6 +81,10 @@ A API é stateless, exige autenticação por padrão e aplica autorização por 
 
 Os grupos LDAP são planos: `FUNCIONARIO`, `GESTOR`, `FUNCIONARIO_RH`, `GESTOR_RH` e `ADMIN`. O realm atribui aos grupos os papéis efetivos do cliente `spring-backend`: gestor e RH incluem funcionário; gestor de RH acumula funcionário, gestor e RH. A árvore de departamentos e a relação de gestão pertencem ao PostgreSQL, não ao LDAP. O perfil `ADMIN` de identidade não implica acesso às operações de RH.
 
+### Administração de perfis
+
+A rota Angular `/gestor-rh/permissoes` e a API `/api/colaboradores/{id}/perfis` permitem ao Gestor de RH visualizar grupos de acesso e atribuir/remover somente `GESTOR` e `FUNCIONARIO_RH`. O servidor exige `GESTOR_RH` no JWT e consulta a associação atual do ator no Keycloak. Alvos são colaboradores ativos com perfil base `FUNCIONARIO`; a própria conta e contas nos grupos `GESTOR_RH`/`ADMIN` permitem somente consulta. Mudanças usam grupos LDAP pela Admin API, auditoria existente e encerramento das sessões do alvo. Perfis privilegiados e administração técnica ficam com a equipe de identidade.
+
 ### Federação e provisionamento
 
 O provedor LDAP usa `WRITABLE` e `syncRegistrations=true`. A conta de bind pode manter a identidade mínima, alterar senha e membros dos grupos pré-criados; as ACLs não permitem leitura de hashes nem alteração da estrutura do diretório. O e-mail pessoal único é usado para login; o `uid` técnico tem formato `colaborador-{id}`.
@@ -90,11 +95,11 @@ O realm é reconciliado por `keycloak-config-cli` 6.5.1, a partir de [volsung-re
 
 ### Senha, TOTP e WebAuthn
 
-O tema de login é compilado com Keycloakify/Angular e incorporado à imagem do Keycloak. A Central da Conta usa `keycloak.accountManagement()` para abrir o Account Console v3 oficial, com tema-filho estático `keycloak.v3`. O Admin Console mantém o tema padrão.
+O tema de login é compilado com Keycloakify/Angular e incorporado à imagem do Keycloak. A Segurança da Conta nativa (`/trocar-senha`) consulta metadados da própria conta em `/api/conta/credenciais`. Cadastro TOTP/passkey e remoção usam AIA oficiais com reautenticação (`maxAge=0`), confirmação tematizada e retorno ao Volsung. Não há redirecionamento ao Account Console nem tokens administrativos no navegador. O Admin Console mantém o tema padrão.
 
 O flow `volsung-browser` oferece senha como padrão, TOTP após a senha para usuários que já o configuraram e WebAuthn passwordless como alternativa voluntária. As ações de registro estão habilitadas, sem impor TOTP/passkey a todos. Os vínculos `account.manage-account` e `account.view-groups` de `account-console` são preservados na configuração declarativa. O aceite de registro/login por passkey requer navegador e dispositivo compatíveis em HTTPS.
 
-Recuperação de senha usa o fluxo do Keycloak, mas o realm versionado não configura SMTP. O envio pelo Resend descrito abaixo é uma integração do backend para primeiro acesso e não configura os e-mails do Keycloak. Procedimentos específicos de realm e temas estão em [identity/keycloak/README.md](identity/keycloak/README.md).
+Recuperação de senha usa o fluxo oficial do Keycloak, com link de uso único por dez minutos e formulário Keycloakify Volsung. O SMTP TLS do Resend reutiliza a chave/remetente da plataforma, fornecidos ao CLI por ambiente. O Keycloak participa da rede `application` para essa saída externa. A resposta não revela se a conta existe. Comprimento (12), complexidade e restrições de usuário/e-mail são validados pelo Keycloak; histórico das últimas cinco senhas é mantido no armazenamento local do Keycloak ou, para usuários federados, pelo overlay `ppolicy` do OpenLDAP.
 
 ## Integrações externas
 

@@ -11,7 +11,7 @@ Os badges mostram o resultado dos workflows na `main`. O CI inclui testes, build
 
 | Área                     | Estado no repositório                                                                                                                                                  |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Identidade               | Login OIDC com Keycloak/OpenLDAP, perfis de acesso, troca de senha e Central da Conta; TOTP e WebAuthn configurados no realm.                                          |
+| Identidade               | Login OIDC com Keycloak/OpenLDAP, perfis de acesso, recuperação por e-mail Resend, Segurança da Conta nativa e gestão limitada de perfis; TOTP e WebAuthn.             |
 | Admissão                 | Dados pessoais, dependentes, contrato com rubricas, documentos opcionais, revisão e efetivação; identidade criada pelo Keycloak e primeiro acesso enviado pelo Resend. |
 | Colaboradores ativos     | Pesquisa e manutenção por RH, dependentes, histórico cadastral e vigências contratuais.                                                                                |
 | Estrutura organizacional | APIs e telas de empresa, estabelecimentos, departamentos, cargos e jornadas.                                                                                           |
@@ -25,7 +25,7 @@ R2 e Resend estão implementados, mas desativados por padrão. A efetivação da
 
 - **Frontend:** Angular 21.2, TypeScript, PrimeNG, Tailwind CSS e `keycloak-angular`.
 - **Backend:** Java 21, Spring Boot 4.1.1, Spring Security, Spring Data JPA, Gradle e PostgreSQL 17.
-- **Identidade:** Keycloak 26.1, OpenLDAP e temas Volsung para login e Account Console.
+- **Identidade:** Keycloak 26.1, OpenLDAP e temas Volsung para login, ações de segurança e e-mail.
 - **Execução e entrega:** Nginx, Docker Compose, GitHub Actions e GHCR.
 - **Serviços externos:** Cloudflare para DNS, borda e acesso por Tunnel/Access; R2 para documentos privados, Resend para e-mails e ViaCEP para consulta de endereço.
 
