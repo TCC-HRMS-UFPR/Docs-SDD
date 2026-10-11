@@ -55,7 +55,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ProblemDetail> handleUploadTooLarge() {
-        return problem(HttpStatus.PAYLOAD_TOO_LARGE, "Arquivo muito grande", "O arquivo deve ter no máximo 10 MiB.");
+        return problem(HttpStatus.CONTENT_TOO_LARGE, "Arquivo muito grande", "O arquivo deve ter no máximo 10 MiB.");
     }
 
     @ExceptionHandler(CpfJaCadastradoException.class)
@@ -157,6 +157,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<Void> handleAccessDenied() {
         return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+    }
+
+    @ExceptionHandler(br.ufpr.hrms.modulo.identidade.IdentidadeIndisponivelException.class)
+    public ResponseEntity<ProblemDetail> handleIdentidadeIndisponivel(br.ufpr.hrms.modulo.identidade.IdentidadeIndisponivelException exception) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Identidade indisponível", exception.getMessage());
     }
 
     private ResponseEntity<ProblemDetail> problem(HttpStatus status, String title, String detail) {

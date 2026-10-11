@@ -81,6 +81,7 @@ services:
         condition: service_healthy
     networks:
       - identity
+      - application
     healthcheck:
       test:
         [
@@ -109,6 +110,9 @@ services:
       PUBLIC_APP_ORIGIN: ${PUBLIC_APP_ORIGIN:?PUBLIC_APP_ORIGIN precisa estar definido}
       LDAP_BIND_PASSWORD: ${LDAP_KEYCLOAK_BIND_PASSWORD:?LDAP_KEYCLOAK_BIND_PASSWORD precisa estar definido}
       KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET: ${KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET:?KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET precisa estar definido}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-}
+      RESEND_FROM_NAME: ${RESEND_FROM_NAME:-Volsung HRMS}
     volumes:
       - ${KEYCLOAK_CONFIG_DIRECTORY:?KEYCLOAK_CONFIG_DIRECTORY precisa apontar para o checkout que contém o realm}/identity/keycloak/config:/config:ro
     depends_on:

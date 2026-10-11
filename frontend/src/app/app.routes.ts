@@ -123,6 +123,13 @@ export const routes: Routes = [
         canActivate: [guardDePerfis('GESTOR_RH')],
         children: [
           {
+            path: 'permissoes',
+            loadComponent: () =>
+              import('./features/rh-admin/permissoes/permissoes').then(
+                (m) => m.PermissoesComponent,
+              ),
+          },
+          {
             path: 'empresa',
             loadComponent: () =>
               import('./features/rh-admin/empresa/empresa').then((m) => m.EmpresaComponent),

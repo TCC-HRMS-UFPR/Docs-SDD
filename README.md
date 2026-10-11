@@ -1,133 +1,115 @@
-# Volsung
+# Volsung HRMS
 
-<p align="center">
-  <strong>Gestão de pessoas com segurança, rastreabilidade e privacidade por padrão.</strong><br />
-  Projeto acadêmico de um sistema de gestão de recursos humanos focado em folha de pagamento.
-</p>
+[![CI](https://github.com/TCC-HRMS-UFPR/Docs-SDD/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TCC-HRMS-UFPR/Docs-SDD/actions/workflows/ci.yml)
+[![Deploy de produção](https://github.com/TCC-HRMS-UFPR/Docs-SDD/actions/workflows/deploy-production.yml/badge.svg?branch=main)](https://github.com/TCC-HRMS-UFPR/Docs-SDD/actions/workflows/deploy-production.yml)
 
-<p align="center">
-  <a href="#visão-geral">Visão geral</a> ·
-  <a href="#começando-localmente">Começando</a> ·
-  <a href="#arquitetura">Arquitetura</a> ·
-  <a href="#documentação">Documentação</a>
-</p>
+Sistema de gestão de recursos humanos desenvolvido como TCC na UFPR, no contexto da Asgard Cloud. O projeto reúne cadastro de colaboradores, estrutura organizacional e processos de RH, com evolução prevista para folha de pagamento, férias e rescisão.
 
-## Visão geral
+Os badges mostram o resultado dos workflows na `main`. O CI inclui testes, builds e validação/publicação das imagens; o deploy verifica o proxy e a API na VPS. Esses resultados não substituem o acompanhamento da disponibilidade pública.
 
-O Volsung é um HRMS (*Human Resources Management System*) voltado à gestão de pessoas e folha de pagamento. A proposta reúne, de forma progressiva, funcionalidades para colaboradores, gestores e equipes de RH, como cadastro e histórico funcional, férias, holerites, estrutura organizacional e processamento de folha.
+## Estado do projeto
 
-Por tratar dados pessoais e potencialmente sensíveis, o projeto adota como princípios:
+| Área                     | Estado no repositório                                                                                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identidade               | Login OIDC com Keycloak/OpenLDAP, perfis de acesso, recuperação por e-mail Resend, Segurança da Conta nativa e gestão limitada de perfis; TOTP e WebAuthn.             |
+| Admissão                 | Dados pessoais, dependentes, contrato com rubricas, documentos opcionais, revisão e efetivação; identidade criada pelo Keycloak e primeiro acesso enviado pelo Resend. |
+| Colaboradores ativos     | Pesquisa e manutenção por RH, dependentes, histórico cadastral e vigências contratuais.                                                                                |
+| Estrutura organizacional | APIs e telas de empresa, estabelecimentos, departamentos, cargos e jornadas.                                                                                           |
+| Rubricas e auditoria     | Catálogo de rubricas e registro de eventos no backend; as telas próprias de gestão de rubricas e consulta de logs ainda não estão integradas.                          |
+| Folha de pagamento       | Protótipo Angular com importação de jornada, revisão e simulação local em `localStorage`; sem API de competências ou motor de cálculo no backend.                      |
+| Demais módulos           | Férias, rescisão, holerites, informes de rendimento, autosserviço cadastral e organograma permanecem como requisitos/modelagem ou telas sem integração completa.       |
 
-- controle de acesso no servidor, com o menor privilégio necessário;
-- proteção de dados e privacidade em conformidade com a LGPD;
-- rastreabilidade de operações críticas;
-- integridade dos dados e manutenção simples;
-- interfaces acessíveis e responsivas.
+R2 e Resend estão implementados, mas desativados por padrão. A efetivação da admissão exige Resend configurado; documentos exigem R2 para upload e download. Os [requisitos](doc/modelagem/requisitos.md) e as [histórias de usuário](doc/modelagem/HUs/) descrevem o escopo pretendido e ainda contêm divergências apontadas em [ARCHITECTURE.md](ARCHITECTURE.md#limitações-e-divergências).
 
-Os requisitos funcionais e não funcionais são a fonte de verdade para o escopo do produto. Consulte a [especificação de requisitos](doc/modelagem/requisitos.md) para os detalhes e o estado de cada requisito.
+## Tecnologias
 
-## Arquitetura
+- **Frontend:** Angular 21.2, TypeScript, PrimeNG, Tailwind CSS e `keycloak-angular`.
+- **Backend:** Java 21, Spring Boot 4.1.1, Spring Security, Spring Data JPA, Gradle e PostgreSQL 17.
+- **Identidade:** Keycloak 26.1, OpenLDAP e temas Volsung para login, ações de segurança e e-mail.
+- **Execução e entrega:** Nginx, Docker Compose, GitHub Actions e GHCR.
+- **Serviços externos:** Cloudflare para DNS, borda e acesso por Tunnel/Access; R2 para documentos privados, Resend para e-mails e ViaCEP para consulta de endereço.
 
-A arquitetura prevista separa claramente interface, regras de negócio, identidade e persistência:
+Responsabilidades, rede, autenticação, integrações e implantação estão em [ARCHITECTURE.md](ARCHITECTURE.md).
 
-| Camada | Tecnologia / responsabilidade |
-| --- | --- |
-| Interface web | Angular |
-| API e regras de negócio | Java 21 e Spring Boot |
-| Persistência | PostgreSQL |
-| Identidade | Keycloak integrado ao OpenLDAP |
-| Borda | Cloudflare, firewalls e Nginx |
-| Execução | Docker e Docker Compose |
-| Entrega contínua | GitHub Actions e GitHub Container Registry (GHCR) |
-
-O detalhamento das responsabilidades, fluxos de autenticação e operação está em [ARCHITECTURE.md](ARCHITECTURE.md).
-
-## Estrutura do repositório
+## Estrutura
 
 ```text
-├── backend/                 # API Spring Boot
-├── frontend/                # Aplicação Angular
-├── identity/keycloak/       # Realm como código e tema de autenticação
-├── doc/modelagem/           # Requisitos, histórias de usuário e diagramas
-├── ARCHITECTURE.md          # Arquitetura e diretrizes operacionais
-├── CONTRIBUTORS.md          # Pessoas colaboradoras
-└── docker-compose.yml       # Ambiente de desenvolvimento local
+backend/                API Spring Boot e testes
+frontend/               Aplicação Angular, proxy Nginx e testes
+identity/keycloak/       Realm declarativo e temas
+infra/                  OpenLDAP e verificadores de infraestrutura
+.github/workflows/       CI, imagens e deploy
+doc/modelagem/          Requisitos, histórias e fontes Draw.io
 ```
 
-## Começando localmente
+## Desenvolvimento e execução
 
-### Pré-requisitos
+### Docker Compose
 
-- Docker Engine com o plugin Docker Compose;
-- opcionalmente, Java 21 para executar o backend fora de containers;
-- opcionalmente, Node.js e npm para executar o frontend fora de containers.
+Requer Docker Engine com o plugin Compose. O frontend é compilado e servido pelo Nginx; o backend usa `bootRun` com o código montado em volume.
 
-### Com Docker Compose
+1. Crie o arquivo local de configuração, ignorado pelo Git:
 
-Na raiz do repositório, execute:
+   ```sh
+   cp .env.example .env
+   ```
 
-```bash
-docker compose up --build
-```
+2. Preencha as credenciais e os parâmetros de identidade/rede conforme a [referência de configuração](ARCHITECTURE.md#configuração). As origens HTTPS precisam corresponder aos hostnames usados pelo navegador e autorizados no realm.
+3. Disponibilize a rede externa indicada em `LDAP_TOOLS_NETWORK` e configure `LDAP_ADMIN_UPSTREAM` para alcançar o phpLDAPadmin internamente. A stack dessa ferramenta é mantida fora deste repositório.
+4. Confira as [pendências do Compose local](ARCHITECTURE.md#limitações-e-divergências), incluindo a variável ausente no ambiente do Nginx. A validação sintática abaixo não detecta esse problema de inicialização.
+5. Com os pré-requisitos atendidos, valide e inicie a stack:
 
-O ambiente atual é descartável: o perfil `reset` cria as tabelas no PostgreSQL ao iniciar o backend e as remove ao encerrá-lo.
+   ```sh
+   docker compose --env-file .env config --quiet
+   docker compose --env-file .env up --build
+   ```
 
-O Compose de produção também ativa o perfil `reset` nesta fase, por decisão temporária do projeto. Portanto, todo restart ou deploy elimina os dados das tabelas;
+| Listener local                | Uso                                    |
+| ----------------------------- | -------------------------------------- |
+| `http://127.0.0.1:8080`       | Angular, `/api`, `/auth` e `/health`.  |
+| `http://127.0.0.1:8081/auth/` | Origem administrativa do Keycloak.     |
+| `http://127.0.0.1:8082`       | Proxy do phpLDAPadmin externo à stack. |
 
-A tela inicial consulta `GET /api/status` para indicar o estado da conexão com o backend.
+Esses listeners são destinos locais do proxy/Tunnel. O login usa as origens HTTPS configuradas; acessar apenas o endereço loopback não prepara os redirects OIDC. Backend, bancos, LDAP e Keycloak não publicam portas próprias no host.
 
-Com os serviços em execução, os endereços locais são:
+**Ambiente descartável:** os dois Compose ativam `docker,reset`. O Hibernate recria o schema do HRMS na inicialização e o remove no encerramento; reinícios e deploys podem eliminar os dados, mesmo com volume persistente. Consulte as [limitações de persistência](ARCHITECTURE.md#persistência-e-histórico).
 
-| Serviço | Endereço |
-| --- | --- |
-| Frontend | <http://localhost:4200> |
-| Backend | <http://localhost:8080> |
+### Processos no host
 
-Para encerrar os serviços iniciados no terminal, use `Ctrl+C`.
+Use Java 21 para o backend e Node.js 24/npm para o frontend. O Spring Boot precisa receber as variáveis de datasource e de identidade descritas em [configuração fora do Compose](ARCHITECTURE.md#execução-fora-do-compose); ele não carrega automaticamente o `.env` da raiz.
 
-### Sem containers
-
-Os comandos abaixo correspondem aos scripts e wrappers já presentes no repositório. Para o backend funcionar fora do Compose, forneça uma instância PostgreSQL e as variáveis de datasource. Para recriar o schema a cada execução, habilite também o perfil `reset`.
-
-```bash
-# Backend
-cd backend
-export SPRING_PROFILES_ACTIVE=reset
-export SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/hrms
-export SPRING_DATASOURCE_USERNAME=hrms
-export SPRING_DATASOURCE_PASSWORD='<senha-local>'
+```sh
+# Na pasta backend, após configurar o ambiente
 sh ./gradlew bootRun
+```
 
-# Frontend (em outro terminal)
-cd frontend
-npm install
+```sh
+# Na pasta frontend
+npm ci
 npm start
 ```
 
+O `npm start` abre o servidor Angular em `http://localhost:4200`; `proxy.conf.local.json` encaminha somente `/api` para `http://localhost:8080`. A configuração OIDC vem de `public/assets/runtime-config.json`, que aponta para o domínio público versionado. Login no servidor de desenvolvimento depende de uma origem/callback compatível no ambiente de identidade.
+
 ## Validação
 
-```bash
-# Valida a configuração do ambiente local
-docker compose config --quiet
+Na raiz, estes verificadores usam configuração descartável, sem ler o `.env` ou iniciar serviços:
 
-# Backend
-cd backend
-SPRING_PROFILES_ACTIVE=reset \\
-SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/hrms \\
-SPRING_DATASOURCE_USERNAME=hrms \\
-SPRING_DATASOURCE_PASSWORD='<senha-local>' \\
-sh ./gradlew test
+```sh
+sh infra/verify-compose.sh
+sh identity/keycloak/scripts/verify-realm.sh
+```
 
-# Frontend
-cd frontend
-npm test
+```sh
+# Na pasta backend, com PostgreSQL de teste e datasource configurados
+sh ./gradlew test bootJar --no-daemon
+```
+
+```sh
+# Na pasta frontend
+npm ci
+npm test -- --watch=false
 npm run build
 ```
 
-## Documentação
-
-- [Arquitetura](ARCHITECTURE.md)
-- [Requisitos](doc/modelagem/requisitos.md)
-- [Histórias de usuário](doc/modelagem/HUs/)
-- [Diagramas](doc/modelagem/diagramas/)
-- [Colaboradores](CONTRIBUTORS.md)
+Os testes backend incluem persistência em PostgreSQL. Use uma base exclusiva e descartável quando habilitar `SPRING_PROFILES_ACTIVE=reset`. O [CI](.github/workflows/ci.yml) também verifica workflows, scripts shell, segredos e as imagens Docker.

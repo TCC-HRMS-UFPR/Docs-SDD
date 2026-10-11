@@ -29,6 +29,7 @@ RUN set -eux; \
 COPY slapd.conf.template          /usr/local/share/volsung-ldap/slapd.conf.tmpl
 COPY seed/bootstrap.ldif.template /usr/local/share/volsung-ldap/bootstrap.ldif.tmpl
 COPY seed/dit.ldif.template       /usr/local/share/volsung-ldap/dit.ldif.tmpl
+COPY seed/password-policy.ldif.template /usr/local/share/volsung-ldap/password-policy.ldif.tmpl
 COPY entrypoint.sh                /usr/local/bin/docker-entrypoint.sh
 COPY healthcheck.sh               /usr/local/bin/ldap-healthcheck.sh
 COPY init-dit.sh                  /docker-entrypoint-init.d/10-init-dit.sh

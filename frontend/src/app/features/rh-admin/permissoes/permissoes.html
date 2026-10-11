@@ -1,0 +1,106 @@
+<main class="mx-auto w-full max-w-4xl p-5 sm:p-8">
+  <section class="rounded-2xl border border-volsung-border bg-volsung-surface p-6 shadow-sm sm:p-8">
+    <p class="text-sm font-semibold tracking-wide text-volsung-accent">GESTÃO RH</p>
+    <h1 class="mt-2 text-2xl font-bold text-volsung-ink">Permissões dos colaboradores</h1>
+    <p class="mt-2 text-sm text-volsung-muted">
+      Consulte os perfis de acesso e administre as permissões de gestão e de RH.
+    </p>
+    @if (erro()) {
+      <p-message severity="error" styleClass="mt-5 w-full">{{ erro() }}</p-message>
+    }
+    @if (sucesso()) {
+      <p-message severity="success" styleClass="mt-5 w-full">{{ sucesso() }}</p-message>
+    }
+    <form class="mt-6 flex flex-wrap items-end gap-3" (ngSubmit)="buscar()">
+      <div class="min-w-0 flex-1">
+        <label for="busca-permissoes" class="mb-2 block text-sm font-semibold"
+          >Buscar colaborador</label
+        >
+        <input
+          pInputText
+          id="busca-permissoes"
+          name="busca"
+          [(ngModel)]="busca"
+          maxlength="120"
+          class="w-full"
+          [disabled]="carregando() || salvando()"
+          placeholder="Nome ou matrícula"
+        />
+      </div>
+      <p-button
+        type="submit"
+        label="Buscar"
+        icon="pi pi-search"
+        [disabled]="carregando() || salvando()"
+      />
+    </form>
+    <div class="mt-5">
+      <label for="colaborador-permissoes" class="mb-2 block text-sm font-semibold"
+        >Colaborador</label
+      >
+      <p-select
+        inputId="colaborador-permissoes"
+        [options]="colaboradores()"
+        optionLabel="nomeCompleto"
+        optionValue="id"
+        [(ngModel)]="selecionado"
+        [disabled]="carregando() || salvando()"
+        [showClear]="true"
+        placeholder="Selecione um colaborador"
+        styleClass="w-full"
+        (onChange)="consultar()"
+      />
+    </div>
+    @if (carregando()) {
+      <p class="mt-5 text-sm text-volsung-muted" role="status">Consultando permissões…</p>
+    } @else if (!colaboradores().length && !erro()) {
+      <p class="mt-5 text-sm text-volsung-muted">Nenhum colaborador ativo encontrado.</p>
+    }
+    @if (perfis(); as dados) {
+      <h2 class="mt-7 font-semibold text-volsung-ink">Perfis de acesso atuais</h2>
+      <ul class="mt-3 flex flex-wrap gap-2" aria-label="Perfis efetivos">
+        @for (perfil of dados.perfisEfetivos; track perfil) {
+          <li class="rounded-full bg-volsung-canvas px-3 py-1 text-sm text-volsung-ink">
+            {{ rotulo(perfil) }}
+          </li>
+        }
+      </ul>
+      @if (!dados.podeAlterar) {
+        <p class="mt-5 text-sm text-volsung-muted">
+          Esta conta permite somente consulta. Contas de administração, seu próprio acesso e contas
+          sem perfil base devem ser mantidos pela equipe de identidade.
+        </p>
+      } @else {
+        <h2 class="mt-7 font-semibold text-volsung-ink">Permissões administráveis</h2>
+        <ul class="mt-3 grid gap-3">
+          @for (perfil of dados.perfisAdministraveis; track perfil) {
+            <li
+              class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-volsung-border p-4"
+            >
+              <div>
+                <h3 class="font-semibold text-volsung-ink">{{ rotulo(perfil) }}</h3>
+                <p class="mt-1 text-sm text-volsung-muted">
+                  {{ dados.perfisDiretos.includes(perfil) ? 'Atribuído' : 'Não atribuído' }}
+                </p>
+              </div>
+              <p-button
+                [label]="dados.perfisDiretos.includes(perfil) ? 'Remover' : 'Atribuir'"
+                [severity]="dados.perfisDiretos.includes(perfil) ? 'danger' : 'secondary'"
+                variant="outlined"
+                [disabled]="salvando()"
+                [ariaLabel]="
+                  (dados.perfisDiretos.includes(perfil) ? 'Remover ' : 'Atribuir ') + rotulo(perfil)
+                "
+                (onClick)="alterar(perfil, !dados.perfisDiretos.includes(perfil))"
+              />
+            </li>
+          }
+        </ul>
+        <p class="mt-5 text-sm text-volsung-muted">
+          O acesso básico de Funcionário permanece ativo. Cada alteração encerra as sessões do
+          colaborador.
+        </p>
+      }
+    }
+  </section>
+</main>

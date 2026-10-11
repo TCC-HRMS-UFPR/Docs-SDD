@@ -59,7 +59,7 @@ jobs:
           namespace=$(printf '%s' "$REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
           [[ "$namespace" =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]]
           echo "tag=ghcr.io/$namespace/volsung-$IMAGE_NAME:sha-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-      - name: Construir imagem uma vez
+      - name: Construir imagem
         uses: docker/build-push-action@v7
         with:
           context: ./${{ matrix.context }}

@@ -2,7 +2,7 @@ package br.ufpr.hrms.modulo.admissao.identidade;
 
 import br.ufpr.hrms.modulo.admissao.exception.EmailPessoalJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.exception.ProvisionamentoIdentidadeException;
-import com.fasterxml.jackson.annotation.JsonProperty;
+import br.ufpr.hrms.modulo.identidade.KeycloakAdminClient;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -10,12 +10,10 @@ import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -30,29 +28,21 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
 
     private final RestClient restClient;
     private final String realm;
-    private final String clientId;
-    private final String clientSecret;
+    private final KeycloakAdminClient admin;
 
-    public KeycloakAdminIdentityProvisioningService(
-            @Value("${volsung.keycloak.admin.base-url:http://keycloak:8080/auth}") String baseUrl,
-            @Value("${volsung.keycloak.admin.realm:volsung}") String realm,
-            @Value("${volsung.keycloak.admin.client-id:hrms-admission-service}") String clientId,
-            @Value("${volsung.keycloak.admin.client-secret:}") String clientSecret
-    ) {
-        this.restClient = RestClient.builder().baseUrl(baseUrl).build();
-        this.realm = realm;
-        this.clientId = clientId;
-        this.clientSecret = clientSecret;
+    public KeycloakAdminIdentityProvisioningService(KeycloakAdminClient admin) {
+        this.admin = admin;
+        this.restClient = admin.restClient();
+        this.realm = admin.realm();
     }
 
     @Override
     public IdentidadeProvisionada provisionarFuncionario(Long colaboradorId, String nomeCompleto, String emailPessoal) {
-        validarConfiguracao();
         String token = null;
         String identidadeId = null;
 
         try {
-            token = obterToken().accessToken();
+            token = admin.token();
             String tokenDeAcesso = token;
             ResponseEntity<Void> resposta = restClient.post()
                     .uri("/admin/realms/{realm}/users", realm)
@@ -88,7 +78,7 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
             return;
         }
         try {
-            removerComToken(obterToken().accessToken(), identidadeId);
+            removerComToken(admin.token(), identidadeId);
         } catch (RuntimeException exception) {
             throw new ProvisionamentoIdentidadeException();
         }
@@ -96,9 +86,8 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
 
     @Override
     public void atualizarPerfilFuncionario(Long colaboradorId, String nomeCompleto, String emailPessoal) {
-        validarConfiguracao();
         try {
-            String token = obterToken().accessToken();
+            String token = admin.token();
             UsuarioKeycloak usuario = buscarUsuarioPorColaborador(token, colaboradorId);
             NomeKeycloak nome = separarNome(nomeCompleto);
             restClient.put()
@@ -119,24 +108,6 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
         } catch (RuntimeException exception) {
             throw new ProvisionamentoIdentidadeException();
         }
-    }
-
-    private TokenResponse obterToken() {
-        LinkedMultiValueMap<String, String> form = new LinkedMultiValueMap<>();
-        form.add("grant_type", "client_credentials");
-        form.add("client_id", clientId);
-        form.add("client_secret", clientSecret);
-
-        TokenResponse token = restClient.post()
-                .uri("/realms/{realm}/protocol/openid-connect/token", realm)
-                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
-                .body(form)
-                .retrieve()
-                .body(TokenResponse.class);
-        if (token == null || !StringUtils.hasText(token.accessToken())) {
-            throw new ProvisionamentoIdentidadeException();
-        }
-        return token;
     }
 
     private void definirSenhaTemporaria(String token, String identidadeId, String senhaTemporaria) {
@@ -263,15 +234,6 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
         StringBuilder senha = new StringBuilder(caracteres.size());
         caracteres.forEach(senha::append);
         return senha.toString();
-    }
-
-    private void validarConfiguracao() {
-        if (!StringUtils.hasText(clientSecret)) {
-            throw new ProvisionamentoIdentidadeException();
-        }
-    }
-
-    private record TokenResponse(@JsonProperty("access_token") String accessToken) {
     }
 
     private record GroupResponse(String id, String name) {

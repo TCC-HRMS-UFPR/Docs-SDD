@@ -33,6 +33,7 @@ COPY --from=theme-build --chown=keycloak:keycloak \
   /opt/keycloak/providers/volsung-keycloak-theme.jar
 
 COPY --chown=keycloak:keycloak account-theme/ /opt/keycloak/themes/
+COPY --chown=keycloak:keycloak email-theme/ /opt/keycloak/themes/
 
 # A data estável evita divergência de timestamp entre o `kc.sh build` e o
 # runtime otimizado, comportamento documentado pelo Keycloak para providers.

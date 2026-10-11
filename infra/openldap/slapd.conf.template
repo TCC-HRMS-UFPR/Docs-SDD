@@ -1,6 +1,7 @@
 modulepath /usr/lib/ldap
 moduleload back_mdb
 moduleload pw-sha2
+moduleload ppolicy
 
 include     /etc/ldap/schema/core.schema
 include     /etc/ldap/schema/cosine.schema
@@ -88,3 +89,6 @@ index entryUUID,entryCSN eq
 index uid                eq
 index cn,sn,mail         eq,sub
 index member             eq
+
+overlay ppolicy
+ppolicy_default "cn=volsung-password-policy,ou=services,${LDAP_BASE_DN}"

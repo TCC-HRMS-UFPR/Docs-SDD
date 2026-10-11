@@ -26,9 +26,9 @@
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
   "eventsEnabled": false,
-  "adminEventsEnabled": false,
+  "adminEventsEnabled": true,
   "adminEventsDetailsEnabled": false,
-  "passwordPolicy": "length(12) and digits(1) and upperCase(1) and lowerCase(1) and specialChars(1) and notUsername(undefined)",
+  "passwordPolicy": "length(12) and digits(1) and upperCase(1) and lowerCase(1) and specialChars(1) and notUsername(undefined) and notEmail(undefined) and passwordHistory(5)",
   "requiredActions": [
     {
       "alias": "CONFIGURE_TOTP",
@@ -55,6 +55,15 @@
       "enabled": true,
       "defaultAction": false,
       "priority": 30,
+      "config": {}
+    },
+    {
+      "alias": "delete_credential",
+      "name": "Remover método de autenticação",
+      "providerId": "delete_credential",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 40,
       "config": {}
     }
   ],
@@ -214,9 +223,7 @@
         "$(env:PUBLIC_APP_ORIGIN)/trocar-senha",
         "$(env:PUBLIC_APP_ORIGIN)/rh/admissoes/*"
       ],
-      "webOrigins": [
-        "$(env:PUBLIC_APP_ORIGIN)"
-      ],
+      "webOrigins": ["$(env:PUBLIC_APP_ORIGIN)"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "$(env:PUBLIC_APP_ORIGIN)/"
@@ -275,11 +282,26 @@
   "roles": {
     "client": {
       "spring-backend": [
-        { "name": "FUNCIONARIO", "description": "Acesso de funcionário" },
-        { "name": "GESTOR", "description": "Acesso de gestor" },
-        { "name": "FUNCIONARIO_RH", "description": "Acesso de RH" },
-        { "name": "GESTOR_RH", "description": "Acesso de gestor de RH" },
-        { "name": "ADMIN", "description": "Acesso administrativo de identidade" }
+        {
+          "name": "FUNCIONARIO",
+          "description": "Acesso de funcionário"
+        },
+        {
+          "name": "GESTOR",
+          "description": "Acesso de gestor"
+        },
+        {
+          "name": "FUNCIONARIO_RH",
+          "description": "Acesso de RH"
+        },
+        {
+          "name": "GESTOR_RH",
+          "description": "Acesso de gestor de RH"
+        },
+        {
+          "name": "ADMIN",
+          "description": "Acesso administrativo de identidade"
+        }
       ]
     }
   },
@@ -331,7 +353,12 @@
     {
       "name": "GESTOR_RH",
       "clientRoles": {
-        "spring-backend": ["FUNCIONARIO", "GESTOR", "FUNCIONARIO_RH", "GESTOR_RH"]
+        "spring-backend": [
+          "FUNCIONARIO",
+          "GESTOR",
+          "FUNCIONARIO_RH",
+          "GESTOR_RH"
+        ]
       }
     },
     {
@@ -372,7 +399,9 @@
           "connectionUrl": ["ldap://openldap:389"],
           "usersDn": ["ou=users,dc=volsung,dc=asgard-cloud,dc=net"],
           "authType": ["simple"],
-          "bindDn": ["cn=keycloak-bind,ou=services,dc=volsung,dc=asgard-cloud,dc=net"],
+          "bindDn": [
+            "cn=keycloak-bind,ou=services,dc=volsung,dc=asgard-cloud,dc=net"
+          ],
           "bindCredential": ["$(env:LDAP_BIND_PASSWORD)"],
           "searchScope": ["1"],
           "connectionPooling": ["true"],
@@ -382,7 +411,8 @@
           "readTimeout": ["5000"],
           "connectionTrace": ["false"],
           "importEnabled": ["true"],
-          "usePasswordModifyExtendedOp": ["true"]
+          "usePasswordModifyExtendedOp": ["true"],
+          "validatePasswordPolicy": ["true"]
         },
         "subComponents": {
           "org.keycloak.storage.ldap.mappers.LDAPStorageMapper": [
@@ -442,7 +472,9 @@
                 "membership.attribute.type": ["DN"],
                 "membership.user.ldap.attribute": ["uid"],
                 "mode": ["LDAP_ONLY"],
-                "user.roles.retrieve.strategy": ["LOAD_GROUPS_BY_MEMBER_ATTRIBUTE"],
+                "user.roles.retrieve.strategy": [
+                  "LOAD_GROUPS_BY_MEMBER_ATTRIBUTE"
+                ],
                 "mapped.group.attributes": [""],
                 "drop.non.existing.groups.during.sync": ["false"],
                 "groups.ldap.filter": [""],
@@ -454,5 +486,18 @@
         }
       }
     ]
-  }
+  },
+  "smtpServer": {
+    "host": "smtp.resend.com",
+    "port": "465",
+    "auth": "true",
+    "ssl": "true",
+    "starttls": "false",
+    "user": "resend",
+    "password": "$(env:RESEND_API_KEY)",
+    "from": "$(env:RESEND_FROM_EMAIL)",
+    "fromDisplayName": "$(env:RESEND_FROM_NAME)"
+  },
+  "actionTokenGeneratedByUserLifespan": 600,
+  "emailTheme": "volsung"
 }

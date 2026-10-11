@@ -44,9 +44,27 @@ describe('AuthService', () => {
     expect(keycloak.logout).toHaveBeenCalledWith({ redirectUri: `${window.location.origin}/` });
   });
 
-  it('delegates the account console redirect to the Keycloak adapter', async () => {
-    await service.abrirCentralDaConta();
-
-    expect(keycloak.accountManagement).toHaveBeenCalledOnce();
+  it('requires fresh authentication and returns security actions to the native page', async () => {
+    await service.updatePassword();
+    await service.configurarTotp();
+    await service.cadastrarPasskey();
+    await service.removerCredencial('credential-id');
+    for (const action of [
+      'UPDATE_PASSWORD',
+      'CONFIGURE_TOTP',
+      'webauthn-register-passwordless',
+      'delete_credential:credential-id',
+    ]) {
+      expect(keycloak.login).toHaveBeenCalledWith({
+        action,
+        maxAge: 0,
+        redirectUri: window.location.origin + '/trocar-senha',
+      });
+    }
+    expect(keycloak.accountManagement).not.toHaveBeenCalled();
+  });
+  it('rejects malformed credential identifiers before redirecting', async () => {
+    await expect(service.removerCredencial('other:action')).rejects.toThrow();
+    expect(keycloak.login).not.toHaveBeenCalled();
   });
 });

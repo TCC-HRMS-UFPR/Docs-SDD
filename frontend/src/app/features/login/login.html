@@ -1,27 +1,32 @@
 <main class="flex items-center justify-center min-h-screen bg-slate-50 p-6">
   <section class="w-full max-w-md p-8 bg-white rounded-xl shadow-lg border border-slate-100">
     <div class="flex justify-center mb-6">
-      <div class="px-4 py-2 bg-blue-600 text-white font-bold rounded-lg flex items-center gap-2">
+      <div
+        class="px-4 py-2 bg-volsung-primary text-white font-bold rounded-lg flex items-center gap-2"
+      >
         <span>HRMS</span>
       </div>
     </div>
 
     <h1 class="text-2xl font-bold text-slate-800 mb-1">Acessar o sistema</h1>
-    <p class="text-sm text-slate-500 mb-8">Use sua conta corporativa no provedor de identidade.</p>
+    <p class="text-sm text-slate-500 mb-8">Use seu e-mail de acesso para entrar no Volsung.</p>
 
     @if (errorMessage) {
-      <p class="mb-5 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700" role="alert">
+      <p
+        class="mb-5 rounded-lg bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700"
+        role="alert"
+      >
         {{ errorMessage }}
       </p>
     }
 
     <button
       type="button"
-      class="w-full py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition disabled:opacity-50"
+      class="w-full py-3 bg-volsung-primary hover:bg-volsung-primary-hover text-white font-semibold rounded-lg transition disabled:opacity-50"
       [disabled]="loading"
       (click)="fazerLogin()"
     >
-      {{ loading ? 'Redirecionando…' : 'Entrar com a conta corporativa' }}
+      {{ loading ? 'Redirecionando…' : 'Entrar no Volsung' }}
     </button>
   </section>
 </main>
