@@ -111,6 +111,7 @@
                 formControlName="nomeCompleto"
                 pInputText
                 autocomplete="name"
+                maxlength="150"
               />
               @if (campoInvalido('nomeCompleto')) {
                 <small class="mt-1 block text-sm text-red-600">Informe o nome completo.</small>
@@ -120,15 +121,17 @@
             <div>
               <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cpf">CPF</label>
               <div class="relative">
-                <input
-                  id="cpf"
-                  class="w-full pr-10"
-                  [class.p-invalid]="campoInvalido('cpf')"
+                <p-inputmask
+                  inputId="cpf"
+                  styleClass="w-full pr-10"
+                  [invalid]="campoInvalido('cpf')"
                   formControlName="cpf"
-                  inputmode="numeric"
+                  mask="999.999.999-99"
+                  [maxlength]="14"
+                  [autoClear]="false"
+                  [pt]="{ pcInputText: { root: { inputmode: 'numeric' } } }"
                   autocomplete="off"
-                  (blur)="verificarCpf()"
-                  pInputText
+                  (onBlur)="verificarCpf()"
                 />
                 @if (estadoCpf() === 'consultando') {
                   <p-progress-spinner
@@ -221,6 +224,7 @@
                 formControlName="rg"
                 autocomplete="off"
                 pInputText
+                maxlength="20"
               />
               @if (campoInvalido('rg')) {
                 <small class="mt-1 block text-sm text-red-600"
@@ -241,10 +245,12 @@
                 autocomplete="tel"
                 inputmode="tel"
                 pInputText
+                maxlength="20"
+                (blur)="formatarTelefone()"
               />
               @if (campoInvalido('telefone')) {
                 <small class="mt-1 block text-sm text-red-600"
-                  >O telefone deve ter até 20 caracteres.</small
+                  >Informe o telefone com DDD e 10 ou 11 dígitos; o prefixo +55 é opcional.</small
                 >
               }
             </div>
@@ -261,6 +267,7 @@
                 type="email"
                 autocomplete="email"
                 pInputText
+                maxlength="254"
               />
               @if (form.controls.emailPessoal.errors?.['emailPessoalJaCadastrado']) {
                 <small class="mt-1 block text-sm text-red-600"
@@ -290,14 +297,16 @@
             <div class="md:col-span-2">
               <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cep">CEP</label>
               <div class="relative">
-                <input
-                  id="cep"
-                  class="w-full pr-10"
-                  [class.p-invalid]="campoInvalido('cep')"
+                <p-inputmask
+                  inputId="cep"
+                  styleClass="w-full pr-10"
+                  [invalid]="campoInvalido('cep')"
                   formControlName="cep"
-                  inputmode="numeric"
                   autocomplete="postal-code"
-                  pInputText
+                  mask="99999-999"
+                  [maxlength]="9"
+                  [autoClear]="false"
+                  [pt]="{ pcInputText: { root: { inputmode: 'numeric' } } }"
                 />
                 @if (estadoCep() === 'consultando') {
                   <p-progress-spinner
@@ -329,6 +338,7 @@
                 formControlName="logradouro"
                 autocomplete="street-address"
                 pInputText
+                maxlength="160"
               />
               @if (campoInvalido('logradouro')) {
                 <small class="mt-1 block text-sm text-red-600">Informe o logradouro.</small>
@@ -346,6 +356,7 @@
                 formControlName="numero"
                 autocomplete="address-line2"
                 pInputText
+                maxlength="20"
               />
               @if (campoInvalido('numero')) {
                 <small class="mt-1 block text-sm text-red-600">Informe o número.</small>
@@ -363,6 +374,7 @@
                 formControlName="complemento"
                 autocomplete="address-line2"
                 pInputText
+                maxlength="100"
               />
               @if (campoInvalido('complemento')) {
                 <small class="mt-1 block text-sm text-red-600"
@@ -382,6 +394,7 @@
                 formControlName="bairro"
                 autocomplete="address-level3"
                 pInputText
+                maxlength="100"
               />
               @if (campoInvalido('bairro')) {
                 <small class="mt-1 block text-sm text-red-600">Informe o bairro.</small>
@@ -399,6 +412,7 @@
                 formControlName="cidade"
                 autocomplete="address-level2"
                 pInputText
+                maxlength="100"
               />
               @if (campoInvalido('cidade')) {
                 <small class="mt-1 block text-sm text-red-600">Informe a cidade.</small>

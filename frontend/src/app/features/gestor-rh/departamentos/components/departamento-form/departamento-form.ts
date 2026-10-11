@@ -1,3 +1,4 @@
+import { textoObrigatorio } from '../../../../../core/forms/input.validators';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -29,9 +30,6 @@ import {
   EstabelecimentoOpcao,
   GestorOpcao,
 } from '../../departamentos.models';
-
-const textoObrigatorio: ValidatorFn = (control): ValidationErrors | null =>
-  typeof control.value === 'string' && control.value.trim() ? null : { required: true };
 
 @Component({
   selector: 'app-departamento-form',

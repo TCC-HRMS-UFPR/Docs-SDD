@@ -43,6 +43,32 @@ describe('AdmissaoDadosPessoaisComponent', () => {
     httpTesting.verify();
   });
 
+  it('limita a colagem no CPF e mantém DOM e formulário com a mesma máscara', async () => {
+    const input = fixture.nativeElement.querySelector('input#cpf') as HTMLInputElement;
+    input.value = '1114447773512345';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() => expect(input.value).toBe('111.444.777-35'));
+    expect(input.maxLength).toBe(14);
+    expect(component.form.controls.cpf.value).toBe('111.444.777-35');
+  });
+
+  it('mantém os separadores ao digitar o CPF e permite apagar o último dígito', async () => {
+    const input = fixture.nativeElement.querySelector('input#cpf') as HTMLInputElement;
+    for (const digit of '11144477735') {
+      input.value = input.value.replace(/_/g, '') + digit;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      await vi.waitFor(() => expect(component.form.controls.cpf.value).toBe(input.value));
+      expect(input.value.length).toBeLessThanOrEqual(14);
+    }
+    expect(input.value).toBe('111.444.777-35');
+    input.value = input.value.slice(0, -1);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await vi.waitFor(() =>
+      expect(component.form.controls.cpf.value.replace(/\D/g, '')).toHaveLength(10),
+    );
+    expect(component.form.controls.cpf.invalid).toBe(true);
+  });
+
   it('keeps advancing blocked until the available CPF check has finished', () => {
     expect(component.podeAvancarParaDependentes()).toBe(false);
 

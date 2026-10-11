@@ -204,14 +204,20 @@
                 <input
                   id="dataTerminoPrevista"
                   class="w-full"
-                  [class.p-invalid]="datasInvalidas()"
+                  [class.p-invalid]="datasInvalidas() || campoInvalido('dataTerminoPrevista')"
                   formControlName="dataTerminoPrevista"
                   type="date"
                   pInputText
                 />
+                @if (campoInvalido('dataTerminoPrevista')) {
+                  <small class="mt-1 block text-sm text-red-600"
+                    >Informe uma data real de término.</small
+                  >
+                }
                 @if (datasInvalidas()) {
                   <small class="mt-1 block text-sm text-red-600">
-                    A data de término deve ser posterior à data de admissão.
+                    A admissão deve ser posterior ao nascimento e o término deve ser posterior à
+                    admissão.
                   </small>
                 }
               </div>
@@ -223,16 +229,17 @@
                 >
                   Remuneração atual
                 </label>
-                <input
-                  id="remuneracaoAtual"
-                  class="w-full"
-                  [class.p-invalid]="campoInvalido('remuneracaoAtual') || faixaSalarialInvalida()"
+                <p-inputnumber
+                  inputId="remuneracaoAtual"
+                  styleClass="w-full"
+                  [invalid]="campoInvalido('remuneracaoAtual') || faixaSalarialInvalida()"
                   formControlName="remuneracaoAtual"
-                  inputmode="decimal"
-                  min="0.01"
-                  step="0.01"
-                  type="number"
-                  pInputText
+                  [min]="0.01"
+                  mode="currency"
+                  currency="BRL"
+                  locale="pt-BR"
+                  [minFractionDigits]="2"
+                  [maxFractionDigits]="2"
                 />
                 @if (faixaSalarialInvalida()) {
                   <small class="mt-1 block text-sm text-red-600"
@@ -240,7 +247,7 @@
                   >
                 } @else if (campoInvalido('remuneracaoAtual')) {
                   <small class="mt-1 block text-sm text-red-600"
-                    >Informe uma remuneração maior que zero.</small
+                    >Informe uma remuneração positiva com até duas casas decimais.</small
                   >
                 }
               </div>

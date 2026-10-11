@@ -11,6 +11,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { take } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { InputMaskModule } from 'primeng/inputmask';
 import { MessageModule } from 'primeng/message';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { SelectModule } from 'primeng/select';
@@ -24,10 +25,12 @@ import {
 import { SidebarComponent } from '../../layout/sidebar/sidebar';
 import {
   cpfValidator,
+  textoObrigatorio,
+  temAteQuatorzeAnos,
   digitsOnly,
   formatCpf,
   pastDateValidator,
-} from '../admissao-dados-pessoais/admissao-dados-pessoais.validators';
+} from '../../core/forms/input.validators';
 
 interface Opcao<T extends string> {
   label: string;
@@ -49,6 +52,7 @@ type DependenteForm = FormGroup<{
     ReactiveFormsModule,
     ButtonModule,
     InputTextModule,
+    InputMaskModule,
     MessageModule,
     ProgressSpinnerModule,
     SelectModule,
@@ -92,7 +96,7 @@ export class AdmissaoDependentesComponent {
     this.possuiDependentes.set(true);
     const grupo: DependenteForm = this.formBuilder.group({
       nomeCompleto: this.formBuilder.control(dados?.nomeCompleto ?? '', [
-        Validators.required,
+        textoObrigatorio,
         Validators.maxLength(150),
       ]),
       cpf: this.formBuilder.control(dados ? formatCpf(dados.cpf) : '', [
@@ -136,18 +140,7 @@ export class AdmissaoDependentesComponent {
 
   elegivelSalarioFamiliaPermitido(index: number): boolean {
     const dataNascimento = this.dependentes.at(index).get('dataNascimento')?.value as string;
-    return this.temAteQuatorzeAnos(dataNascimento);
-  }
-
-  formatarCpf(index: number): void {
-    const control = this.dependentes.at(index).get('cpf');
-    if (!control) {
-      return;
-    }
-    const formatted = formatCpf(control.value as string);
-    if (formatted !== control.value) {
-      control.setValue(formatted, { emitEvent: false });
-    }
+    return temAteQuatorzeAnos(dataNascimento);
   }
 
   campoInvalido(index: number, campo: string): boolean {
@@ -239,7 +232,7 @@ export class AdmissaoDependentesComponent {
   private atualizarElegibilidade(grupo: DependenteForm): void {
     const campoElegibilidade = grupo.get('elegivelSalarioFamilia');
     const dataNascimento = grupo.get('dataNascimento')?.value as string;
-    if (this.temAteQuatorzeAnos(dataNascimento)) {
+    if (temAteQuatorzeAnos(dataNascimento)) {
       campoElegibilidade?.enable({ emitEvent: false });
       return;
     }
@@ -276,26 +269,6 @@ export class AdmissaoDependentesComponent {
         });
       }
     });
-  }
-
-  private temAteQuatorzeAnos(dataNascimento: string): boolean {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dataNascimento)) {
-      return false;
-    }
-    const nascimento = new Date(`${dataNascimento}T00:00:00`);
-    const hoje = new Date();
-    const inicioDeHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
-    if (Number.isNaN(nascimento.getTime()) || nascimento >= inicioDeHoje) {
-      return false;
-    }
-    let idade = hoje.getFullYear() - nascimento.getFullYear();
-    const aniversarioAindaNaoOcorreu =
-      hoje.getMonth() < nascimento.getMonth() ||
-      (hoje.getMonth() === nascimento.getMonth() && hoje.getDate() < nascimento.getDate());
-    if (aniversarioAindaNaoOcorreu) {
-      idade -= 1;
-    }
-    return idade >= 0 && idade <= 14;
   }
 
   private idNumerico(): number | null {

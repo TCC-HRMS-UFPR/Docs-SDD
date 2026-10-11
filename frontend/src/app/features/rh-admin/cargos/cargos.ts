@@ -1,3 +1,4 @@
+import { textoObrigatorio } from '../../../core/forms/input.validators';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,9 +24,6 @@ import { TableModule } from 'primeng/table';
 import { finalize } from 'rxjs';
 import { Cargo, CargoFormValue, formatarValorMonetario } from './cargos.models';
 import { CargoService } from './cargos.service';
-
-const textoObrigatorio: ValidatorFn = (control): ValidationErrors | null =>
-  typeof control.value === 'string' && control.value.trim() ? null : { required: true };
 
 const faixaSalarialValida: ValidatorFn = (control): ValidationErrors | null => {
   const piso = control.get('pisoSalarial')?.value;

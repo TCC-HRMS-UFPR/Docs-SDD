@@ -1,3 +1,4 @@
+import { textoObrigatorio } from '../../../core/forms/input.validators';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -23,9 +24,6 @@ import { TableModule } from 'primeng/table';
 import { finalize } from 'rxjs';
 import { JornadaTrabalho, JornadaTrabalhoFormValue } from './jornada.models';
 import { JornadaTrabalhoService } from './jornada.service';
-
-const textoObrigatorio: ValidatorFn = (control): ValidationErrors | null =>
-  typeof control.value === 'string' && control.value.trim() ? null : { required: true };
 
 const horasInteirasPositivas: ValidatorFn = (control): ValidationErrors | null =>
   typeof control.value === 'number' && Number.isInteger(control.value) && control.value > 0

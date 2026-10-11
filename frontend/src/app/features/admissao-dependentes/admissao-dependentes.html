@@ -155,15 +155,16 @@
                         [for]="'cpf-' + index"
                         >CPF</label
                       >
-                      <input
-                        [id]="'cpf-' + index"
-                        class="w-full"
-                        [class.p-invalid]="campoInvalido(index, 'cpf')"
+                      <p-inputmask
+                        [inputId]="'cpf-' + index"
+                        styleClass="w-full"
+                        [invalid]="campoInvalido(index, 'cpf')"
                         formControlName="cpf"
-                        inputmode="numeric"
+                        mask="999.999.999-99"
+                        [maxlength]="14"
+                        [autoClear]="false"
+                        [pt]="{ pcInputText: { root: { inputmode: 'numeric' } } }"
                         autocomplete="off"
-                        (input)="formatarCpf(index)"
-                        pInputText
                       />
                       @if (dependente.controls.cpf.errors?.['cpfDuplicado']) {
                         <small class="mt-1 block text-sm text-red-600"
