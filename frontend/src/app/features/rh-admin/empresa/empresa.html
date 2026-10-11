@@ -155,11 +155,12 @@
             pInputText
             type="number"
             min="0"
-            step="0.01"
+            step="0.0001"
           />
           @if (campoInvalido('aliquotaRat')) {
             <small class="mt-1 block text-sm text-red-600"
-              >Informe uma alíquota não negativa.</small
+              >Informe uma alíquota não negativa, com até três dígitos inteiros e quatro casas
+              decimais.</small
             >
           }
         </div>
@@ -176,10 +177,12 @@
             type="number"
             min="0.5"
             max="2"
-            step="0.01"
+            step="0.0001"
           />
           @if (campoInvalido('fatorFap')) {
-            <small class="mt-1 block text-sm text-red-600">Informe um fator entre 0,5 e 2.</small>
+            <small class="mt-1 block text-sm text-red-600"
+              >Informe um fator entre 0,5 e 2, com até quatro casas decimais.</small
+            >
           }
         </div>
       </div>

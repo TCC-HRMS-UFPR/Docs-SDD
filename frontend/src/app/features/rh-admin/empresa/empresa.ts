@@ -1,4 +1,4 @@
-import { textoObrigatorio } from '../../../core/forms/input.validators';
+import { textoObrigatorio, decimalValidator } from '../../../core/forms/input.validators';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -51,11 +51,16 @@ export class EmpresaComponent implements OnInit {
     razaoSocial: this.fb.control('', [textoObrigatorio, Validators.maxLength(180)]),
     cnpjPrincipal: this.fb.control('', [Validators.required, Validators.pattern(/^\d{14}$/)]),
     enquadramentoTributario: this.fb.control('', [textoObrigatorio, Validators.maxLength(80)]),
-    aliquotaRat: this.fb.control<number | null>(null, [Validators.required, Validators.min(0)]),
+    aliquotaRat: this.fb.control<number | null>(null, [
+      Validators.required,
+      Validators.min(0),
+      decimalValidator(4, 3),
+    ]),
     fatorFap: this.fb.control<number | null>(null, [
       Validators.required,
       Validators.min(0.5),
       Validators.max(2),
+      decimalValidator(4, 3),
     ]),
   });
 

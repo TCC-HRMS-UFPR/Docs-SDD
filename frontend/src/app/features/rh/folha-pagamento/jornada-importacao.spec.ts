@@ -41,4 +41,15 @@ describe('importarEventosJornada', () => {
       ),
     ).toThrowError('Erro na linha 2: valor inválido para horasextras50.');
   });
+
+  it.each(['0x10', '1e3', 'Infinity', '1.000,25'])(
+    'recusa formatos não decimais no arquivo: %s',
+    (value) => {
+      expect(() =>
+        importarEventosJornada(
+          `matricula;colaborador;departamento;horas_normais\n1;Pessoa de teste;RH;${value}`,
+        ),
+      ).toThrowError('Erro na linha 2: valor inválido para horasnormais.');
+    },
+  );
 });

@@ -26,7 +26,10 @@ import { JornadaTrabalho, JornadaTrabalhoFormValue } from './jornada.models';
 import { JornadaTrabalhoService } from './jornada.service';
 
 const horasInteirasPositivas: ValidatorFn = (control): ValidationErrors | null =>
-  typeof control.value === 'number' && Number.isInteger(control.value) && control.value > 0
+  typeof control.value === 'number' &&
+  Number.isInteger(control.value) &&
+  control.value > 0 &&
+  control.value <= 2 ** 31 - 1
     ? null
     : { horasInvalidas: true };
 
