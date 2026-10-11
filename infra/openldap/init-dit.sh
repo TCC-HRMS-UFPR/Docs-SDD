@@ -1,3 +1,4 @@
+# shellcheck shell=sh
 if is_true "${LDAP_SEED_ON_INIT:-}"; then
     [ -n "${LDAP_SEED_PASSWORD:-}" ] \
         || die "LDAP_SEED_ON_INIT esta ligado, mas LDAP_SEED_PASSWORD nao foi definida"

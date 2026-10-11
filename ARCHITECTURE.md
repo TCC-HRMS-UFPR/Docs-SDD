@@ -145,10 +145,11 @@ O runner online do GitHub Actions executa o trabalho de integração:
 1. Faz o checkout do código.
 2. Executa scanner de segredos, testes do frontend e do backend com
    credenciais efêmeras.
-3. Gera as imagens Docker — inclusive `volsung-keycloak`, que contém o JAR do
-   tema de autenticação — e valida OpenLDAP, Compose e a importação idempotente
-   do realm Keycloak.
-4. Publica as imagens no GitHub Container Registry (GHCR).
+3. Reutiliza JAR e Angular da mesma execução, constrói as quatro imagens em
+   paralelo e verifica as proteções do proxy. Compose, configuração declarativa
+   do realm e JAR do tema são verificados sem iniciar a pilha de identidade.
+4. Em push na `main`, publica as próprias imagens verificadas no GHCR, com tag
+   imutável.
 
 Essa camada constrói e valida o que será entregue, sem depender diretamente da VPS de produção.
 

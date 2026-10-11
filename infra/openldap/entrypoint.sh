@@ -39,6 +39,8 @@ own_for_slapd() {
     fi
 }
 
+# A lista preserva os nomes das variáveis para o envsubst.
+# shellcheck disable=SC2016
 RENDER_ALLOWLIST='${LDAP_BASE_DN} ${LDAP_ROOTDN} ${LDAP_DC} ${LDAP_DOMAIN} ${LDAP_ORGANIZATION} ${LDAP_ADMIN_CN} ${LDAP_ADMIN_PASSWORD_HASH} ${LDAP_KEYCLOAK_BIND_CN} ${LDAP_KEYCLOAK_BIND_DN} ${LDAP_KEYCLOAK_BIND_PASSWORD_HASH} ${LDAP_SEED_PASSWORD_HASH} ${LDAP_SEED_ROLE_MEMBER_FUNCIONARIO} ${LDAP_SEED_ROLE_MEMBER_GESTOR} ${LDAP_SEED_ROLE_MEMBER_FUNCIONARIO_RH} ${LDAP_SEED_ROLE_MEMBER_GESTOR_RH} ${LDAP_SEED_ROLE_MEMBER_ADMIN} ${LDAP_DATA_DIR} ${LDAP_MAXSIZE}'
 
 render() {
@@ -185,6 +187,8 @@ if [ "$entry_count" -eq 0 ]; then
             case "$hook" in
                 *.sh)
                     log "hook: $hook"
+                    # Hooks de inicialização distribuídos com a imagem.
+                    # shellcheck disable=SC1090
                     . "$hook"
                     ;;
                 *.ldif.tmpl)
