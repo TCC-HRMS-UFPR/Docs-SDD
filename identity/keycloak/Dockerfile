@@ -19,7 +19,7 @@ RUN sed -i 's/\r$//' /usr/local/bin/verify-keycloak-theme \
     && sh /usr/local/bin/verify-keycloak-theme \
       /workspace/theme/dist_keycloak/keycloak-theme-for-kc-all-other-versions.jar
 
-FROM quay.io/keycloak/keycloak:26.1.0@sha256:c0675d484530e65446f38b28ea2e7854915c33afb0de5356899794410caf03be AS keycloak-build
+FROM quay.io/keycloak/keycloak:26.8.1@sha256:79c623a22abacf3fe6c00a5fb30f5b7843d717b234033b80995891c06116d244 AS keycloak-build
 
 ENV KC_DB=postgres \
     KC_HEALTH_ENABLED=true \
@@ -40,7 +40,7 @@ COPY --chown=keycloak:keycloak email-theme/ /opt/keycloak/themes/
 RUN touch -m --date=@1743465600 /opt/keycloak/providers/volsung-keycloak-theme.jar \
     && /opt/keycloak/bin/kc.sh build
 
-FROM quay.io/keycloak/keycloak:26.1.0@sha256:c0675d484530e65446f38b28ea2e7854915c33afb0de5356899794410caf03be
+FROM quay.io/keycloak/keycloak:26.8.1@sha256:79c623a22abacf3fe6c00a5fb30f5b7843d717b234033b80995891c06116d244
 
 ENV KC_DB=postgres \
     KC_HEALTH_ENABLED=true \

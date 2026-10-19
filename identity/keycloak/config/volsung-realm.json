@@ -31,6 +31,15 @@
   "passwordPolicy": "length(12) and digits(1) and upperCase(1) and lowerCase(1) and specialChars(1) and notUsername(undefined) and notEmail(undefined) and passwordHistory(5)",
   "requiredActions": [
     {
+      "alias": "UPDATE_PASSWORD",
+      "name": "Atualizar senha",
+      "providerId": "UPDATE_PASSWORD",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 5,
+      "config": {}
+    },
+    {
       "alias": "CONFIGURE_TOTP",
       "name": "Configurar aplicativo autenticador",
       "providerId": "CONFIGURE_TOTP",
@@ -68,7 +77,45 @@
     }
   ],
   "browserFlow": "volsung-browser",
+  "resetCredentialsFlow": "volsung-reset-password",
+  "authenticatorConfig": [
+    {
+      "alias": "volsung-reset-email",
+      "config": { "force-login": "true" }
+    }
+  ],
   "authenticationFlows": [
+    {
+      "alias": "volsung-reset-password",
+      "description": "Recupera a senha sem recadastrar fatores e exige novo login ao concluir.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "reset-credentials-choose-user",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "reset-credential-email",
+          "authenticatorConfig": "volsung-reset-email",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false
+        },
+        {
+          "authenticator": "reset-password",
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 30,
+          "userSetupAllowed": false
+        }
+      ]
+    },
     {
       "alias": "volsung-browser",
       "description": "Entrada do Volsung com senha, TOTP condicional e passkey alternativa.",
