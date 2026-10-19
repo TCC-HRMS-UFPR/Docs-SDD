@@ -1,8 +1,10 @@
-<div class="flex h-screen bg-slate-50">
-  <app-sidebar></app-sidebar>
+<div class="flex h-screen flex-col bg-slate-50 md:flex-row">
+  <app-sidebar class="shrink-0"></app-sidebar>
 
-  <main class="flex-1 flex flex-col overflow-hidden">
-    <header class="flex items-center justify-between bg-white border-b border-slate-200 px-8 py-4">
+  <main class="min-h-0 min-w-0 flex-1 flex flex-col overflow-hidden">
+    <header
+      class="flex flex-wrap items-center justify-between gap-3 bg-white border-b border-slate-200 px-4 py-4 md:px-8"
+    >
       <div>
         <p class="text-xs uppercase tracking-wide text-slate-400">Volsung</p>
         <p class="font-semibold text-slate-800">Gestão de pessoas e folha de pagamento</p>
@@ -10,14 +12,22 @@
 
       <div class="flex items-center gap-4">
         @if (role$ | async; as role) {
-          <span class="text-xs bg-blue-50 text-blue-700 px-3 py-1 rounded-full border border-blue-200">{{ role }}</span>
+          <span
+            class="text-xs bg-blue-50 text-blue-700 px-3 py-1 rounded-full border border-blue-200"
+            >{{ role }}</span
+          >
         }
-        <button type="button" (click)="sair()"
-          class="text-sm font-semibold text-slate-600 hover:text-slate-900">Sair</button>
+        <button
+          type="button"
+          (click)="sair()"
+          class="text-sm font-semibold text-slate-600 hover:text-slate-900"
+        >
+          Sair
+        </button>
       </div>
     </header>
 
-    <section class="flex-1 p-8 overflow-y-auto">
+    <section class="min-h-0 flex-1 p-4 overflow-y-auto md:p-8">
       <router-outlet></router-outlet>
     </section>
   </main>

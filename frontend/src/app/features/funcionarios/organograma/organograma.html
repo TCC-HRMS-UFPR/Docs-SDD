@@ -1,12 +1,355 @@
-<section>
-  <header class="mb-8">
-    <h1 class="text-2xl font-bold text-slate-800">Organograma</h1>
-    <p class="text-slate-500 mt-1">Estrutura organizacional e informações públicas dos colegas.</p>
+<section class="org-page">
+  <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <p class="text-sm font-semibold text-volsung-primary">PESSOAS E EQUIPES</p>
+      <h1 class="mt-1 text-2xl font-bold text-volsung-ink">Organograma</h1>
+      <p class="mt-2 text-sm text-volsung-muted">
+        Conheça as áreas, suas lideranças e quem faz parte de cada equipe.
+      </p>
+    </div>
+    <button type="button" class="org-button" (click)="carregar()" [disabled]="carregando()">
+      <i class="pi pi-refresh" aria-hidden="true"></i> Atualizar
+    </button>
   </header>
-
-  <div
-    class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500"
-  >
-    Não há informações para exibir no momento.
+  <div class="org-filters">
+    <label class="org-field"
+      >Buscar pessoa ou cargo
+      <input
+        type="search"
+        placeholder="Nome ou cargo"
+        maxlength="150"
+        [ngModel]="busca()"
+        (ngModelChange)="filtrar('busca', $event)"
+      />
+    </label>
+    <label class="org-field"
+      >Unidade
+      <select [ngModel]="unidade()" (ngModelChange)="filtrar('unidade', $event)">
+        <option [ngValue]="0">Todas as unidades</option>
+        @for (item of unidades(); track item.id) {
+          <option [ngValue]="item.id">{{ item.nome }}</option>
+        }
+      </select>
+    </label>
+    <label class="org-field"
+      >Departamento
+      <select [ngModel]="departamento()" (ngModelChange)="filtrar('departamento', $event)">
+        <option [ngValue]="0">Todas as áreas</option>
+        @for (item of departamentos(); track item.id) {
+          <option [ngValue]="item.id">{{ item.nome }} · {{ item.estabelecimento }}</option>
+        }
+      </select>
+    </label>
+    <label class="org-field"
+      >Cargo
+      <select [ngModel]="cargo()" (ngModelChange)="filtrar('cargo', $event)">
+        <option [ngValue]="0">Todos os cargos</option>
+        @for (item of cargos(); track item.id) {
+          <option [ngValue]="item.id">{{ item.nome }}</option>
+        }
+      </select>
+    </label>
+    @if (grafo().filtrando) {
+      <button type="button" class="org-button" (click)="limparFiltros()">Limpar filtros</button>
+    }
   </div>
+  @if (carregando()) {
+    <div
+      class="flex min-h-72 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-volsung-border bg-white p-8 text-center text-volsung-muted"
+      aria-live="polite"
+    >
+      <p-progress-spinner ariaLabel="Carregando organograma" />
+    </div>
+  } @else if (erro()) {
+    <div
+      class="flex min-h-72 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-volsung-border bg-white p-8 text-center text-volsung-muted"
+      role="alert"
+    >
+      <p>{{ erro() }}</p>
+      <button type="button" class="org-button" (click)="carregar()">Tentar novamente</button>
+    </div>
+  } @else if (!grafo().nos.length) {
+    <div
+      class="flex min-h-72 flex-col items-center justify-center gap-4 rounded-xl border border-dashed border-volsung-border bg-white p-8 text-center text-volsung-muted"
+      role="status"
+    >
+      <i class="pi pi-sitemap text-3xl" aria-hidden="true"></i>
+      <h2 class="font-semibold">
+        {{
+          grafo().filtrando ? 'Nenhum resultado encontrado' : 'A estrutura ainda não foi cadastrada'
+        }}
+      </h2>
+      <p>
+        {{
+          grafo().filtrando
+            ? 'Revise os filtros ou tente outro nome ou cargo.'
+            : 'As áreas e os colaboradores aparecerão aqui após o cadastro.'
+        }}
+      </p>
+    </div>
+  } @else {
+    @if (grafo().inconsistencias) {
+      <p class="org-notice" role="status">
+        Há vínculos de áreas inconsistentes. As áreas disponíveis são exibidas separadamente para
+        permitir a consulta.
+      </p>
+    }
+    <div class="org-toolbar">
+      <p class="text-sm text-volsung-muted" aria-live="polite">
+        {{ grafo().pessoas }} pessoas · {{ grafo().nos.length }} áreas visíveis
+      </p>
+      <div class="flex flex-wrap gap-2" aria-label="Controles do organograma">
+        <button
+          type="button"
+          class="org-button"
+          [attr.aria-pressed]="lista()"
+          (click)="lista.set(!lista()); organizar()"
+        >
+          <i
+            class="pi"
+            [class.pi-list]="!lista()"
+            [class.pi-sitemap]="lista()"
+            aria-hidden="true"
+          ></i
+          >{{ lista() ? 'Ver organograma' : 'Ver lista acessível' }}
+        </button>
+        @if (!lista()) {
+          <button
+            type="button"
+            class="org-button"
+            aria-label="Diminuir zoom"
+            (click)="zoom()?.zoomOut()"
+          >
+            <i class="pi pi-minus" aria-hidden="true"></i>
+          </button>
+          <button
+            type="button"
+            class="org-button"
+            aria-label="Aumentar zoom"
+            (click)="zoom()?.zoomIn()"
+          >
+            <i class="pi pi-plus" aria-hidden="true"></i>
+          </button>
+          <button
+            type="button"
+            class="org-button"
+            (click)="canvas()?.fitToScreen({ x: 32, y: 32 }, false, false, 1)"
+          >
+            Ajustar à tela
+          </button>
+          <button type="button" class="org-button" (click)="organizar()">Organizar</button>
+        }
+      </div>
+    </div>
+    @if (lista()) {
+      <div class="org-list">
+        @for (no of grafo().nos; track no.id) {
+          <section class="org-list-area" [attr.aria-label]="no.departamento.nome">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p class="text-xs text-volsung-muted">
+                  Nível {{ no.nivel + 1 }} · {{ no.departamento.estabelecimento }}
+                </p>
+                <h2 class="font-semibold">{{ no.departamento.nome }}</h2>
+              </div>
+              @if (no.filhos && !grafo().filtrando) {
+                <button
+                  type="button"
+                  class="org-button"
+                  [attr.aria-expanded]="!no.recolhido"
+                  (click)="alternarRamo(no.departamento.id)"
+                >
+                  {{ no.recolhido ? 'Expandir áreas' : 'Recolher áreas' }}
+                </button>
+              }
+            </div>
+            <p class="my-2 text-sm text-volsung-muted">
+              Responsável: {{ no.departamento.gestorResponsavel || 'Gestão não definida' }}
+            </p>
+            <ul class="org-list-people">
+              @for (pessoa of no.pessoas; track pessoa.id) {
+                <li>
+                  <button type="button" class="org-person" (click)="abrirPerfil(pessoa.id, $event)">
+                    <app-colaborador-avatar
+                      [id]="pessoa.id"
+                      [nome]="pessoa.nomeCompleto"
+                      [versao]="pessoa.fotoVersao ?? null"
+                    />
+                    <span
+                      ><strong>{{ pessoa.nomeCompleto }}</strong
+                      ><span>{{ pessoa.cargo }}</span></span
+                    ><i class="pi pi-arrow-up-right" aria-hidden="true"></i>
+                  </button>
+                </li>
+              } @empty {
+                <li class="p-3 text-sm text-volsung-muted">Nenhum colaborador neste recorte.</li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+    } @else {
+      <p class="mb-3 text-xs text-volsung-muted" id="org-instructions">
+        Arraste o fundo para navegar e o cabeçalho de uma área para movê-la. As linhas representam a
+        hierarquia entre departamentos. Selecione uma pessoa para ver seu perfil.
+      </p>
+      <f-flow
+        class="org-flow"
+        fDraggable
+        (fNodesRendered)="renderizado()"
+        aria-label="Estrutura organizacional"
+        aria-describedby="org-instructions"
+      >
+        <f-canvas fZoom [fZoomMinimum]="0.1" [fZoomMaximum]="2">
+          @for (conexao of grafo().conexoes; track conexao.id) {
+            <f-connection
+              [fConnectionId]="conexao.id"
+              [fSourceId]="conexao.origem"
+              [fTargetId]="conexao.destino"
+              fType="segment"
+              [fReassignDisabled]="true"
+              [fSelectionDisabled]="true"
+            />
+          }
+          @for (no of grafo().nos; track no.id) {
+            <article
+              fNode
+              [fNodeId]="no.id"
+              [fNodePosition]="no.posicao"
+              (fNodePositionChange)="mover(no.departamento.id, $event)"
+              class="org-node"
+              [attr.aria-label]="no.departamento.nome"
+            >
+              <span
+                fConnector
+                fConnectorType="target"
+                [fConnectorId]="'entrada-' + no.departamento.id"
+                fConnectorConnectableSide="top"
+                [fConnectorDisabled]="true"
+                class="org-port org-port-top"
+              ></span>
+              <header fDragHandle class="org-node-heading">
+                <p>{{ no.departamento.estabelecimento }}</p>
+                <h2>{{ no.departamento.nome }}</h2>
+                <span>{{ no.departamento.empresa }}</span>
+              </header>
+              <div class="org-manager">
+                <i class="pi pi-briefcase" aria-hidden="true"></i>
+                @if (no.departamento.gestorResponsavelId; as gestorId) {
+                  <button type="button" (click)="abrirPerfil(gestorId, $event)">
+                    {{ no.departamento.gestorResponsavel }}
+                  </button>
+                } @else {
+                  <span>Gestão não definida</span>
+                }
+              </div>
+              <ul class="org-node-people" [attr.aria-label]="'Pessoas de ' + no.departamento.nome">
+                @for (pessoa of no.pessoas; track pessoa.id) {
+                  <li>
+                    <button
+                      type="button"
+                      class="org-person"
+                      [class.org-person-match]="!!busca().trim()"
+                      (click)="abrirPerfil(pessoa.id, $event)"
+                    >
+                      <app-colaborador-avatar
+                        [id]="pessoa.id"
+                        [nome]="pessoa.nomeCompleto"
+                        [versao]="pessoa.fotoVersao ?? null"
+                      />
+                      <span
+                        ><strong>{{ pessoa.nomeCompleto }}</strong
+                        ><span>{{ pessoa.cargo }}</span></span
+                      ><i class="pi pi-arrow-up-right" aria-hidden="true"></i>
+                    </button>
+                  </li>
+                } @empty {
+                  <li class="px-4 py-5 text-sm text-volsung-muted">
+                    Nenhum colaborador neste recorte.
+                  </li>
+                }
+              </ul>
+              <footer class="org-node-footer">
+                <span>{{ no.pessoas.length }} pessoas</span>
+                @if (no.filhos && !grafo().filtrando) {
+                  <button
+                    type="button"
+                    [attr.aria-expanded]="!no.recolhido"
+                    (click)="alternarRamo(no.departamento.id)"
+                  >
+                    <i
+                      class="pi"
+                      [class.pi-chevron-down]="no.recolhido"
+                      [class.pi-chevron-up]="!no.recolhido"
+                      aria-hidden="true"
+                    ></i
+                    >{{ no.recolhido ? 'Expandir' : 'Recolher' }} {{ no.filhos }} áreas
+                  </button>
+                }
+              </footer>
+              <span
+                fConnector
+                fConnectorType="source"
+                [fConnectorId]="'saida-' + no.departamento.id"
+                fConnectorConnectableSide="bottom"
+                [fConnectorDisabled]="true"
+                class="org-port org-port-bottom"
+              ></span>
+            </article>
+          }
+        </f-canvas>
+      </f-flow>
+    }
+  }
 </section>
+<p-dialog
+  header="Perfil do colaborador"
+  [visible]="perfilAlvo() !== null"
+  (visibleChange)="!$event && perfilAlvo.set(null)"
+  (onHide)="restaurarFocoPerfil()"
+  [modal]="true"
+  [dismissableMask]="true"
+  [style]="{ width: 'min(32rem, calc(100vw - 2rem))' }"
+>
+  @if (perfil(); as pessoa) {
+    <div class="mb-6 flex items-center gap-4">
+      <app-colaborador-avatar
+        [id]="pessoa.id"
+        [nome]="pessoa.nomeCompleto"
+        [versao]="pessoa.fotoVersao ?? null"
+        [tamanho]="60"
+      />
+      <div>
+        <h2 class="text-xl font-bold text-volsung-ink">{{ pessoa.nomeCompleto }}</h2>
+        <p class="text-volsung-muted">{{ pessoa.cargo }}</p>
+      </div>
+    </div>
+    <dl class="grid gap-4 text-sm">
+      <div>
+        <dt class="text-volsung-muted">Departamento</dt>
+        <dd class="font-medium">{{ pessoa.departamento }}</dd>
+      </div>
+      <div>
+        <dt class="text-volsung-muted">Unidade</dt>
+        <dd class="font-medium">{{ pessoa.estabelecimento }}</dd>
+      </div>
+      <div>
+        <dt class="text-volsung-muted">Empresa</dt>
+        <dd class="font-medium">{{ pessoa.empresa }}</dd>
+      </div>
+      <div>
+        <dt class="text-volsung-muted">Centro de custo</dt>
+        <dd class="font-medium">{{ pessoa.centroCusto }}</dd>
+      </div>
+    </dl>
+  } @else if (erroPerfil()) {
+    <p role="alert">{{ erroPerfil() }}</p>
+  } @else {
+    <div class="flex justify-center p-6"><p-progress-spinner ariaLabel="Carregando perfil" /></div>
+  }
+  <ng-template #footer
+    ><button type="button" class="org-button" (click)="perfilAlvo.set(null)">
+      Fechar
+    </button></ng-template
+  >
+</p-dialog>
