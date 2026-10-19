@@ -1,6 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
-import { Injectable, inject } from '@angular/core';
-import { Observable, catchError, defer, map, of, throwError } from 'rxjs';
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable, Subject, catchError, defer, map, of, throwError, tap, takeUntil } from 'rxjs';
 import {
   CalculoContratoFolha,
   ColaboradorFolhaLocal,
@@ -11,6 +11,9 @@ import {
   ResumoCalculoFolha,
   TotaisFolha,
 } from './folha-pagamento.models';
+
+import Keycloak from 'keycloak-js';
+import { definicaoDemonstracao, executarFluxo, RascunhoFluxo, validarFluxo } from './fluxo-calculo';
 
 const STORAGE_KEY = 'volsung:folha-pagamento:v1';
 const API_BASE = '/api/folha/competencias';
@@ -24,211 +27,219 @@ const CPFS_POR_MATRICULA: Record<string, string> = {
 export class FolhaPagamentoService {
   private readonly http = inject(HttpClient);
 
+  private readonly keycloak = inject(Keycloak, { optional: true });
+  readonly modo = signal<'NAO_SELECIONADO' | 'DEMONSTRACAO' | 'API'>('NAO_SELECIONADO');
+  private conta: string | null = null;
+  private estadoDemonstracao: FolhaLocalState | null = null;
+  private readonly rascunhos = new Map<number, RascunhoFluxo>();
+  private readonly trocaDeSessao = new Subject<void>();
+
   constructor() {
-    this.estadoLocal();
+    if (localStorage.getItem(STORAGE_KEY) === null) this.salvarEstado(criarEstadoInicial());
+  }
+
+  vincularConta(conta: string | null): void {
+    if (conta === this.conta) return;
+    this.trocaDeSessao.next();
+    this.conta = conta;
+    this.modo.set('NAO_SELECIONADO');
+    this.estadoDemonstracao = null;
+    this.rascunhos.clear();
+  }
+
+  selecionarModo(modo: 'DEMONSTRACAO' | 'API'): void {
+    this.vincularConta(this.keycloak?.subject ?? null);
+    if (this.modo() !== 'NAO_SELECIONADO') return;
+    if (modo === 'DEMONSTRACAO') this.estadoDemonstracao = criarEstadoInicial();
+    this.modo.set(modo);
+  }
+
+  voltarAEscolha(): void {
+    if (this.modo() === 'API') {
+      this.trocaDeSessao.next();
+      this.modo.set('NAO_SELECIONADO');
+    }
+  }
+
+  buscarRascunho(id: number): RascunhoFluxo | null {
+    this.conferirConta();
+    const rascunho = this.rascunhos.get(id);
+    return rascunho ? structuredClone(rascunho) : null;
+  }
+
+  guardarRascunho(id: number, rascunho: RascunhoFluxo): void {
+    this.conferirConta();
+    if (this.modo() !== 'DEMONSTRACAO' || this.competenciaLocal(id).status !== 'EM_ABERTO')
+      throw new Error('O rascunho só pode ser guardado em uma demonstração em aberto.');
+    if (validarFluxo(rascunho.definicao).diagnosticos.some((d) => d.nivel === 'erro'))
+      throw new Error('Corrija os erros do fluxo antes de guardar.');
+    this.rascunhos.set(id, structuredClone(rascunho));
   }
 
   listarAnos(): Observable<number[]> {
-    return this.http
-      .get<number[]>(`${API_BASE}/anos`)
-      .pipe(
-        catchError((error: unknown) =>
-          this.comFallback(error, () =>
-            of(
-              [
-                ...new Set(this.estadoLocal().competencias.map((competencia) => competencia.ano)),
-              ].sort((a, b) => b - a),
-            ),
-          ),
-        ),
-      );
+    return this.executar(this.http.get<number[]>(`${API_BASE}/anos`), () =>
+      [...new Set(this.estadoLocal().competencias.map((c) => c.ano))].sort((a, b) => b - a),
+    );
   }
 
   listarCompetencias(ano: number): Observable<CompetenciaFolha[]> {
     const params = new HttpParams().set('ano', ano);
-    return this.http.get<CompetenciaFolha[]>(API_BASE, { params }).pipe(
-      map((competencias) => this.ordenarCompetencias(competencias)),
-      catchError((error: unknown) =>
-        this.comFallback(error, () =>
-          of(
-            this.ordenarCompetencias(
-              this.estadoLocal().competencias.filter((competencia) => competencia.ano === ano),
-            ),
-          ),
-        ),
-      ),
-    );
+    return this.executar(this.http.get<CompetenciaFolha[]>(API_BASE, { params }), () =>
+      this.estadoLocal().competencias.filter((c) => c.ano === ano),
+    ).pipe(map((c) => this.ordenarCompetencias(c)));
   }
 
   buscarCompetencia(id: number): Observable<CompetenciaFolha> {
-    return this.http
-      .get<CompetenciaFolha>(`${API_BASE}/${id}`)
-      .pipe(
-        catchError((error: unknown) =>
-          this.comFallback(error, () => of(this.competenciaLocal(id))),
-        ),
-      );
+    return this.executar(this.http.get<CompetenciaFolha>(`${API_BASE}/${id}`), () =>
+      this.competenciaLocal(id),
+    );
   }
 
   listarEventos(id: number): Observable<EventoJornada[]> {
-    return this.http
-      .get<EventoJornada[]>(`${API_BASE}/${id}/jornadas`)
-      .pipe(
-        catchError((error: unknown) =>
-          this.comFallback(error, () => of(this.estadoLocal().jornadas[String(id)] ?? [])),
-        ),
-      );
+    return this.executar(
+      this.http.get<EventoJornada[]>(`${API_BASE}/${id}/jornadas`),
+      () => this.estadoLocal().jornadas[String(id)] ?? [],
+    );
   }
 
   validarPrevia(id: number, eventos: EventoJornada[]): Observable<EventoJornada[]> {
-    return this.http
-      .post<EventoJornada[]>(`${API_BASE}/${id}/jornadas/validar`, { eventos })
-      .pipe(
-        catchError((error: unknown) =>
-          this.comFallback(error, () => defer(() => of(this.validarEventosLocais(id, eventos)))),
-        ),
-      );
+    return this.executar(
+      this.http.post<EventoJornada[]>(`${API_BASE}/${id}/jornadas/validar`, { eventos }),
+      () => this.validarEventosLocais(id, eventos),
+    );
   }
 
   salvarEventos(id: number, eventos: EventoJornada[]): Observable<EventoJornada[]> {
-    return this.http.post<EventoJornada[]>(`${API_BASE}/${id}/jornadas`, { eventos }).pipe(
-      catchError((error: unknown) =>
-        this.comFallback(error, () =>
-          defer(() => {
-            const eventosValidados = this.validarEventosLocais(id, eventos);
-            const estado = this.estadoLocal();
-            this.salvarEstado({
-              ...estado,
-              jornadas: { ...estado.jornadas, [String(id)]: eventosValidados },
-              competenciasComAvoDecimoTerceiro: this.calcularAvosDaCompetencia(
-                id,
-                eventosValidados,
-                estado.competenciasComAvoDecimoTerceiro,
-              ),
-            });
-            return of(eventosValidados);
-          }),
-        ),
-      ),
+    return this.executar(
+      this.http.post<EventoJornada[]>(`${API_BASE}/${id}/jornadas`, { eventos }),
+      () => {
+        const validados = this.validarEventosLocais(id, eventos);
+        const estado = this.estadoLocal();
+        this.salvarEstado({
+          ...estado,
+          jornadas: { ...estado.jornadas, [id]: validados },
+          calculos: { ...estado.calculos, [id]: [] },
+          competencias: estado.competencias.map((c) =>
+            c.id === id ? { ...c, totalBrutoLiquidado: 0, quantidadeContratosCalculados: 0 } : c,
+          ),
+          competenciasComAvoDecimoTerceiro: this.calcularAvosDaCompetencia(
+            id,
+            validados,
+            estado.competenciasComAvoDecimoTerceiro,
+          ),
+        });
+        return validados;
+      },
     );
   }
 
   buscarResumoCalculo(id: number): Observable<ResumoCalculoFolha> {
-    return this.http
-      .get<ResumoCalculoFolha>(`${API_BASE}/${id}/calculos`)
-      .pipe(
-        catchError((error: unknown) =>
-          this.comFallback(error, () => defer(() => of(this.resumoLocal(id)))),
-        ),
-      );
+    return this.executar(this.http.get<ResumoCalculoFolha>(`${API_BASE}/${id}/calculos`), () =>
+      this.resumoLocal(id),
+    );
   }
 
   recalcular(id: number): Observable<ResumoCalculoFolha> {
-    return this.http.post<ResumoCalculoFolha>(`${API_BASE}/${id}/calculos`, {}).pipe(
-      catchError((error: unknown) =>
-        this.comFallback(error, () =>
-          defer(() => {
-            const competencia = this.competenciaLocal(id);
-            if (competencia.status !== 'EM_ABERTO') {
-              throw new Error('Somente competências em aberto podem ser recalculadas.');
-            }
-
-            const estado = this.estadoLocal();
-            const calculos = this.calcularContratos(
-              estado.colaboradoresAtivos,
-              estado.jornadas[String(id)] ?? [],
-            );
-            const totalBrutoLiquidado = calculos.reduce(
-              (total, calculo) => total + calculo.totalProventos,
-              0,
-            );
-            const competenciaAtualizada: CompetenciaFolha = {
-              ...competencia,
-              totalBrutoLiquidado: this.arredondar(totalBrutoLiquidado),
-              quantidadeContratosCalculados: calculos.length,
-            };
-
-            this.salvarEstado({
-              ...estado,
-              competencias: estado.competencias.map((item) =>
-                item.id === id ? competenciaAtualizada : item,
-              ),
-              calculos: { ...estado.calculos, [String(id)]: calculos },
-            });
-
-            return of(this.resumoLocal(id));
-          }),
-        ),
-      ),
+    return this.executar(
+      this.http.post<ResumoCalculoFolha>(`${API_BASE}/${id}/calculos`, {}),
+      () => {
+        const competencia = this.competenciaLocal(id);
+        if (competencia.status !== 'EM_ABERTO')
+          throw new Error('Somente competências em aberto podem ser recalculadas.');
+        const estado = this.estadoLocal();
+        const calculos = this.calcularContratos(
+          estado.colaboradoresAtivos,
+          estado.jornadas[String(id)] ?? [],
+        );
+        const atualizada = {
+          ...competencia,
+          totalBrutoLiquidado: this.arredondar(calculos.reduce((t, c) => t + c.totalProventos, 0)),
+          quantidadeContratosCalculados: calculos.length,
+        };
+        this.salvarEstado({
+          ...estado,
+          competencias: estado.competencias.map((c) => (c.id === id ? atualizada : c)),
+          calculos: { ...estado.calculos, [id]: calculos },
+        });
+        return this.resumoLocal(id);
+      },
     );
   }
 
   fechar(id: number): Observable<CompetenciaFolha> {
-    return this.http.post<CompetenciaFolha>(`${API_BASE}/${id}/fechar`, {}).pipe(
-      catchError((error: unknown) =>
-        this.comFallback(error, () =>
-          defer(() => {
-            const estado = this.estadoLocal();
-            const competencia = this.competenciaLocal(id);
-            const calculos = estado.calculos[String(id)] ?? [];
-
-            if (competencia.status !== 'EM_ABERTO') {
-              throw new Error('A competência precisa estar em aberto para ser fechada.');
-            }
-            if (!calculos.length) {
-              throw new Error('Calcule a folha antes de fechar a competência.');
-            }
-            if (calculos.some((calculo) => calculo.status === 'ERRO_CONSISTENCIA')) {
-              throw new Error('Existem erros de consistência que impedem o fechamento.');
-            }
-
-            const atualizada = { ...competencia, status: 'FECHADA' as const };
-            this.salvarEstado({
-              ...estado,
-              competencias: estado.competencias.map((item) => (item.id === id ? atualizada : item)),
-            });
-            return of(atualizada);
-          }),
-        ),
-      ),
-    );
+    return this.executar(this.http.post<CompetenciaFolha>(`${API_BASE}/${id}/fechar`, {}), () => {
+      const estado = this.estadoLocal(),
+        competencia = this.competenciaLocal(id),
+        calculos = estado.calculos[String(id)] ?? [];
+      if (competencia.status !== 'EM_ABERTO')
+        throw new Error('A competência precisa estar em aberto para ser fechada.');
+      if (!calculos.length) throw new Error('Calcule a folha antes de fechar a competência.');
+      if (calculos.some((c) => c.status === 'ERRO_CONSISTENCIA'))
+        throw new Error('Existem erros de consistência que impedem o fechamento.');
+      const atualizada = { ...competencia, status: 'FECHADA' as const };
+      this.salvarEstado({
+        ...estado,
+        competencias: estado.competencias.map((c) => (c.id === id ? atualizada : c)),
+      });
+      return atualizada;
+    });
   }
 
   reabrir(id: number, request: ReabrirCompetenciaRequest): Observable<CompetenciaFolha> {
-    return this.http.post<CompetenciaFolha>(`${API_BASE}/${id}/reabrir`, request).pipe(
-      catchError((error: unknown) =>
-        this.comFallback(error, () =>
-          defer(() => {
-            const justificativa = request.justificativa.trim();
-            if (justificativa.length < 20) {
-              throw new Error('A justificativa deve ter pelo menos 20 caracteres.');
-            }
-
-            const estado = this.estadoLocal();
-            const competencia = this.competenciaLocal(id);
-            if (competencia.status !== 'FECHADA') {
-              throw new Error('Somente competências fechadas podem ser reabertas.');
-            }
-
-            const atualizada = { ...competencia, status: 'EM_ABERTO' as const };
-            this.salvarEstado({
-              ...estado,
-              competencias: estado.competencias.map((item) => (item.id === id ? atualizada : item)),
-              reaberturas: [
-                ...estado.reaberturas,
-                {
-                  competenciaId: id,
-                  gestorId: 'usuario-autenticado',
-                  dataHora: new Date().toISOString(),
-                  justificativa,
-                },
-              ],
-            });
-            return of(atualizada);
-          }),
-        ),
-      ),
+    return this.executar(
+      this.http.post<CompetenciaFolha>(`${API_BASE}/${id}/reabrir`, request),
+      () => {
+        const justificativa = request.justificativa.trim();
+        if (justificativa.length < 20)
+          throw new Error('A justificativa deve ter pelo menos 20 caracteres.');
+        const estado = this.estadoLocal(),
+          competencia = this.competenciaLocal(id);
+        if (competencia.status !== 'FECHADA')
+          throw new Error('Somente competências fechadas podem ser reabertas.');
+        const atualizada = { ...competencia, status: 'EM_ABERTO' as const };
+        this.salvarEstado({
+          ...estado,
+          competencias: estado.competencias.map((c) => (c.id === id ? atualizada : c)),
+          reaberturas: [
+            ...estado.reaberturas,
+            {
+              competenciaId: id,
+              gestorId: this.conta ?? 'usuario-autenticado',
+              dataHora: new Date().toISOString(),
+              justificativa,
+            },
+          ],
+        });
+        return atualizada;
+      },
     );
+  }
+
+  private conferirConta(): void {
+    if (this.keycloak && this.conta !== (this.keycloak.subject ?? null)) {
+      this.vincularConta(this.keycloak.subject ?? null);
+      throw new Error('A sessão mudou. Selecione novamente o modo da folha.');
+    }
+  }
+
+  private executar<T>(api: Observable<T>, local: () => T): Observable<T> {
+    return defer(() => {
+      this.conferirConta();
+      if (this.modo() === 'DEMONSTRACAO') return of(local());
+      return api.pipe(
+        takeUntil(this.trocaDeSessao),
+        tap(() => this.modo.set('API')),
+        catchError((error: unknown) => {
+          if (
+            this.modo() === 'NAO_SELECIONADO' &&
+            error instanceof HttpErrorResponse &&
+            [404, 501].includes(error.status)
+          )
+            return of(local());
+          return throwError(() => error);
+        }),
+      );
+    });
   }
 
   private validarEventosLocais(id: number, eventos: EventoJornada[]): EventoJornada[] {
@@ -281,24 +292,32 @@ export class FolhaPagamentoService {
     const eventosPorMatricula = new Map(eventos.map((evento) => [evento.matricula, evento]));
     return colaboradores.map((colaborador, indice) => {
       const evento = eventosPorMatricula.get(colaborador.matricula);
-      const valorHora = colaborador.salarioBase / 220;
-      const variaveis = evento
-        ? valorHora *
-          (evento.horasExtras50 * 1.5 +
-            evento.horasExtras100 * 2 +
-            evento.adicionalNoturno * 0.2 +
-            evento.dsr)
-        : 0;
-      const faltas = evento ? (colaborador.salarioBase / 30) * evento.faltasNaoJustificadas : 0;
-      const totalProventos = this.arredondar(colaborador.salarioBase + variaveis);
-      const totalDescontos = this.arredondar(totalProventos * 0.09 + faltas);
-      const liquido = this.arredondar(totalProventos - totalDescontos);
+      const entradas = {
+        salarioBase: colaborador.salarioBase,
+        horasNormais: evento?.horasNormais ?? 0,
+        horasExtras50: evento?.horasExtras50 ?? 0,
+        horasExtras100: evento?.horasExtras100 ?? 0,
+        adicionalNoturno: evento?.adicionalNoturno ?? 0,
+        dsr: evento?.dsr ?? 0,
+        faltasJustificadas: evento?.faltasJustificadas ?? 0,
+        faltasNaoJustificadas: evento?.faltasNaoJustificadas ?? 0,
+      };
+      const execucao = executarFluxo(definicaoDemonstracao(), entradas);
+      if (execucao.diagnosticos.some((d) => d.nivel === 'erro'))
+        throw new Error('Não foi possível executar a definição da demonstração.');
+      const {
+        variaveis,
+        proventos: totalProventos,
+        descontos: totalDescontos,
+        liquido,
+      } = execucao.valores;
 
       return {
         matricula: colaborador.matricula,
         colaborador: colaborador.nome,
         departamento: colaborador.departamento,
         salarioBase: colaborador.salarioBase,
+        detalhamento: { versao: 1, entradas, execucao },
         totalProventos,
         totalDescontos,
         liquido,
@@ -355,6 +374,7 @@ export class FolhaPagamentoService {
   }
 
   private estadoLocal(): FolhaLocalState {
+    if (this.estadoDemonstracao) return this.estadoDemonstracao;
     const existente = readLocalValue<FolhaLocalState>(STORAGE_KEY);
     if (existente) {
       const colaboradoresAtivos = existente.colaboradoresAtivos.map((colaborador) => ({
@@ -382,13 +402,18 @@ export class FolhaPagamentoService {
       return normalizado;
     }
 
+    if (localStorage.getItem(STORAGE_KEY) !== null)
+      throw new Error(
+        'O registro local antigo não pôde ser lido e foi preservado. Abra uma nova demonstração.',
+      );
     const inicial = criarEstadoInicial();
     this.salvarEstado(inicial);
     return inicial;
   }
 
   private salvarEstado(estado: FolhaLocalState): void {
-    writeLocalValue(STORAGE_KEY, estado);
+    if (this.modo() === 'DEMONSTRACAO') this.estadoDemonstracao = estado;
+    else writeLocalValue(STORAGE_KEY, estado);
   }
 
   private ordenarCompetencias(competencias: CompetenciaFolha[]): CompetenciaFolha[] {
@@ -398,13 +423,6 @@ export class FolhaPagamentoService {
       }
       return b.mes - a.mes;
     });
-  }
-
-  private comFallback<T>(error: unknown, fallback: () => Observable<T>): Observable<T> {
-    if (error instanceof HttpErrorResponse && [0, 404, 501].includes(error.status)) {
-      return fallback();
-    }
-    return throwError(() => error);
   }
 
   private arredondar(valor: number): number {
@@ -559,7 +577,6 @@ function readLocalValue<T>(key: string): T | null {
   try {
     return JSON.parse(rawValue) as T;
   } catch {
-    localStorage.removeItem(key);
     return null;
   }
 }

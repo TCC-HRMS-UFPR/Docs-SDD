@@ -1,0 +1,413 @@
+<section
+  class="folha-flow mt-6 rounded-xl border border-volsung-border bg-white"
+  aria-labelledby="fluxo-titulo"
+>
+  <header
+    class="flex flex-wrap items-start justify-between gap-3 border-b border-volsung-border p-4"
+  >
+    <div class="min-w-0">
+      <h2 id="fluxo-titulo" tabindex="-1" class="text-lg font-bold">
+        Fluxo do cálculo · {{ calculo().colaborador }}
+      </h2>
+      <p class="text-sm text-volsung-muted">
+        {{ calculo().matricula }} · Revisão {{ definicao().revisao }} ·
+        {{ editavel() ? 'Rascunho editável' : 'Somente leitura' }}
+      </p>
+      <p class="mt-2 text-sm">
+        {{
+          previaRascunho()
+            ? 'Prévia matemática do rascunho; não altera os valores da tabela.'
+            : !definicaoOriginal()
+              ? 'Rascunho alterado. Simule para obter os valores desta definição.'
+              : calculo().detalhamento
+                ? 'As etapas registradas usam a mesma execução da tabela.'
+                : 'Definição de exemplo. Os totais históricos estão disponíveis na tabela.'
+        }}
+      </p>
+      @if (!calculo().detalhamento) {
+        <p class="mt-2 text-sm text-amber-900">
+          Este registro não possui etapas intermediárias. O diagrama mostra a definição de exemplo,
+          sem reconstruir resultados históricos. Em competência aberta, recalcule o lote para
+          registrar as etapas.
+        </p>
+      }
+    </div>
+    <button type="button" class="flow-button" (click)="solicitarFechamento()">Fechar fluxo</button>
+  </header>
+  <div
+    class="flex flex-wrap gap-2 border-b border-volsung-border p-3"
+    aria-label="Controles do fluxo"
+  >
+    <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm sm:min-w-56">
+      Inspecionar etapa
+      <select
+        #seletorEtapa
+        class="flow-field"
+        [ngModel]="selecionada()"
+        (ngModelChange)="selecionarPorSeletor(seletorEtapa)"
+      >
+        @for (etapa of definicao().etapas; track etapa.id) {
+          <option [value]="etapa.id">{{ etapa.nome }}</option>
+        }
+      </select>
+    </label>
+    <div class="flex flex-wrap items-end gap-2">
+      <button
+        type="button"
+        class="flow-button"
+        [attr.aria-pressed]="lista()"
+        (click)="alternarVista()"
+      >
+        {{ lista() ? 'Ver diagrama' : 'Ver lista acessível' }}
+      </button>
+      @if (!lista()) {
+        <button
+          type="button"
+          class="flow-button"
+          aria-label="Diminuir zoom do fluxo"
+          (click)="zoom()?.zoomOut()"
+        >
+          −
+        </button>
+        <button
+          type="button"
+          class="flow-button"
+          aria-label="Aumentar zoom do fluxo"
+          (click)="zoom()?.zoomIn()"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          class="flow-button"
+          (click)="canvas()?.fitToScreen({ x: 24, y: 24 }, false, false, 1)"
+        >
+          Ajustar à tela
+        </button>
+        <button type="button" class="flow-button" (click)="organizar()">Organizar</button>
+      }
+    </div>
+  </div>
+  <div class="grid min-w-0 xl:grid-cols-[minmax(0,1fr)_22rem]">
+    <div class="min-w-0">
+      @if (lista()) {
+        <ol class="max-h-[36rem] space-y-3 overflow-auto p-4" aria-label="Etapas do cálculo">
+          @for (etapa of definicao().etapas; track etapa.id) {
+            <li class="rounded border border-volsung-border p-3">
+              <button
+                type="button"
+                class="text-left font-semibold underline"
+                (click)="selecionar(etapa.id)"
+              >
+                {{ etapa.nome }}
+              </button>
+              <p class="text-sm">{{ rotulos[etapa.tipo] }} · {{ valor(etapa) }}</p>
+              @for (alias of aliases(etapa); track alias) {
+                <p class="text-sm">
+                  {{ alias }} ← {{ nome(etapa.referencias[alias] || 'Não conectada') }}
+                </p>
+              }
+            </li>
+          }
+        </ol>
+      } @else {
+        <div
+          class="flow-canvas"
+          aria-label="Diagrama do cálculo. Use Inspecionar etapa ou a lista para navegar pelo teclado."
+        >
+          <f-flow fDraggable (fLoaded)="carregado()" (fCreateConnection)="criarConexao($event)">
+            <f-canvas fZoom>
+              <f-connection-for-create fType="segment" />
+              @for (conexao of conexoes(); track conexao.id) {
+                <f-connection
+                  [fConnectionId]="conexao.id"
+                  [fSourceId]="conexao.origem + ':saida'"
+                  [fTargetId]="conexao.destino + ':' + conexao.alias"
+                  fType="segment"
+                  [fReassignDisabled]="true"
+                  [fSelectionDisabled]="true"
+                />
+              }
+              @for (etapa of definicao().etapas; track etapa.id) {
+                <article
+                  fNode
+                  [fNodeId]="etapa.id"
+                  [fNodePosition]="posicoes()[etapa.id] || { x: 0, y: 0 }"
+                  (fNodePositionChange)="mover(etapa.id, $event)"
+                  [fNodeDraggingDisabled]="!editavel()"
+                  [fNodeSelectionDisabled]="true"
+                  class="flow-node"
+                  [class.flow-selected]="etapa.id === selecionada()"
+                  [class.flow-result]="etapa.tipo === 'RESULTADO'"
+                  [class.flow-error]="etapasComErro().has(etapa.id)"
+                >
+                  <div class="flow-ports">
+                    @for (alias of aliases(etapa); track alias) {
+                      <span
+                        fConnector
+                        [fConnectorId]="etapa.id + ':' + alias"
+                        fConnectorType="target"
+                        fConnectorConnectableSide="left"
+                        [fConnectorMultiple]="false"
+                        [fConnectorDisabled]="!editavel()"
+                        [fConnectorSelfConnectable]="false"
+                        class="flow-port"
+                        [attr.title]="'Entrada ' + alias"
+                        >{{ alias }}</span
+                      >
+                    }
+                  </div>
+                  <div fDragHandle class="p-3">
+                    <p class="text-xs uppercase tracking-wide text-volsung-muted">
+                      {{ rotulos[etapa.tipo] }}
+                    </p>
+                    <button
+                      type="button"
+                      class="mt-1 block w-full text-left font-semibold focus-visible:outline-2"
+                      (click)="selecionar(etapa.id)"
+                    >
+                      {{ etapa.nome }}
+                    </button>
+                    <p class="mt-2 text-sm font-semibold">{{ valor(etapa) }}</p>
+                  </div>
+                  <span
+                    fConnector
+                    [fConnectorId]="etapa.id + ':saida'"
+                    fConnectorType="source"
+                    fConnectorConnectableSide="right"
+                    [fConnectorMultiple]="true"
+                    [fConnectorDisabled]="!editavel()"
+                    [fConnectorSelfConnectable]="false"
+                    class="flow-output"
+                    title="Arraste a saída até uma entrada"
+                  ></span>
+                </article>
+              }
+            </f-canvas>
+          </f-flow>
+        </div>
+        <p class="border-t border-volsung-border p-3 text-xs text-volsung-muted">
+          Arraste o fundo para navegar e os cartões para movê-los. Conecte a saída à entrada a–d ou
+          use os seletores do painel.
+        </p>
+      }
+    </div>
+    <aside
+      class="min-w-0 border-t border-volsung-border p-4 xl:border-t-0 xl:border-l"
+      aria-label="Detalhes da etapa"
+    >
+      @if (etapa(); as atual) {
+        <h3 class="font-bold">{{ atual.nome }}</h3>
+        <p class="mt-1 break-all text-xs text-volsung-muted">
+          {{ atual.id }} · {{ rotulos[atual.tipo] }}
+        </p>
+        <p class="mt-2 font-semibold" aria-live="polite">{{ valor(atual) }}</p>
+        @if (execucao(); as resultado) {
+          @if (resultado.valores[atual.id] !== undefined) {
+            <p class="mt-1 break-all text-xs text-volsung-muted">
+              Precisão da execução: {{ resultado.valores[atual.id] }}.
+              {{
+                atual.arredondar
+                  ? 'Arredondado para 2 casas nesta etapa.'
+                  : 'Sem arredondamento nesta etapa.'
+              }}
+            </p>
+          }
+        }
+        <fieldset class="mt-4 space-y-3" [disabled]="!editavel()">
+          <label class="flow-label"
+            >Nome
+            <input
+              class="flow-field"
+              maxlength="100"
+              [(ngModel)]="formulario.nome"
+              (ngModelChange)="formularioAlterado.set(true)"
+          /></label>
+          @if (atual.tipo === 'ENTRADA') {
+            <label class="flow-label"
+              >Origem
+              <select
+                class="flow-field"
+                [(ngModel)]="formulario.origem"
+                (ngModelChange)="origemAlterada()"
+              >
+                @for (origem of origens; track origem.id) {
+                  <option [value]="origem.id">{{ origem.nome }}</option>
+                }
+              </select></label
+            >
+          } @else {
+            <label class="flow-label"
+              >Unidade
+              <select
+                class="flow-field"
+                [(ngModel)]="formulario.unidade"
+                (ngModelChange)="formularioAlterado.set(true)"
+              >
+                <option value="MOEDA">Moeda (BRL)</option>
+                <option value="NUMERO">Número</option>
+              </select></label
+            >
+            @if (atual.tipo === 'VARIAVEL') {
+              <label class="flow-label"
+                >Valor
+                <input
+                  class="flow-field"
+                  type="number"
+                  step="any"
+                  [(ngModel)]="formulario.valor"
+                  (ngModelChange)="formularioAlterado.set(true)"
+              /></label>
+            } @else {
+              <label class="flow-label"
+                >Expressão
+                <input
+                  class="flow-field font-mono"
+                  maxlength="500"
+                  [(ngModel)]="formulario.expressao"
+                  (ngModelChange)="formularioAlterado.set(true)"
+                  aria-describedby="sintaxe-fluxo"
+              /></label>
+              <p id="sintaxe-fluxo" class="text-xs text-volsung-muted">
+                Números com ponto decimal, entradas a–d, +, −, *, / e parênteses. Até 500 caracteres
+                e 16 níveis. As conexões não usadas serão retiradas ao aplicar.
+              </p>
+            }
+          }
+          <label class="flex items-center gap-2 text-sm"
+            ><input
+              type="checkbox"
+              [(ngModel)]="formulario.arredondar"
+              (ngModelChange)="formularioAlterado.set(true)"
+            />
+            Arredondar saída para 2 casas</label
+          >
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              class="flow-button"
+              [disabled]="!formularioAlterado()"
+              (click)="aplicar()"
+            >
+              Aplicar etapa</button
+            ><button
+              type="button"
+              class="flow-button"
+              [disabled]="!formularioAlterado()"
+              (click)="cancelarEdicao()"
+            >
+              Cancelar edição
+            </button>
+          </div>
+        </fieldset>
+        @if (aliases(atual).length) {
+          <h4 class="mt-5 font-semibold">Entradas da etapa</h4>
+          @for (alias of aliases(atual); track alias) {
+            <label class="flow-label mt-2"
+              >Entrada {{ alias }}
+              <select
+                #seletorConexao
+                class="flow-field"
+                [disabled]="!editavel() || formularioAlterado()"
+                [ngModel]="atual.referencias[alias] || ''"
+                (ngModelChange)="conectarPorSeletor(seletorConexao, atual.id, alias)"
+              >
+                <option value="">Não conectada</option>
+                @for (origem of definicao().etapas; track origem.id) {
+                  @if (origem.id !== atual.id) {
+                    <option [value]="origem.id">{{ origem.nome }}</option>
+                  }
+                }
+              </select>
+            </label>
+          }
+        }
+        <h4 class="mt-5 font-semibold">Consumidores desta saída</h4>
+        <ul class="mt-2 space-y-1 text-sm">
+          @for (consumidor of consumidores(); track consumidor.id) {
+            <li>
+              <button type="button" class="text-left underline" (click)="selecionar(consumidor.id)">
+                {{ consumidor.nome }}
+              </button>
+            </li>
+          } @empty {
+            <li>Nenhuma etapa depende desta saída.</li>
+          }
+        </ul>
+        @if (editavel()) {
+          <button
+            type="button"
+            class="flow-button mt-3"
+            [disabled]="consumidores().length > 0 || definicao().etapas.length <= 1"
+            (click)="remover()"
+          >
+            Remover etapa
+          </button>
+        }
+      }
+    </aside>
+  </div>
+  <footer class="space-y-3 border-t border-volsung-border p-4">
+    @if (editavel()) {
+      <div class="flex flex-wrap items-end gap-2">
+        <label class="flow-label"
+          >Tipo da nova etapa
+          <select class="flow-field" [(ngModel)]="novoTipo">
+            @for (tipo of tipos; track tipo) {
+              <option [value]="tipo">{{ rotulos[tipo] }}</option>
+            }
+          </select></label
+        >
+        <button
+          type="button"
+          class="flow-button"
+          [disabled]="definicao().etapas.length >= 100"
+          (click)="adicionar()"
+        >
+          Adicionar etapa
+        </button>
+        <button
+          type="button"
+          class="flow-button"
+          [disabled]="possuiErros() || formularioAlterado() || !calculo().detalhamento"
+          (click)="simular()"
+        >
+          Simular rascunho
+        </button>
+        <button
+          type="button"
+          class="flow-button"
+          [disabled]="possuiErros() || formularioAlterado() || !alterado()"
+          (click)="guardar()"
+        >
+          Guardar rascunho
+        </button>
+        <button type="button" class="flow-button" (click)="restaurar()">Restaurar exemplo</button>
+      </div>
+      <p class="text-xs text-volsung-muted">
+        {{ alterado() ? 'Há alterações não guardadas.' : 'Sem alterações pendentes.' }} Etapas
+        criadas aqui são locais; proventos e descontos não são cadastrados como rubricas do sistema.
+      </p>
+    }
+    @if (mensagem()) {
+      <p class="text-sm text-volsung-primary" role="status">{{ mensagem() }}</p>
+    }
+    @if (erro()) {
+      <p class="text-sm text-red-800" role="alert">{{ erro() }}</p>
+    }
+    @if (diagnosticos().length) {
+      <ul class="space-y-1 text-sm" aria-label="Validação do fluxo" aria-live="polite">
+        @for (diagnostico of diagnosticos(); track $index) {
+          <li
+            [class.text-red-800]="diagnostico.nivel === 'erro'"
+            [class.text-amber-900]="diagnostico.nivel === 'aviso'"
+          >
+            {{ diagnostico.nivel === 'erro' ? 'Erro' : 'Aviso'
+            }}{{ diagnostico.etapaId ? ' em ' + nome(diagnostico.etapaId) : '' }}:
+            {{ diagnostico.mensagem }}
+          </li>
+        }
+      </ul>
+    }
+  </footer>
+</section>

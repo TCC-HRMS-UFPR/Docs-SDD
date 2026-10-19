@@ -120,6 +120,7 @@ export const routes: Routes = [
           },
           {
             path: 'folha/competencias/:competenciaId/revisao',
+            canDeactivate: [(component: { podeSair: () => boolean }) => component.podeSair()],
             loadComponent: () =>
               import('./features/rh/folha-pagamento/revisao-folha').then(
                 (module) => module.RevisaoFolhaComponent,

@@ -19,6 +19,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { combineLatest, finalize } from 'rxjs';
 import { CompetenciaFolha, EventoJornada } from './folha-pagamento.models';
+import { ModoFolhaComponent } from './modo-folha';
 import { FolhaPagamentoService } from './folha-pagamento.service';
 import { importarEventosJornada } from './jornada-importacao';
 
@@ -26,6 +27,7 @@ import { importarEventosJornada } from './jornada-importacao';
   selector: 'app-jornada-competencia',
   standalone: true,
   imports: [
+    ModoFolhaComponent,
     ButtonModule,
     FormsModule,
     InputTextModule,
@@ -39,7 +41,7 @@ import { importarEventosJornada } from './jornada-importacao';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class JornadaCompetenciaComponent implements OnInit {
-  private readonly service = inject(FolhaPagamentoService);
+  readonly service = inject(FolhaPagamentoService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -87,6 +89,11 @@ export class JornadaCompetenciaComponent implements OnInit {
   private competenciaId = 0;
 
   ngOnInit(): void {
+    if (this.service.modo() === 'NAO_SELECIONADO') {
+      this.carregando.set(false);
+      return;
+    }
+    this.carregando.set(true);
     this.competenciaId = Number(this.route.snapshot.paramMap.get('competenciaId'));
     if (!Number.isInteger(this.competenciaId) || this.competenciaId <= 0) {
       this.mensagemErro.set('Competência inválida.');

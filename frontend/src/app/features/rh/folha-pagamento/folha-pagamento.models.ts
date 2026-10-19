@@ -1,3 +1,5 @@
+import type { DetalhamentoCalculo } from './fluxo-calculo';
+
 export type TipoCompetencia = 'ORDINARIA' | 'DECIMO_TERCEIRO';
 
 export type StatusCompetencia = 'EM_ABERTO' | 'FECHADA' | 'PUBLICADA';
@@ -38,6 +40,7 @@ export interface CalculoContratoFolha {
   totalDescontos: number;
   liquido: number;
   status: StatusCalculo;
+  detalhamento?: DetalhamentoCalculo;
 }
 
 export interface TotaisFolha {
