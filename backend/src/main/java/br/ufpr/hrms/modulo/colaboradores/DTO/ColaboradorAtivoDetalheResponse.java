@@ -21,7 +21,8 @@ public record ColaboradorAtivoDetalheResponse(
         String bairro,
         String cidade,
         String uf,
-        ContratoAtivoResponse contrato
+        ContratoAtivoResponse contrato,
+        String fotoVersao
 ) {
     public ColaboradorAtivoDetalheResponse(
             Long id,
@@ -56,7 +57,8 @@ public record ColaboradorAtivoDetalheResponse(
                 bairro,
                 cidade,
                 uf,
-                contrato
+                contrato,
+                null
         );
     }
 }

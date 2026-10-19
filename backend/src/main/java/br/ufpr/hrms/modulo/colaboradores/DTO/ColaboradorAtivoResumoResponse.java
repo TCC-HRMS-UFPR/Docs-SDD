@@ -7,6 +7,7 @@ public record ColaboradorAtivoResumoResponse(
         String emailPessoal,
         String matricula,
         String cargo,
-        String departamento
+        String departamento,
+        String fotoVersao
 ) {
 }

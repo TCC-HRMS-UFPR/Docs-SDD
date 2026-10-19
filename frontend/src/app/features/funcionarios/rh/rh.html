@@ -31,7 +31,7 @@
       Nenhum colaborador ativo foi encontrado.
     </div>
   } @else {
-    <div class="mb-8 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+    <div class="relative mb-8 overflow-x-auto rounded-xl border border-slate-200 bg-white">
       <table class="w-full min-w-208 text-left text-sm">
         <thead class="border-b border-slate-200 bg-slate-50 text-slate-600">
           <tr>
@@ -47,8 +47,17 @@
           @for (item of colaboradores(); track item.id) {
             <tr class="border-b border-slate-100 last:border-0">
               <td class="p-3 font-medium text-slate-800">
-                <div>{{ item.nomeCompleto }}</div>
-                <small class="text-slate-500">{{ item.emailPessoal }}</small>
+                <div class="flex items-center gap-3">
+                  <app-colaborador-avatar
+                    [id]="item.id"
+                    [nome]="item.nomeCompleto"
+                    [versao]="item.fotoVersao ?? null"
+                  />
+                  <div>
+                    <div>{{ item.nomeCompleto }}</div>
+                    <small class="text-slate-500">{{ item.emailPessoal }}</small>
+                  </div>
+                </div>
               </td>
               <td class="p-3">{{ item.cpfMascarado }}</td>
               <td class="p-3">{{ item.matricula }}</td>
@@ -60,7 +69,7 @@
                   severity="secondary"
                   size="small"
                   [loading]="carregandoDetalhe() && colaborador()?.id === item.id"
-                  [disabled]="carregandoDetalhe()"
+                  [disabled]="carregandoDetalhe() || salvandoFoto()"
                   (onClick)="selecionar(item.id)"
                 />
               </td>
@@ -98,6 +107,107 @@
             />
           </div>
         </div>
+        <section
+          class="mb-6 rounded-lg border border-slate-200 p-4"
+          aria-label="Foto do colaborador"
+        >
+          <h3 class="mb-3 font-semibold">Foto do colaborador</h3>
+          <div class="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+            @if (previaFoto(); as previa) {
+              <img
+                [src]="previa"
+                alt="Prévia da nova foto"
+                width="80"
+                height="80"
+                class="h-20 w-20 rounded-full object-cover"
+                (error)="
+                  descartarFoto(); erroFoto.set('Não foi possível abrir a imagem selecionada.')
+                "
+              />
+            } @else {
+              <app-colaborador-avatar
+                [id]="dados.id"
+                [nome]="dados.nomeCompleto"
+                [versao]="dados.fotoVersao ?? null"
+                [tamanho]="80"
+              />
+            }
+            <div class="w-full min-w-0 flex-1">
+              <label class="block text-sm font-medium"
+                >Selecionar foto
+                <input
+                  #campoFoto
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  class="mt-2 block w-full text-sm file:mr-3 file:rounded file:border file:border-slate-200 file:bg-slate-50 file:px-3 file:py-2"
+                  [disabled]="salvandoFoto() || carregandoDetalhe()"
+                  (change)="escolherFoto($event)"
+                />
+              </label>
+              <p class="mt-2 text-xs text-slate-500">
+                JPEG ou PNG, até 2 MiB, 4096 px por lado e 16 milhões de pixels.
+              </p>
+            </div>
+          </div>
+          <div class="mt-4 flex flex-wrap gap-2">
+            @if (arquivoFoto()) {
+              <p-button
+                label="Salvar foto"
+                icon="pi pi-save"
+                [loading]="salvandoFoto()"
+                [disabled]="salvandoFoto() || carregandoDetalhe()"
+                (onClick)="salvarFoto()"
+              />
+              <p-button
+                label="Descartar seleção"
+                severity="secondary"
+                [disabled]="salvandoFoto()"
+                (onClick)="descartarFoto(true)"
+              />
+            }
+            @if (dados.fotoVersao) {
+              <p-button
+                label="Remover foto"
+                severity="danger"
+                variant="text"
+                [disabled]="salvandoFoto() || carregandoDetalhe() || confirmandoRemocaoFoto()"
+                (onClick)="confirmandoRemocaoFoto.set(true); sucessoFoto.set('')"
+              />
+            }
+          </div>
+          @if (confirmandoRemocaoFoto()) {
+            <div class="mt-3 rounded-lg bg-slate-50 p-3">
+              <p class="mb-3 text-sm">Remover a foto atual deste colaborador?</p>
+              <div class="flex flex-wrap gap-2">
+                <p-button
+                  label="Cancelar"
+                  severity="secondary"
+                  [disabled]="salvandoFoto()"
+                  (onClick)="confirmandoRemocaoFoto.set(false); focarFoto()"
+                />
+                <p-button
+                  label="Confirmar remoção"
+                  severity="danger"
+                  [loading]="salvandoFoto()"
+                  [disabled]="salvandoFoto() || carregandoDetalhe()"
+                  (onClick)="removerFoto()"
+                />
+              </div>
+            </div>
+          }
+          @if (erroFoto()) {
+            <p-message severity="error" styleClass="mt-3 w-full">{{ erroFoto() }}</p-message>
+            <p-button
+              label="Atualizar colaborador"
+              variant="text"
+              [disabled]="salvandoFoto() || carregandoDetalhe()"
+              (onClick)="selecionar(dados.id)"
+            />
+          }
+          @if (sucessoFoto()) {
+            <p class="mt-3 text-sm text-emerald-700" role="status">{{ sucessoFoto() }}</p>
+          }
+        </section>
         <h3 class="mb-4 text-lg font-semibold text-slate-800">Dados pessoais</h3>
         <form
           class="space-y-4"

@@ -37,6 +37,23 @@ public class CompensacaoDocumentoService {
         }
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void enfileirarNaTransacao(String chaveArmazenamento) {
+        pendenciaRepository.save(new CompensacaoDocumentoPendente(chaveArmazenamento, Instant.now(clock)));
+    }
+
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void compensar(String chaveArmazenamento) {
+        registrar(chaveArmazenamento);
+        try {
+            armazenamentoDocumento.remover(chaveArmazenamento);
+            concluir(chaveArmazenamento);
+        } catch (RuntimeException exception) {
+            LOGGER.error("Falha ao compensar objeto; a pendência será reconciliada ({}).",
+                    exception.getClass().getSimpleName());
+        }
+    }
+
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void concluir(String chaveArmazenamento) {
         pendenciaRepository.deleteByChaveArmazenamento(chaveArmazenamento);

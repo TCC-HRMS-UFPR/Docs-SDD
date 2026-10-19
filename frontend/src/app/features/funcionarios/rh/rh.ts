@@ -1,4 +1,15 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { forkJoin, take } from 'rxjs';
@@ -34,6 +45,7 @@ import {
   MotivoAlteracaoContratual,
 } from '../../../core/services/colaboradores-api.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { ColaboradorAvatarComponent } from '../../../core/components/colaborador-avatar';
 import {
   cpfValidator,
   decimalValidator,
@@ -67,6 +79,7 @@ interface Opcao<T extends string> {
     ProgressSpinnerModule,
     SelectModule,
     DialogModule,
+    ColaboradorAvatarComponent,
   ],
   templateUrl: './rh.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,6 +90,15 @@ export class FuncionariosRhComponent {
   private readonly admissaoApi = inject(AdmissaoApiService);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly campoFoto = viewChild<ElementRef<HTMLInputElement>>('campoFoto');
+  readonly arquivoFoto = signal<File | null>(null);
+  readonly previaFoto = signal('');
+  readonly salvandoFoto = signal(false);
+  readonly confirmandoRemocaoFoto = signal(false);
+  readonly erroFoto = signal('');
+  readonly sucessoFoto = signal('');
 
   readonly buscaForm = this.formBuilder.group({ busca: this.formBuilder.control('') });
   readonly dadosPessoaisForm = this.formBuilder.group({
@@ -183,6 +205,7 @@ export class FuncionariosRhComponent {
   readonly podeAlterarDadosContratuaisPrivilegiados = this.authService.hasAnyRole('GESTOR_RH');
 
   constructor() {
+    this.destroyRef.onDestroy(() => this.descartarFoto());
     this.listar();
     this.carregarCatalogos();
     this.dependenteForm.controls.dataNascimento.valueChanges.subscribe(() =>
@@ -211,9 +234,13 @@ export class FuncionariosRhComponent {
   }
 
   selecionar(colaboradorId: number): void {
-    if (this.carregandoDetalhe()) {
+    if (this.carregandoDetalhe() || this.salvandoFoto()) {
       return;
     }
+    this.descartarFoto();
+    this.erroFoto.set('');
+    this.sucessoFoto.set('');
+    this.confirmandoRemocaoFoto.set(false);
     this.erro.set('');
     this.carregandoDetalhe.set(true);
     this.carregandoDependentes.set(true);
@@ -252,6 +279,103 @@ export class FuncionariosRhComponent {
       return;
     }
     this.revisaoDadosPessoaisVisivel.set(true);
+  }
+
+  escolherFoto(evento: Event): void {
+    const campo = evento.target as HTMLInputElement;
+    const arquivo = campo.files?.[0];
+    campo.value = '';
+    this.descartarFoto();
+    this.erroFoto.set('');
+    this.sucessoFoto.set('');
+    this.confirmandoRemocaoFoto.set(false);
+    if (!arquivo) return;
+    if (
+      !['image/jpeg', 'image/png'].includes(arquivo.type) ||
+      arquivo.size > 2 * 1024 * 1024 ||
+      !arquivo.size
+    ) {
+      this.erroFoto.set('Selecione uma foto JPEG ou PNG não vazia de até 2 MiB.');
+      return;
+    }
+    this.arquivoFoto.set(arquivo);
+    this.previaFoto.set(URL.createObjectURL(arquivo));
+  }
+
+  descartarFoto(restaurarFoco = false): void {
+    if (this.previaFoto()) URL.revokeObjectURL(this.previaFoto());
+    this.previaFoto.set('');
+    this.arquivoFoto.set(null);
+    if (restaurarFoco) this.focarFoto();
+  }
+
+  focarFoto(): void {
+    afterNextRender(() => this.campoFoto()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  salvarFoto(): void {
+    const pessoa = this.colaborador();
+    const arquivo = this.arquivoFoto();
+    if (!pessoa || !arquivo || this.salvandoFoto() || this.carregandoDetalhe()) return;
+    this.salvandoFoto.set(true);
+    this.erroFoto.set('');
+    this.sucessoFoto.set('');
+    this.colaboradoresApi
+      .enviarFoto(pessoa.id, arquivo, pessoa.fotoVersao)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ versao }) => {
+          this.aplicarVersaoFoto(pessoa.id, versao);
+          this.descartarFoto(true);
+          this.salvandoFoto.set(false);
+          this.sucessoFoto.set('Foto atualizada.');
+        },
+        error: (erro: { status?: number; error?: { detail?: string } }) => this.falhaFoto(erro),
+      });
+  }
+
+  removerFoto(): void {
+    const pessoa = this.colaborador();
+    if (
+      !pessoa?.fotoVersao ||
+      this.salvandoFoto() ||
+      this.carregandoDetalhe() ||
+      !this.confirmandoRemocaoFoto()
+    )
+      return;
+    this.salvandoFoto.set(true);
+    this.erroFoto.set('');
+    this.sucessoFoto.set('');
+    this.colaboradoresApi
+      .removerFoto(pessoa.id, pessoa.fotoVersao)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.aplicarVersaoFoto(pessoa.id, null);
+          this.descartarFoto(true);
+          this.confirmandoRemocaoFoto.set(false);
+          this.salvandoFoto.set(false);
+          this.sucessoFoto.set('Foto removida.');
+        },
+        error: (erro: { status?: number; error?: { detail?: string } }) => this.falhaFoto(erro),
+      });
+  }
+
+  private aplicarVersaoFoto(id: number, versao: string | null): void {
+    this.colaborador.update((pessoa) =>
+      pessoa?.id === id ? { ...pessoa, fotoVersao: versao } : pessoa,
+    );
+    this.colaboradores.update((pessoas) =>
+      pessoas.map((p) => (p.id === id ? { ...p, fotoVersao: versao } : p)),
+    );
+  }
+
+  private falhaFoto(erro: { status?: number; error?: { detail?: string } }): void {
+    this.salvandoFoto.set(false);
+    this.confirmandoRemocaoFoto.set(false);
+    this.erroFoto.set(
+      this.mensagemDeErro(erro, 'Não foi possível alterar a foto. A foto anterior foi preservada.'),
+    );
   }
 
   cancelarRevisaoDadosPessoais(): void {
