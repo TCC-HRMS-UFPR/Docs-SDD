@@ -410,7 +410,8 @@ public class GestaoColaboradorService {
                 colaborador.getEmailPessoal(),
                 contrato.getMatricula(),
                 contrato.getCargo().getTitulo(),
-                contrato.getDepartamento().getNomeDepartamento()
+                contrato.getDepartamento().getNomeDepartamento(),
+                colaborador.getFotoVersao()
         );
     }
 
@@ -432,7 +433,8 @@ public class GestaoColaboradorService {
                 colaborador.getBairro(),
                 colaborador.getCidade(),
                 colaborador.getUf(),
-                paraContratoAtivo(contrato)
+                paraContratoAtivo(contrato),
+                colaborador.getFotoVersao()
         );
     }
 

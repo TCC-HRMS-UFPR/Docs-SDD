@@ -8,6 +8,7 @@ export type MotivoAlteracaoContratual =
   'PROMOCAO' | 'TRANSFERENCIA_UNIDADE' | 'REAJUSTE_CONVENCAO' | 'REAJUSTE_MERITO';
 
 export interface ColaboradorAtivoResumoResponse {
+  fotoVersao?: string | null;
   id: number;
   nomeCompleto: string;
   cpfMascarado: string;
@@ -40,6 +41,7 @@ export interface ContratoAtivoResponse {
 }
 
 export interface ColaboradorAtivoDetalheResponse {
+  fotoVersao?: string | null;
   id: number;
   nomeCompleto: string;
   cpf: string;
@@ -131,6 +133,20 @@ export interface HistoricoContratualResponse {
 @Injectable({ providedIn: 'root' })
 export class ColaboradoresApiService {
   private readonly http = inject(HttpClient);
+
+  enviarFoto(id: number, arquivo: File, versao: string | null | undefined) {
+    const dados = new FormData();
+    dados.append('arquivo', arquivo);
+    return this.http.put<{ versao: string }>(`/api/colaboradores/${id}/foto`, dados, {
+      headers: { 'If-Match': `"${versao ?? '0'}"` },
+    });
+  }
+
+  removerFoto(id: number, versao: string) {
+    return this.http.delete<void>(`/api/colaboradores/${id}/foto`, {
+      headers: { 'If-Match': `"${versao}"` },
+    });
+  }
 
   listarAtivos(busca = ''): Observable<ColaboradorAtivoResumoResponse[]> {
     return this.http.get<ColaboradorAtivoResumoResponse[]>('/api/colaboradores', {

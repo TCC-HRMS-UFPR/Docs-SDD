@@ -21,6 +21,11 @@ export const MENU_LATERAL: SecaoMenu[] = [
         perfis: ['FUNCIONARIO', 'GESTOR', 'FUNCIONARIO_RH', 'GESTOR_RH'],
       },
       {
+        rotulo: 'Organograma',
+        rota: '/organograma',
+        perfis: ['FUNCIONARIO', 'GESTOR', 'FUNCIONARIO_RH', 'GESTOR_RH'],
+      },
+      {
         rotulo: 'Segurança da conta',
         rota: '/trocar-senha',
         perfis: ['FUNCIONARIO', 'GESTOR', 'FUNCIONARIO_RH', 'GESTOR_RH'],

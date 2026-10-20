@@ -89,6 +89,18 @@ public class Colaborador {
     @Column(nullable = false, length = 32)
     private StatusColaborador status;
 
+    @Column(name = "foto_chave_armazenamento", length = 512)
+    private String fotoChaveArmazenamento;
+
+    @Column(name = "foto_checksum", length = 64)
+    private String fotoChecksum;
+
+    @Column(name = "foto_tamanho_bytes")
+    private Long fotoTamanhoBytes;
+
+    @Column(name = "foto_versao", length = 36)
+    private String fotoVersao;
+
     @OneToMany(mappedBy = "colaborador")
     private final List<ContratoTrabalho> contratos = new ArrayList<>();
 
@@ -165,6 +177,13 @@ public class Colaborador {
 
     public void marcarComoCancelada() {
         this.status = StatusColaborador.CANCELADA;
+    }
+
+    public void atualizarFoto(String chave, String checksum, Long tamanhoBytes, String versao) {
+        this.fotoChaveArmazenamento = chave;
+        this.fotoChecksum = checksum;
+        this.fotoTamanhoBytes = tamanhoBytes;
+        this.fotoVersao = versao;
     }
 
     public void efetivar() {

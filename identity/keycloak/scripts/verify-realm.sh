@@ -7,6 +7,24 @@ realm_file=${1:-identity/keycloak/config/volsung-realm.json}
 jq -e '
   .enabled == true and .registrationAllowed == false and
   .resetPasswordAllowed == true and .actionTokenGeneratedByUserLifespan == 600 and
+  .resetCredentialsFlow == "volsung-reset-password" and
+  any(.authenticationFlows[];
+    .alias == "volsung-reset-password" and .builtIn == false and .topLevel == true and
+    (.authenticationExecutions | sort_by(.priority) | map(.authenticator)) ==
+      ["reset-credentials-choose-user", "reset-credential-email", "reset-password"] and
+    all(.authenticationExecutions[]; .requirement == "REQUIRED") and
+    any(.authenticationExecutions[];
+      .authenticator == "reset-credential-email" and .authenticatorConfig == "volsung-reset-email")
+  ) and
+  any(.authenticatorConfig[];
+    .alias == "volsung-reset-email" and .config["force-login"] == "true"
+  ) and
+  any(.requiredActions[];
+    .alias == "UPDATE_PASSWORD" and .enabled == true and .defaultAction == false and .priority == 5
+  ) and
+  any(.requiredActions[];
+    .alias == "CONFIGURE_TOTP" and .enabled == true and .defaultAction == false
+  ) and
   .emailTheme == "volsung" and .smtpServer.host == "smtp.resend.com" and
   .smtpServer.port == "465" and .smtpServer.ssl == "true" and
   .smtpServer.auth == "true" and .smtpServer.user == "resend" and

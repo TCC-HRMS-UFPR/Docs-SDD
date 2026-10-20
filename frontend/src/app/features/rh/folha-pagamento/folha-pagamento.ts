@@ -17,12 +17,14 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { finalize } from 'rxjs';
 import { CompetenciaFolha, StatusCompetencia } from './folha-pagamento.models';
+import { ModoFolhaComponent } from './modo-folha';
 import { FolhaPagamentoService } from './folha-pagamento.service';
 
 @Component({
   selector: 'app-folha-pagamento',
   standalone: true,
   imports: [
+    ModoFolhaComponent,
     ButtonModule,
     FormsModule,
     MessageModule,
@@ -35,7 +37,7 @@ import { FolhaPagamentoService } from './folha-pagamento.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FolhaPagamentoComponent implements OnInit {
-  private readonly service = inject(FolhaPagamentoService);
+  readonly service = inject(FolhaPagamentoService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -52,6 +54,11 @@ export class FolhaPagamentoComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    if (this.service.modo() === 'NAO_SELECIONADO') {
+      this.carregando.set(false);
+      return;
+    }
+    this.carregando.set(true);
     this.service
       .listarAnos()
       .pipe(takeUntilDestroyed(this.destroyRef))

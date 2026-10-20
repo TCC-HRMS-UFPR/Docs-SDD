@@ -8,7 +8,6 @@ import { authGuard } from './core/guards/auth-guard';
 import { rhAccessGuard } from './core/guards/rh-access-guard';
 import { canMatchPerfis, guardDePerfis } from './core/guards/role-guard';
 
-import { OrganogramaComponent } from './features/funcionarios/organograma/organograma';
 import { EquipeComponent } from './features/funcionarios/equipe/equipe';
 
 export const routes: Routes = [
@@ -72,6 +71,14 @@ export const routes: Routes = [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: 'dashboard', component: HomeComponent },
       { path: 'trocar-senha', component: TrocarSenhaComponent },
+      {
+        path: 'organograma',
+        canActivate: [guardDePerfis('FUNCIONARIO', 'GESTOR', 'FUNCIONARIO_RH', 'GESTOR_RH')],
+        loadComponent: () =>
+          import('./features/funcionarios/organograma/organograma').then(
+            (module) => module.OrganogramaComponent,
+          ),
+      },
 
       {
         path: 'funcionario',
@@ -87,7 +94,10 @@ export const routes: Routes = [
       {
         path: 'funcionario',
         canMatch: [canMatchPerfis('FUNCIONARIO')],
-        component: OrganogramaComponent,
+        loadComponent: () =>
+          import('./features/funcionarios/organograma/organograma').then(
+            (module) => module.OrganogramaComponent,
+          ),
       },
 
       {
@@ -110,6 +120,7 @@ export const routes: Routes = [
           },
           {
             path: 'folha/competencias/:competenciaId/revisao',
+            canDeactivate: [(component: { podeSair: () => boolean }) => component.podeSair()],
             loadComponent: () =>
               import('./features/rh/folha-pagamento/revisao-folha').then(
                 (module) => module.RevisaoFolhaComponent,

@@ -2,10 +2,14 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  ElementRef,
+  Injector,
   OnInit,
   computed,
+  afterNextRender,
   inject,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -25,12 +29,16 @@ import {
   StatusCompetencia,
   ResumoCalculoFolha,
 } from './folha-pagamento.models';
+import { FluxoFolhaComponent } from './fluxo-folha';
+import { ModoFolhaComponent } from './modo-folha';
 import { FolhaPagamentoService } from './folha-pagamento.service';
 
 @Component({
   selector: 'app-revisao-folha',
   standalone: true,
   imports: [
+    ModoFolhaComponent,
+    FluxoFolhaComponent,
     ButtonModule,
     DialogModule,
     FormsModule,
@@ -44,11 +52,42 @@ import { FolhaPagamentoService } from './folha-pagamento.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RevisaoFolhaComponent implements OnInit {
-  private readonly service = inject(FolhaPagamentoService);
+  readonly service = inject(FolhaPagamentoService);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly elemento = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  readonly fluxo = viewChild(FluxoFolhaComponent);
+  readonly contratoSelecionado = signal<string | null>(null);
+  readonly contratoFluxo = computed(
+    () => this.resumo()?.contratos.find((c) => c.matricula === this.contratoSelecionado()) ?? null,
+  );
+
+  podeSair(): boolean {
+    return this.fluxo()?.podeSair() ?? true;
+  }
+  private origemFluxo: HTMLElement | null = null;
+
+  fecharFluxo(): void {
+    this.contratoSelecionado.set(null);
+    this.origemFluxo?.focus();
+  }
+
+  selecionarContrato(matricula: string, event: Event): void {
+    this.origemFluxo = event.currentTarget as HTMLElement;
+    this.contratoSelecionado.set(matricula);
+    afterNextRender(
+      () => {
+        const titulo = this.elemento.nativeElement.querySelector<HTMLElement>('#fluxo-titulo');
+        titulo?.focus({ preventScroll: true });
+        titulo?.scrollIntoView({ block: 'start' });
+      },
+      { injector: this.injector },
+    );
+  }
 
   readonly resumo = signal<ResumoCalculoFolha | null>(null);
   readonly carregando = signal(true);
@@ -73,6 +112,11 @@ export class RevisaoFolhaComponent implements OnInit {
   private competenciaId = 0;
 
   ngOnInit(): void {
+    if (this.service.modo() === 'NAO_SELECIONADO') {
+      this.carregando.set(false);
+      return;
+    }
+    this.carregando.set(true);
     this.competenciaId = Number(this.route.snapshot.paramMap.get('competenciaId'));
     if (!Number.isInteger(this.competenciaId) || this.competenciaId <= 0) {
       this.mensagemErro.set('Competência inválida.');
@@ -90,22 +134,29 @@ export class RevisaoFolhaComponent implements OnInit {
   }
 
   fechar(): void {
+    if (!this.gestorRh || this.resumo()?.competencia.status !== 'EM_ABERTO') return;
+    if (!this.podeSair()) return;
     this.confirmarFechamento.set(false);
     this.executarProcessamento(
       this.service.fechar(this.competenciaId),
-      'Competência fechada e disponibilizada para publicação dos holerites.',
+      'Competência fechada.',
       true,
     );
   }
 
   abrirReabertura(): void {
+    if (!this.gestorRh || this.resumo()?.competencia.status !== 'FECHADA') return;
     this.justificativa.set('');
     this.limparMensagens();
     this.dialogoReabertura.set(true);
   }
 
   reabrir(): void {
-    if (!this.justificativaValida()) {
+    if (
+      !this.gestorRh ||
+      this.resumo()?.competencia.status !== 'FECHADA' ||
+      !this.justificativaValida()
+    ) {
       return;
     }
     this.dialogoReabertura.set(false);
