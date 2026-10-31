@@ -1,0 +1,404 @@
+<app-modo-folha (iniciar)="carregar()" />
+@if (service.modo() === 'DEMONSTRACAO') {
+  <section class="folha-config mx-auto max-w-7xl">
+    <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
+      <div>
+        <p class="text-sm font-semibold text-volsung-primary">GESTÃO RH</p>
+        <h1 class="text-2xl font-bold">Configuração do motor de cálculo</h1>
+        <p class="mt-1 max-w-3xl text-sm text-volsung-muted">
+          Organize fluxos, etapas e variáveis. Dependências explícitas apoiam a edição do grafo;
+          expressões serão validadas e executadas pelo backend.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <a routerLink="/gestor-rh/rubricas" class="p-2 underline">Rubricas</a
+        ><a routerLink="/funcionario-rh/folha" class="p-2 underline">Competências</a
+        ><p-button label="Novo fluxo" icon="pi pi-plus" (onClick)="novoFluxo()" />
+      </div>
+    </header>
+    <label class="mb-4 max-w-lg"
+      >Fluxo cadastrado<select
+        #seletor
+        [ngModel]="fluxo()?.nome ?? ''"
+        (ngModelChange)="trocarFluxo(seletor)"
+      >
+        @for (item of fluxos(); track item.nome) {
+          <option [value]="item.nome">
+            {{ item.nome }} {{ item.habilitado ? '' : '(desabilitado)' }}
+          </option>
+        }
+        @if (fluxo()?.revisao === 0) {
+          <option [value]="fluxo()!.nome">{{ fluxo()!.nome }} (novo rascunho)</option>
+        }
+      </select></label
+    >
+    @if (mensagem()) {
+      <p class="mb-3 text-sm text-volsung-primary" role="status">{{ mensagem() }}</p>
+    }
+    @if (erro() && !dialogo()) {
+      <p class="mb-3 error" role="alert">{{ erro() }}</p>
+    }
+    @if (fluxo(); as atual) {
+      <div
+        class="mb-5 flex flex-wrap items-center justify-between gap-3 rounded border border-volsung-border bg-white p-4"
+      >
+        <div>
+          <h2 class="font-semibold">{{ atual.nome }}</h2>
+          <p class="text-sm">
+            Revisão {{ atual.revisao }} · {{ atual.habilitado ? 'Habilitado' : 'Desabilitado' }} ·
+            {{ alterado() ? 'Alterações não salvas' : 'Sem alterações pendentes' }}
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" (click)="editarFluxo()">Editar fluxo</button
+          ><button type="button" [disabled]="!alterado()" (click)="descartar()">
+            Descartar rascunho</button
+          ><p-button
+            label="Salvar fluxo"
+            icon="pi pi-save"
+            [disabled]="!alterado() || diagnosticos().length > 0"
+            (onClick)="salvar()"
+          />
+        </div>
+      </div>
+      <section
+        class="mb-5 rounded border border-volsung-border bg-white p-4"
+        aria-labelledby="etapas-titulo"
+      >
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 id="etapas-titulo" class="text-lg font-semibold">Etapas do fluxo</h2>
+          <button type="button" (click)="editarEtapa()">Adicionar etapa</button>
+        </div>
+        <ul class="flex flex-wrap gap-3">
+          @for (etapa of atual.etapas; track etapa.id) {
+            <li class="rounded border border-volsung-border p-3">
+              <p class="font-medium">{{ etapa.id }}</p>
+              <p class="mb-2 text-xs">
+                {{ quantidadeCalculos(etapa.id) }} cálculos ·
+                {{ etapa.habilitada ? 'Habilitada' : 'Desabilitada' }}
+              </p>
+              <div class="flex gap-2">
+                <button
+                  type="button"
+                  [attr.aria-label]="'Editar etapa ' + etapa.id"
+                  (click)="editarEtapa(etapa.id)"
+                >
+                  Editar</button
+                ><button
+                  type="button"
+                  [disabled]="quantidadeCalculos(etapa.id) > 0"
+                  [attr.aria-label]="'Remover etapa ' + etapa.id"
+                  (click)="removerEtapa(etapa.id)"
+                >
+                  Remover
+                </button>
+              </div>
+            </li>
+          } @empty {
+            <li class="text-sm text-volsung-muted">Cadastre uma etapa para agrupar os cálculos.</li>
+          }
+        </ul>
+      </section>
+      <section
+        class="mb-5 rounded border border-volsung-border bg-white"
+        aria-labelledby="variaveis-titulo"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-3 p-4">
+          <h2 id="variaveis-titulo" class="text-lg font-semibold">Variáveis e dependências</h2>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" [attr.aria-pressed]="lista()" (click)="lista.set(!lista())">
+              {{ lista() ? 'Ver grafo' : 'Ver lista acessível' }}</button
+            ><button
+              type="button"
+              [disabled]="atual.variaveis.length >= 100"
+              (click)="editarVariavel()"
+            >
+              Adicionar variável
+            </button>
+          </div>
+        </div>
+        @if (!lista()) {
+          <app-motor-grafo
+            [fluxo]="atual"
+            [selecionada]="selecionada()"
+            (selecionar)="editarVariavel($event)"
+            (conectar)="conectar($event)"
+          />
+        }
+        <div class="grid gap-3 p-4 sm:grid-cols-2">
+          <label
+            >Pesquisar variável<input
+              type="search"
+              [ngModel]="busca()"
+              (ngModelChange)="busca.set($event)" /></label
+          ><label
+            >Tipo<select [ngModel]="filtroTipo()" (ngModelChange)="filtroTipo.set($event)">
+              <option value="">Todos</option>
+              <option value="CONTRATUAL">Contratual</option>
+              <option value="ENTRADA">Entrada</option>
+              <option value="CALCULO">Cálculo</option>
+            </select></label
+          >
+        </div>
+        <div class="overflow-auto">
+          <table class="w-full min-w-[65rem]">
+            <caption class="sr-only">
+              Variáveis do fluxo e suas dependências
+            </caption>
+            <thead>
+              <tr>
+                <th>Variável</th>
+                <th>Tipo / etapa</th>
+                <th>Rubrica</th>
+                <th>Obrigatória</th>
+                <th>Expressão e dependências</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (variavel of variaveis(); track variavel.id) {
+                <tr>
+                  <td>
+                    <strong>{{ variavel.nome }}</strong>
+                    <p class="text-xs">{{ variavel.id }}</p>
+                  </td>
+                  <td>
+                    {{ variavel.tipo }}
+                    <p class="text-xs">{{ variavel.etapaId }}</p>
+                  </td>
+                  <td>{{ variavel.flagRubrica ? 'Sim' : 'Não' }}</td>
+                  <td>{{ variavel.flagObrigatoria ? 'Sim' : 'Não' }}</td>
+                  <td class="max-w-72 break-words">
+                    <code>{{ variavel.expressao || 'Obtida do contrato ou da carga' }}</code>
+                    <ul class="text-xs">
+                      @for (id of variavel.dependencias; track id) {
+                        <li>← {{ nomeVariavel(id) }}</li>
+                      }
+                    </ul>
+                  </td>
+                  <td>{{ variavel.habilitada ? 'Habilitada' : 'Desabilitada' }}</td>
+                  <td>
+                    <div class="flex gap-2">
+                      <button
+                        type="button"
+                        [attr.aria-label]="'Editar variável ' + variavel.nome"
+                        (click)="editarVariavel(variavel.id)"
+                      >
+                        Editar</button
+                      ><button
+                        type="button"
+                        [attr.aria-label]="'Remover variável ' + variavel.nome"
+                        (click)="removerVariavel(variavel.id)"
+                      >
+                        Remover
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              } @empty {
+                <tr>
+                  <td colspan="7">Nenhuma variável encontrada.</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section
+        class="rounded border border-volsung-border bg-white p-4"
+        aria-label="Validação estrutural"
+      >
+        <h2 class="font-semibold">Validação das dependências</h2>
+        @if (diagnosticos().length) {
+          <ul class="mt-2 error" aria-live="polite">
+            @for (item of diagnosticos(); track $index) {
+              <li>{{ item }}</li>
+            }
+          </ul>
+        } @else {
+          <p class="mt-2 text-sm">
+            Grafo sem ciclos ou referências ausentes. Ordem possível de avaliação:
+          </p>
+          <ol class="mt-2 flex flex-wrap gap-2 text-sm">
+            @for (id of ordem(); track id) {
+              <li class="rounded bg-slate-100 px-2 py-1">
+                {{ $index + 1 }}. {{ nomeVariavel(id) }}
+              </li>
+            }
+          </ol>
+        }
+        <p class="mt-3 text-xs text-volsung-muted">
+          Esta validação não verifica o resultado matemático, regras fiscais ou a gramática das
+          expressões. A simulação de folha usa uma definição ilustrativa independente deste
+          cadastro.
+        </p>
+      </section>
+    }
+  </section>
+}
+<p-dialog
+  [header]="
+    dialogo() === 'fluxo'
+      ? editandoId()
+        ? 'Editar fluxo'
+        : 'Novo fluxo'
+      : dialogo() === 'etapa'
+        ? 'Configurar etapa'
+        : 'Configurar variável'
+  "
+  [visible]="dialogo() !== null"
+  (visibleChange)="fecharDialogo()"
+  [modal]="true"
+  [style]="{ width: 'min(48rem, calc(100vw - 2rem))' }"
+>
+  <div class="folha-config">
+    @if (dialogo() === 'fluxo') {
+      <form id="motor-form" [formGroup]="formFluxo" (ngSubmit)="aplicar()" class="grid gap-4">
+        <label
+          >Nome do fluxo<input
+            formControlName="nome"
+            [readOnly]="!!editandoId()"
+            maxlength="100"
+            required
+          /><span class="text-xs text-volsung-muted"
+            >O nome identifica o fluxo e é preservado após o cadastro.</span
+          ></label
+        ><label class="check"
+          ><input type="checkbox" formControlName="habilitado" />Habilitado</label
+        >
+      </form>
+    }
+    @if (dialogo() === 'etapa') {
+      <form id="motor-form" [formGroup]="formEtapa" (ngSubmit)="aplicar()" class="grid gap-4">
+        <label
+          >Identificador da etapa<input
+            formControlName="id"
+            [readOnly]="!!editandoId()"
+            required /></label
+        ><label class="check"
+          ><input type="checkbox" formControlName="habilitada" />Habilitada</label
+        >
+        <p class="text-sm text-volsung-muted">
+          Desabilite ou mova os cálculos antes de desabilitar esta etapa.
+        </p>
+      </form>
+    }
+    @if (dialogo() === 'variavel') {
+      <form
+        id="motor-form"
+        [formGroup]="formVariavel"
+        (ngSubmit)="aplicar()"
+        class="grid gap-4 sm:grid-cols-2"
+      >
+        <label
+          >Identificador<input
+            formControlName="id"
+            [readOnly]="!!editandoId()"
+            required
+            maxlength="64"
+          /><span class="text-xs text-volsung-muted">Exemplo: salario_base</span></label
+        ><label>Nome<input formControlName="nome" required maxlength="100" /></label>
+        <label
+          >Tipo<select formControlName="tipo" (change)="mudarTipo()">
+            <option value="CONTRATUAL">Contratual</option>
+            <option value="ENTRADA">Entrada</option>
+            <option value="CALCULO">Cálculo</option>
+          </select></label
+        >
+        @if (formVariavel.controls.tipo.value === 'CONTRATUAL') {
+          <label
+            >Origem contratual<input value="SALARIO_BASE" readonly /><span
+              class="text-xs text-volsung-muted"
+              >Sempre obrigatória. Valor contratual mínimo: 1, conforme modelagem.</span
+            ></label
+          >
+        }
+        @if (formVariavel.controls.tipo.value === 'CALCULO') {
+          <label
+            >Etapa<select formControlName="etapaId">
+              <option value="">Selecione</option>
+              @for (etapa of fluxo()?.etapas; track etapa.id) {
+                <option [value]="etapa.id">{{ etapa.id }}</option>
+              }
+            </select></label
+          ><label class="sm:col-span-2"
+            >Expressão<textarea formControlName="expressao" maxlength="500" rows="3"></textarea>
+            <span class="text-xs text-volsung-muted"
+              >Selecione abaixo as variáveis referenciadas. A sintaxe e o resultado dependem do
+              motor no backend.</span
+            >
+          </label>
+          <fieldset class="sm:col-span-2 rounded border border-volsung-border p-3">
+            <legend>Dependências explícitas</legend>
+            <label class="mb-3"
+              >Pesquisar por nome ou identificador<input
+                type="search"
+                [ngModel]="buscaDependencia()"
+                (ngModelChange)="buscaDependencia.set($event)"
+                [ngModelOptions]="{ standalone: true }"
+            /></label>
+            <div class="grid max-h-56 gap-2 overflow-auto sm:grid-cols-2">
+              @for (variavel of opcoesDependencia(); track variavel.id) {
+                @if (variavel.id !== formVariavel.controls.id.value) {
+                  <label class="check"
+                    ><input
+                      #dependencia
+                      type="checkbox"
+                      [checked]="formVariavel.controls.dependencias.value.includes(variavel.id)"
+                      [disabled]="
+                        !variavel.habilitada &&
+                        !formVariavel.controls.dependencias.value.includes(variavel.id)
+                      "
+                      (change)="alternarDependencia(variavel.id, dependencia.checked)"
+                    />{{ variavel.nome }} · {{ variavel.id
+                    }}{{ variavel.habilitada ? '' : ' (desabilitada)' }}</label
+                  >
+                }
+              }
+            </div>
+            @if (!opcoesDependencia().length) {
+              <p class="text-sm text-volsung-muted">Nenhuma variável encontrada.</p>
+            }
+            <p class="mt-2 text-xs text-volsung-muted">
+              Selecione as variáveis usadas pela expressão. As referências são metadados de edição
+              local, sem avaliação de código.
+            </p>
+          </fieldset>
+        }
+        @if (formVariavel.controls.tipo.value === 'ENTRADA') {
+          <label class="check"
+            ><input type="checkbox" formControlName="flagObrigatoria" />Entrada obrigatória</label
+          >
+        }
+        <label class="check"><input type="checkbox" formControlName="habilitada" />Habilitada</label
+        ><label class="check"
+          ><input type="checkbox" formControlName="flagRubrica" />Representa uma rubrica</label
+        >
+        @if (formVariavel.controls.flagRubrica.value) {
+          <label class="sm:col-span-2"
+            >Metadados da rubrica<select formControlName="rubricaId">
+              <option value="">Selecione</option>
+              @for (rubrica of rubricas(); track rubrica.id) {
+                <option [value]="rubrica.id" [disabled]="!rubrica.habilitada">
+                  {{ rubrica.codigo }} · {{ rubrica.descricao
+                  }}{{ rubrica.habilitada ? '' : ' (inativa)' }}
+                </option>
+              }
+            </select></label
+          >
+        }
+      </form>
+    }
+    @if (erro()) {
+      <p class="mt-3 error" role="alert">{{ erro() }}</p>
+    }
+    <div class="mt-5 flex justify-end gap-3">
+      <p-button label="Cancelar" severity="secondary" (onClick)="fecharDialogo()" /><p-button
+        type="button"
+        label="Aplicar ao rascunho"
+        (onClick)="aplicar()"
+      />
+    </div>
+  </div>
+</p-dialog>
