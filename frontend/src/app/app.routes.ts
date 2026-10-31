@@ -112,7 +112,16 @@ export const routes: Routes = [
               ),
           },
           {
+            path: 'folha/competencias/:competenciaId/entradas',
+            canDeactivate: [(component: { podeSair: () => boolean }) => component.podeSair()],
+            loadComponent: () =>
+              import('./features/rh/folha-pagamento/entradas-competencia').then(
+                (m) => m.EntradasCompetenciaComponent,
+              ),
+          },
+          {
             path: 'folha/competencias/:competenciaId/jornada',
+            canDeactivate: [(component: { podeSair: () => boolean }) => component.podeSair()],
             loadComponent: () =>
               import('./features/rh/folha-pagamento/jornada-competencia').then(
                 (module) => module.JornadaCompetenciaComponent,
@@ -133,6 +142,20 @@ export const routes: Routes = [
         path: 'gestor-rh',
         canActivate: [guardDePerfis('GESTOR_RH')],
         children: [
+          {
+            path: 'rubricas',
+            canDeactivate: [(component: { podeSair: () => boolean }) => component.podeSair()],
+            loadComponent: () =>
+              import('./features/rh-admin/rubricas/rubricas').then((m) => m.RubricasComponent),
+          },
+          {
+            path: 'motor-folha',
+            canDeactivate: [(component: { podeSair: () => boolean }) => component.podeSair()],
+            loadComponent: () =>
+              import('./features/rh/folha-pagamento/motor-folha').then(
+                (m) => m.MotorFolhaComponent,
+              ),
+          },
           {
             path: 'permissoes',
             loadComponent: () =>
