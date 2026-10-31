@@ -1,3 +1,4 @@
+import { analisarDependencias } from './grafo-dependencias';
 export type TipoEtapa =
   'ENTRADA' | 'VARIAVEL' | 'OPERACAO' | 'EXPRESSAO' | 'PROVENTO' | 'DESCONTO' | 'RESULTADO';
 export type UnidadeEtapa = 'MOEDA' | 'NUMERO';
@@ -227,21 +228,12 @@ export function validarFluxo(definicao: DefinicaoFluxo): {
       erro(error instanceof Error ? error.message : 'Etapa inválida.', etapa.id);
     }
   }
-  const pendentes = new Map(
-    definicao.etapas.map((e) => [e.id, new Set(Object.values(e.referencias))]),
+  const grafo = analisarDependencias(
+    definicao.etapas.map((e) => ({ id: e.id, dependencias: Object.values(e.referencias) })),
   );
-  const ordem: EtapaFluxo[] = [];
-  const fila = definicao.etapas.filter((e) => !pendentes.get(e.id)?.size);
-  for (let i = 0; i < fila.length; i++) {
-    const atual = fila[i];
-    ordem.push(atual);
-    for (const etapa of definicao.etapas) {
-      const refs = pendentes.get(etapa.id)!;
-      if (refs.delete(atual.id) && !refs.size) fila.push(etapa);
-    }
-  }
-  if (ordem.length !== definicao.etapas.length)
-    erro('Há um ciclo ou uma referência ausente. Desconecte as etapas envolvidas.');
+  const ordem = grafo.ordem.map((id) => mapa.get(id)!);
+  if (grafo.ciclos.length) erro('Há um ciclo de dependências. Desconecte as etapas envolvidas.');
+  if (grafo.ausentes.length) erro('Há uma referência ausente. Conecte apenas etapas existentes.');
   const resultados = definicao.etapas.filter((e) => e.tipo === 'RESULTADO');
   if (resultados.length !== 1) erro('Mantenha exatamente uma etapa de resultado.');
   if (resultados.length === 1) {
