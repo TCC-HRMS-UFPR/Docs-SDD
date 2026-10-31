@@ -3,6 +3,7 @@ import {
   Component,
   DestroyRef,
   OnInit,
+  HostListener,
   computed,
   inject,
   signal,
@@ -18,7 +19,7 @@ import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { combineLatest, finalize } from 'rxjs';
-import { CompetenciaFolha, EventoJornada } from './folha-pagamento.models';
+import { CompetenciaFolha, EventoJornada, competenciaEditavel } from './folha-pagamento.models';
 import { ModoFolhaComponent } from './modo-folha';
 import { FolhaPagamentoService } from './folha-pagamento.service';
 import { importarEventosJornada } from './jornada-importacao';
@@ -63,7 +64,9 @@ export class JornadaCompetenciaComponent implements OnInit {
     maximumFractionDigits: 2,
   });
 
-  readonly somenteLeitura = computed(() => this.competencia()?.status !== 'EM_ABERTO');
+  readonly somenteLeitura = computed(
+    () => !this.competencia() || !competenciaEditavel(this.competencia()!.status),
+  );
   readonly possuiPrevia = computed(() => this.previa().length > 0);
   readonly eventosBase = computed(() =>
     this.cargaLimpa() ? [] : this.possuiPrevia() ? this.previa() : this.eventosPersistidos(),
@@ -87,6 +90,16 @@ export class JornadaCompetenciaComponent implements OnInit {
   });
 
   private competenciaId = 0;
+  private leitura = 0;
+  podeSair(): boolean {
+    return !this.possuiPrevia() || window.confirm('Descartar a carga de jornada ainda não salva?');
+  }
+  @HostListener('window:beforeunload', ['$event']) antesDeSair(event: BeforeUnloadEvent): void {
+    if (this.possuiPrevia()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  }
 
   ngOnInit(): void {
     if (this.service.modo() === 'NAO_SELECIONADO') {
@@ -144,6 +157,8 @@ export class JornadaCompetenciaComponent implements OnInit {
   }
 
   limparCarga(): void {
+    this.leitura++;
+    this.processandoArquivo.set(false);
     this.previa.set([]);
     this.cargaLimpa.set(true);
     this.nomeArquivo.set('');
@@ -154,6 +169,7 @@ export class JornadaCompetenciaComponent implements OnInit {
   }
 
   salvarEValidar(): void {
+    if (this.somenteLeitura() || this.processandoArquivo() || this.salvando()) return;
     const eventos = this.previa();
     if (!eventos.length) {
       this.mensagemErro.set('Importe um arquivo antes de salvar.');
@@ -202,16 +218,24 @@ export class JornadaCompetenciaComponent implements OnInit {
     if (this.somenteLeitura()) {
       return;
     }
-    if (!/\.(csv|txt)$/i.test(arquivo.name)) {
-      this.mensagemErro.set('Selecione um arquivo nos formatos .csv ou .txt.');
+    if (!/\.(csv|txt)$/i.test(arquivo.name) || arquivo.size > 2 * 1024 * 1024) {
+      this.mensagemErro.set('Selecione um arquivo .csv ou .txt de até 2 MiB.');
       return;
     }
 
+    if (this.processandoArquivo() || this.salvando()) return;
+    const leitura = ++this.leitura;
     this.limparMensagens();
     this.processandoArquivo.set(true);
     this.progresso.set(20);
     try {
       const conteudo = await arquivo.text();
+      if (
+        this.destroyRef.destroyed ||
+        leitura !== this.leitura ||
+        this.service.modo() !== 'DEMONSTRACAO'
+      )
+        return;
       this.progresso.set(55);
       const eventos = importarEventosJornada(conteudo);
       this.progresso.set(75);

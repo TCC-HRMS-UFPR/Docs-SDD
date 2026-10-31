@@ -14,7 +14,8 @@
           }
         </div>
         <p class="mt-1 text-sm text-volsung-muted">
-          Confira os valores consolidados antes do fechamento.
+          Confira os valores ilustrativos antes do fechamento. Não há emissão ou publicação de
+          holerites reais.
         </p>
       </div>
 
@@ -29,13 +30,25 @@
         @if (resumo(); as dados) {
           <p-button
             icon="pi pi-refresh"
-            label="Recalcular lote"
+            [label]="
+              service.motivoSimulacaoIndisponivel(dados.competencia)
+                ? 'Processamento indisponível'
+                : 'Simular lote'
+            "
+            [title]="
+              service.motivoSimulacaoIndisponivel(dados.competencia) ||
+              'Simulação ilustrativa independente do cadastro do motor'
+            "
             severity="secondary"
-            [disabled]="dados.competencia.status !== 'EM_ABERTO' || processando()"
+            [disabled]="
+              !!service.motivoSimulacaoIndisponivel(dados.competencia) ||
+              (dados.competencia.status !== 'ABERTA' && dados.competencia.status !== 'CALCULADA') ||
+              processando()
+            "
             [loading]="processando()"
             (onClick)="recalcular()"
           />
-          @if (gestorRh && dados.competencia.status === 'EM_ABERTO') {
+          @if (gestorRh && dados.competencia.status === 'CALCULADA') {
             <p-button
               icon="pi pi-lock"
               label="Fechar competência"
@@ -43,7 +56,10 @@
               (onClick)="confirmarFechamento.set(true)"
             />
           }
-          @if (gestorRh && dados.competencia.status === 'FECHADA') {
+          @if (
+            gestorRh &&
+            (dados.competencia.status === 'FECHADA' || dados.competencia.status === 'PUBLICADA')
+          ) {
             <p-button
               icon="pi pi-lock-open"
               label="Reabrir competência"
@@ -68,6 +84,10 @@
         <p-progress-spinner ariaLabel="Carregando revisão da folha" />
       </div>
     } @else if (resumo(); as dados) {
+      <p class="mb-4 text-sm font-medium">Fluxo: {{ dados.competencia.fluxoNome }}</p>
+      @if (service.motivoSimulacaoIndisponivel(dados.competencia); as motivo) {
+        <p class="mb-4 text-sm text-volsung-muted">{{ motivo }}</p>
+      }
       <div
         class="mb-6 grid gap-px overflow-hidden border border-volsung-border bg-volsung-border md:grid-cols-3"
       >
@@ -134,19 +154,57 @@
                 >
                   Ver fluxo
                 </button>
+                <button
+                  type="button"
+                  class="mt-2 rounded border border-volsung-border px-3 py-2 text-sm"
+                  [attr.aria-label]="'Ver memória de ' + contrato.colaborador"
+                  (click)="memoria.set(contrato)"
+                >
+                  Memória de cálculo
+                </button>
               </td>
             </tr>
           </ng-template>
           <ng-template #emptymessage>
             <tr>
               <td colspan="9" class="py-12 text-center text-volsung-muted">
-                Esta competência ainda não possui cálculos. Use “Recalcular lote” para gerar a
-                prévia.
+                @if (service.motivoSimulacaoIndisponivel(dados.competencia); as motivo) {
+                  {{ motivo }} Nenhum cálculo registrado.
+                } @else if (
+                  dados.competencia.status === 'ABERTA' || dados.competencia.status === 'CALCULADA'
+                ) {
+                  Esta competência ainda não possui cálculos. Use “Simular lote” para gerar a prévia
+                  demonstrativa.
+                } @else {
+                  Nenhum cálculo registrado para consulta.
+                }
               </td>
             </tr>
           </ng-template>
         </p-table>
       </div>
+      <section
+        class="mt-6 rounded border border-volsung-border bg-white p-4"
+        aria-label="Histórico demonstrativo"
+      >
+        <h2 class="font-semibold">Histórico das operações da sessão</h2>
+        <p class="mb-2 text-xs text-volsung-muted">
+          Registro local demonstrativo. A trilha imutável e a identificação auditável do operador
+          serão responsabilidade do backend.
+        </p>
+        <ul class="space-y-2 text-sm">
+          @for (item of historico(); track item.id) {
+            <li>
+              {{ formatarDataHora(item.dataHora) }} · {{ item.acao }}
+              @if (item.justificativa) {
+                <p class="text-volsung-muted">{{ item.justificativa }}</p>
+              }
+            </li>
+          } @empty {
+            <li>Nenhuma operação registrada nesta sessão.</li>
+          }
+        </ul>
+      </section>
       @if (contratoFluxo(); as contrato) {
         <app-fluxo-folha
           [competencia]="dados.competencia"
@@ -222,3 +280,15 @@
     </ng-template>
   </p-dialog>
 }
+
+<p-dialog
+  header="Memória de cálculo demonstrativa"
+  [visible]="!!memoria()"
+  (visibleChange)="memoria.set(null)"
+  [modal]="true"
+  [style]="{ width: 'min(60rem, calc(100vw - 2rem))' }"
+>
+  @if (memoria(); as calculo) {
+    <app-memoria-folha [calculo]="calculo" />
+  }
+</p-dialog>

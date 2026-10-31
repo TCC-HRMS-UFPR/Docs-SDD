@@ -19,7 +19,11 @@ import {
   FFlowModule,
   FZoomDirective,
 } from '@foblex/flow';
-import { CalculoContratoFolha, CompetenciaFolha } from './folha-pagamento.models';
+import {
+  CalculoContratoFolha,
+  CompetenciaFolha,
+  competenciaEditavel,
+} from './folha-pagamento.models';
 import { FolhaPagamentoService } from './folha-pagamento.service';
 import {
   Alias,
@@ -85,7 +89,7 @@ export class FluxoFolhaComponent {
   readonly editavel = computed(
     () =>
       this.service.modo() === 'DEMONSTRACAO' &&
-      this.competencia().status === 'EM_ABERTO' &&
+      competenciaEditavel(this.competencia().status) &&
       !this.bloqueado(),
   );
   readonly validacao = computed(() => validarFluxo(this.definicao()));
@@ -142,8 +146,9 @@ export class FluxoFolhaComponent {
         const contexto = `${competencia.id}:${competencia.status}`;
         if (this.contextoAtual !== contexto) {
           this.contextoAtual = contexto;
-          const salvo =
-            competencia.status === 'EM_ABERTO' ? this.service.buscarRascunho(competencia.id) : null;
+          const salvo = competenciaEditavel(competencia.status)
+            ? this.service.buscarRascunho(competencia.id)
+            : null;
           this.definicao.set(salvo?.definicao ?? definicaoDemonstracao());
           this.posicoes.set(salvo?.posicoes ?? organizarFluxo(this.definicao()));
           this.guardado.set(this.serializar());
