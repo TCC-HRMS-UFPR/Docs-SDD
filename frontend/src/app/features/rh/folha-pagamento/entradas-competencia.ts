@@ -4,6 +4,7 @@ import {
   DestroyRef,
   HostListener,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -30,6 +31,11 @@ import {
 import { EntradaVariavelColaborador, FluxoMotor, UploadFolha } from './motor-folha.models';
 import { ModoFolhaComponent } from './modo-folha';
 import { importarEntradas } from './entradas-importacao';
+import {
+  AssistenteContextoService,
+  contextoMotor,
+} from '../../../core/assistente/assistente-contexto.service';
+import { RubricaFolha } from './motor-folha.models';
 
 @Component({
   selector: 'app-entradas-competencia',
@@ -47,6 +53,8 @@ import { importarEntradas } from './entradas-importacao';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EntradasCompetenciaComponent {
+  private readonly assistente = inject(AssistenteContextoService);
+  private readonly rubricasAssistente = signal<RubricaFolha[]>([]);
   readonly service = inject(FolhaPagamentoService);
   private readonly destroyRef = inject(DestroyRef);
   readonly id = Number(inject(ActivatedRoute).snapshot.paramMap.get('competenciaId'));
@@ -131,11 +139,27 @@ export class EntradasCompetenciaComponent {
     );
   });
   constructor() {
+    effect(() => {
+      const contrato = this.contrato();
+      this.assistente.registrar(
+        this,
+        `entradas:${this.id}:${this.service.modo()}:${contrato?.matricula ?? ''}`,
+        () => {
+          const valores = { ...this.form.getRawValue() };
+          for (const v of this.fluxo()?.variaveis ?? [])
+            if (v.tipoContratual === 'SALARIO_BASE')
+              valores[v.id] = this.contrato()?.salarioBase ?? null;
+          return contextoMotor(this.fluxo(), this.rubricasAssistente(), contrato ? valores : {});
+        },
+      );
+    });
+    this.destroyRef.onDestroy(() => this.assistente.liberar(this));
     if (this.service.modo() === 'DEMONSTRACAO') this.carregar();
   }
   carregar(): void {
     this.carregando.set(true);
     combineLatest({
+      rubricas: this.service.listarRubricas(),
       competencia: this.service.buscarCompetencia(this.id),
       contexto: this.service.buscarContextoEntradas(this.id),
       entradas: this.service.listarEntradas(this.id),
@@ -144,6 +168,7 @@ export class EntradasCompetenciaComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (dados) => {
+          this.rubricasAssistente.set(dados.rubricas);
           this.competencia.set(dados.competencia);
           this.fluxo.set(dados.contexto?.fluxo ?? null);
           this.colaboradores.set(dados.contexto?.colaboradores ?? []);

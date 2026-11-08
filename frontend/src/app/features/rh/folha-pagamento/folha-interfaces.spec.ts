@@ -36,6 +36,33 @@ describe('interfaces da folha', () => {
     service = TestBed.inject(FolhaPagamentoService);
     service.selecionarModo('DEMONSTRACAO');
   });
+  it('envia formulário atualizado ao assistente e deriva dependências sem aceitar ciclos', () => {
+    const fixture = TestBed.createComponent(MotorFolhaComponent),
+      c = fixture.componentInstance;
+    c.lista.set(true);
+    fixture.detectChanges();
+    c.editarVariavel('adicional');
+    fixture.detectChanges();
+    c.formVariavel.patchValue({ expressao: 'salario_base * (fator + 1.5)', dependencias: [] });
+    const contexto = c.assistente.atual();
+    expect(contexto.origem).toBe('RASCUNHO');
+    expect(contexto.variavelAlvo).toBe('adicional');
+    expect(contexto.variaveis.find((v) => v.id === 'adicional')?.expressao).toBe(
+      'salario_base * (fator + 1.5)',
+    );
+    c.aplicar();
+    expect(c.fluxo()?.variaveis.find((v) => v.id === 'adicional')?.dependencias).toEqual([
+      'salario_base',
+      'fator',
+    ]);
+    const anterior = structuredClone(c.fluxo());
+    c.editarVariavel('adicional');
+    c.formVariavel.patchValue({ expressao: 'bruto' });
+    c.aplicar();
+    expect(c.erro()).toContain('ciclo');
+    expect(c.fluxo()).toEqual(anterior);
+    fixture.destroy();
+  });
   it('cria variável, rejeita ciclo e mantém o rascunho até salvar', async () => {
     const fixture = TestBed.createComponent(MotorFolhaComponent),
       c = fixture.componentInstance;

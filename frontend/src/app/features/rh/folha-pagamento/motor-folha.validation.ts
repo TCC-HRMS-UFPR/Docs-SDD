@@ -47,8 +47,8 @@ export function validarMotor(
     )
       falhar('a variável contratual deve ser Salário base e obrigatória.');
     if (variavel.tipo === 'CALCULO') {
-      if (!variavel.expressao.trim() || variavel.expressao.length > 500)
-        falhar('informe uma expressão com até 500 caracteres.');
+      if (!variavel.expressao.trim() || variavel.expressao.length > 1000)
+        falhar('informe uma expressão com até 1000 caracteres.');
       const etapa = fluxo.etapas.find((e) => e.id === variavel.etapaId);
       if (!etapa) falhar('selecione uma etapa existente.');
       if (variavel.habilitada && etapa && !etapa.habilitada)

@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "tipo": { "type": "string", "enum": ["EXPLICACAO", "EXPRESSAO", "PENDENCIA", "RECUSA"] },
+    "mensagem": { "type": "string" },
+    "expressao": { "type": ["string", "null"] },
+    "variaveis": { "type": "array", "items": { "type": "string" } },
+    "avisos": { "type": "array", "items": { "type": "string" } },
+    "pendencias": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["tipo", "mensagem", "expressao", "variaveis", "avisos", "pendencias"]
+}
