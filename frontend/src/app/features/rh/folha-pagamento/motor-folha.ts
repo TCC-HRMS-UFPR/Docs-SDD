@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   HostListener,
   computed,
+  effect,
   inject,
   signal,
 } from '@angular/core';
@@ -17,6 +19,14 @@ import { analisarDependencias } from './grafo-dependencias';
 import { ModoFolhaComponent } from './modo-folha';
 import { MotorGrafoComponent } from './motor-grafo';
 import { textoObrigatorio } from '../../../core/forms/input.validators';
+import {
+  AssistenteContextoService,
+  contextoMotor,
+} from '../../../core/assistente/assistente-contexto.service';
+import {
+  analisarExpressao,
+  validarExpressoes,
+} from '../../../core/assistente/expressao-aritmetica';
 
 @Component({
   selector: 'app-motor-folha',
@@ -35,6 +45,7 @@ import { textoObrigatorio } from '../../../core/forms/input.validators';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MotorFolhaComponent {
+  readonly assistente = inject(AssistenteContextoService);
   readonly service = inject(FolhaPagamentoService);
   private readonly fb = inject(FormBuilder);
   readonly fluxos = signal<FluxoMotor[]>([]);
@@ -90,6 +101,34 @@ export class MotorFolhaComponent {
     ),
   );
   constructor() {
+    effect(() => {
+      const fluxo = this.fluxo();
+      const alvo = this.dialogo() === 'variavel' ? this.editandoId() : this.selecionada();
+      this.assistente.registrar(
+        this,
+        `motor:${this.service.modo()}:${fluxo?.nome ?? ''}:${alvo ?? ''}`,
+        () => {
+          const contexto = contextoMotor(this.fluxo(), this.rubricas(), {}, alvo || null);
+          contexto.origem = 'RASCUNHO';
+          // Catálogo é lido novamente a cada envio, incluindo o formulário ainda não aplicado.
+          if (this.dialogo() === 'variavel') {
+            const v = this.formVariavel.getRawValue();
+            if (/^[a-z][a-z0-9_]{0,63}$/.test(v.id)) {
+              contexto.variavelAlvo = v.id;
+              contexto.variaveis = contexto.variaveis.filter((item) => item.id !== v.id);
+              contexto.variaveis.push({
+                id: v.id,
+                tipo: v.tipo,
+                expressao: v.tipo === 'CALCULO' ? v.expressao : '',
+                valor: null,
+              });
+            }
+          }
+          return contexto;
+        },
+      );
+    });
+    inject(DestroyRef).onDestroy(() => this.assistente.liberar(this));
     if (this.service.modo() === 'DEMONSTRACAO') this.carregar();
   }
   carregar(): void {
@@ -250,13 +289,25 @@ export class MotorFolhaComponent {
         tipoContratual: value.tipo === 'CONTRATUAL' ? 'SALARIO_BASE' : undefined,
         etapaId: value.tipo === 'CALCULO' ? value.etapaId : undefined,
         expressao: value.tipo === 'CALCULO' ? value.expressao.trim() : '',
-        dependencias: value.tipo === 'CALCULO' ? value.dependencias : [],
+        dependencias: [],
         rubricaId: value.flagRubrica ? value.rubricaId : undefined,
       };
       candidato.variaveis = [
         ...candidato.variaveis.filter((v) => v.id !== this.editandoId()),
         variavel,
       ];
+      if (variavel.tipo === 'CALCULO') {
+        try {
+          variavel.dependencias = analisarExpressao(
+            variavel.expressao,
+            new Set(candidato.variaveis.filter((v) => v.habilitada).map((v) => v.id)),
+          ).dependencias;
+          validarExpressoes(candidato.variaveis.filter((v) => v.habilitada));
+        } catch (e) {
+          this.erro.set(e instanceof Error ? e.message : 'Expressão inválida.');
+          return;
+        }
+      }
     }
     if (!candidato) return;
     const erros = validarMotor(candidato, this.rubricas(), this.vinculosPendentes());

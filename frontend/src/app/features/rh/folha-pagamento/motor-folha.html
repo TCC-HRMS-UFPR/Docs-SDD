@@ -6,8 +6,8 @@
         <p class="text-sm font-semibold text-volsung-primary">GESTÃO RH</p>
         <h1 class="text-2xl font-bold">Configuração do motor de cálculo</h1>
         <p class="mt-1 max-w-3xl text-sm text-volsung-muted">
-          Organize fluxos, etapas e variáveis. Dependências explícitas apoiam a edição do grafo;
-          expressões serão validadas e executadas pelo backend.
+          Organize fluxos, etapas e variáveis. A gramática aritmética temporária valida referências;
+          o processamento fiscal depende do motor no backend.
         </p>
       </div>
       <div class="flex flex-wrap gap-2">
@@ -229,9 +229,9 @@
           </ol>
         }
         <p class="mt-3 text-xs text-volsung-muted">
-          Esta validação não verifica o resultado matemático, regras fiscais ou a gramática das
-          expressões. A simulação de folha usa uma definição ilustrativa independente deste
-          cadastro.
+          Esta visão verifica as dependências do grafo. O formulário valida a gramática ao aplicar;
+          resultados matemáticos e regras fiscais exigem revisão. A simulação usa uma definição
+          independente deste cadastro.
         </p>
       </section>
     }
@@ -323,14 +323,22 @@
               }
             </select></label
           ><label class="sm:col-span-2"
-            >Expressão<textarea formControlName="expressao" maxlength="500" rows="3"></textarea>
+            >Expressão<textarea formControlName="expressao" maxlength="1000" rows="3"></textarea>
             <span class="text-xs text-volsung-muted"
-              >Selecione abaixo as variáveis referenciadas. A sintaxe e o resultado dependem do
-              motor no backend.</span
+              >Use identificadores cadastrados, números com ponto decimal (1.5), + - * / e
+              parênteses. As dependências são extraídas ao aplicar. Validação sintática não comprova
+              correção trabalhista.</span
             >
           </label>
+          <button
+            pButton
+            type="button"
+            label="Consultar assistente de RH"
+            icon="pi pi-comments"
+            (click)="assistente.aberto.set(true)"
+          ></button>
           <fieldset class="sm:col-span-2 rounded border border-volsung-border p-3">
-            <legend>Dependências explícitas</legend>
+            <legend>Referências do rascunho</legend>
             <label class="mb-3"
               >Pesquisar por nome ou identificador<input
                 type="search"
@@ -361,8 +369,8 @@
               <p class="text-sm text-volsung-muted">Nenhuma variável encontrada.</p>
             }
             <p class="mt-2 text-xs text-volsung-muted">
-              Selecione as variáveis usadas pela expressão. As referências são metadados de edição
-              local, sem avaliação de código.
+              As referências da expressão substituem esta seleção ao aplicar o formulário. O
+              cadastro não executa a expressão.
             </p>
           </fieldset>
         }

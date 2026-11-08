@@ -1,0 +1,116 @@
+@if (auth.hasRhAccess()) {
+  <button
+    #gatilho
+    pButton
+    type="button"
+    class="assistente-botao"
+    icon="pi pi-comments"
+    label="Assistente de RH"
+    aria-haspopup="dialog"
+    aria-controls="assistente-rh"
+    [attr.aria-expanded]="service.contexto.aberto()"
+    (click)="abrir()"
+  ></button>
+  <p-dialog
+    header="Assistente de RH"
+    [visible]="service.contexto.aberto()"
+    closeAriaLabel="Fechar assistente de RH"
+    (onShow)="focarMensagem()"
+    (onHide)="restaurarFoco()"
+    (visibleChange)="service.contexto.aberto.set($event)"
+    [modal]="false"
+    [draggable]="false"
+    [resizable]="false"
+    position="bottomright"
+    [baseZIndex]="1200"
+    [style]="{ width: '28rem', maxWidth: 'calc(100vw - 1rem)' }"
+  >
+    <div id="assistente-rh" class="assistente-conteudo">
+      <p class="text-xs font-semibold">Contexto: {{ origem() }}</p>
+      <p class="text-xs text-slate-600">
+        Consultivo. Não informe nomes, CPF, documentos ou contatos. Usa o catálogo da seleção atual.
+        Decimais com ponto: <code>1.5</code>.
+      </p>
+      <p class="text-xs text-slate-600">
+        Copiar não salva. Ao trocar conta ou seleção, a conversa é descartada.
+      </p>
+      <button
+        pButton
+        type="button"
+        label="Limpar conversa"
+        severity="secondary"
+        size="small"
+        (click)="service.limpar()"
+      ></button>
+      <div
+        role="log"
+        aria-label="Conversa com o assistente"
+        aria-live="polite"
+        aria-relevant="additions"
+        [attr.aria-busy]="service.carregando()"
+        class="assistente-historico"
+        tabindex="0"
+      >
+        @for (turno of service.historico(); track $index) {
+          <article class="assistente-mensagem" [class.assistente-usuario]="turno.papel === 'user'">
+            <strong>{{ turno.papel === 'user' ? 'Você' : 'Assistente' }}</strong>
+            <p class="whitespace-pre-wrap">{{ turno.conteudo }}</p>
+            @if (turno.resposta; as resposta) {
+              @if (resposta.expressao; as expressao) {
+                <pre class="assistente-expressao"><code>{{ expressao }}</code></pre>
+                <p class="text-xs">Referências: {{ resposta.variaveis.join(', ') || 'Nenhuma' }}</p>
+                <button
+                  pButton
+                  type="button"
+                  label="Copiar expressão"
+                  icon="pi pi-copy"
+                  size="small"
+                  (click)="copiar(expressao)"
+                ></button>
+              }
+              @for (aviso of resposta.avisos; track $index) {
+                <p class="text-xs mt-2">{{ aviso }}</p>
+              }
+              @for (pendencia of resposta.pendencias; track $index) {
+                <p class="text-sm mt-2">Pendente: {{ pendencia }}</p>
+              }
+            }
+          </article>
+        } @empty {
+          <p class="text-sm text-slate-600">
+            Pergunte sobre RH ou peça ajuda para escrever uma expressão com as variáveis
+            cadastradas.
+          </p>
+        }
+      </div>
+      @if (service.carregando()) {
+        <p role="status">Consultando assistente…</p>
+      }
+      @if (service.erro()) {
+        <p role="alert" class="text-sm text-red-700">{{ service.erro() }}</p>
+      }
+      <p role="status" class="text-xs">{{ avisoCopia() }}</p>
+      <form (ngSubmit)="enviar()" class="flex flex-col gap-2">
+        <label for="assistente-pergunta" class="font-semibold text-sm">Mensagem</label>
+        <textarea
+          #pergunta
+          id="assistente-pergunta"
+          name="mensagem"
+          rows="3"
+          maxlength="4000"
+          [ngModel]="texto()"
+          (ngModelChange)="texto.set($event)"
+          [disabled]="service.carregando()"
+          class="border border-slate-300 rounded p-2"
+        ></textarea>
+        <button
+          pButton
+          type="submit"
+          label="Enviar"
+          icon="pi pi-send"
+          [disabled]="service.carregando() || !texto().trim()"
+        ></button>
+      </form>
+    </div>
+  </p-dialog>
+}

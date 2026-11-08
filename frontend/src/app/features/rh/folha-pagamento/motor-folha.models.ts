@@ -27,7 +27,7 @@ export interface VariavelMotor {
   rubricaId?: string;
   etapaId?: string;
   expressao: string;
-  // Referências de edição local; a sintaxe definitiva das expressões depende do servidor.
+  // Dependências extraídas da gramática aritmética temporária ao aplicar no editor.
   dependencias: string[];
 }
 
