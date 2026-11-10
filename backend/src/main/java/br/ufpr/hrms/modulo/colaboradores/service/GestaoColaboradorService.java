@@ -760,6 +760,61 @@ public class GestaoColaboradorService {
         });
     }
 
+    @Transactional(readOnly = true)
+    public List<Variavel> listarVariaveisCalculoPorMatricula(String matricula) {
+
+        ContratoTrabalho contrato = contratoTrabalhoRepository.findByMatricula(matricula)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Contrato de trabalho com a matrícula: " + matricula));
+
+        Colaborador colaborador = contrato.getColaborador();
+
+        List<Variavel> variaveis = new ArrayList<>();
+
+        if (contrato.getRemuneracaoAtual() != null) {
+            Variavel varSalario = new Variavel();
+            varSalario.setNome("salarioBruto");
+            varSalario.setFlagRubrica(false);
+            varSalario.setTipo(TipoVariavel.ENTRADA);
+            varSalario.setFlagObrigatoria(true);
+            variaveis.add(varSalario);
+        }
+
+        if (colaborador != null && colaborador.getDependentes() != null) {
+            long qtdIrrf = colaborador.getDependentes().stream()
+                    .filter(d -> Boolean.TRUE.equals(d.getIncideIrrf()))
+                    .count();
+            
+            Variavel varIrrf = new Variavel();
+            varIrrf.setNome("quantidadeDependentesIrrf");
+            varIrrf.setFlagRubrica(false);
+            varIrrf.setTipo(TipoVariavel.ENTRADA);
+            varIrrf.setFlagObrigatoria(false);
+            variaveis.add(varIrrf);
+
+            long qtdSalarioFamilia = colaborador.getDependentes().stream()
+                    .filter(d -> Boolean.TRUE.equals(d.getElegivelSalarioFamilia()))
+                    .count();
+
+            Variavel varSalFam = new Variavel();
+            varSalFam.setNome("quantidadeDependentesSalarioFamilia");
+            varSalFam.setFlagRubrica(false);
+            varSalFam.setTipo(TipoVariavel.ENTRADA);
+            varSalFam.setFlagObrigatoria(false);
+            variaveis.add(varSalFam);
+        }
+
+        if (contrato.getClausulaAssecuratoria() != null) {
+            Variavel varClausula = new Variavel();
+            varClausula.setNome("clausulaAssecuratoria");
+            varClausula.setFlagRubrica(false);
+            varClausula.setTipo(TipoVariavel.ENTRADA);
+            varClausula.setFlagObrigatoria(false);
+            variaveis.add(varClausula);
+        }
+
+        return variaveis;
+    }
+
     private record DadosPessoaisSnapshot(
             String nomeCompleto,
             Sexo sexo,
