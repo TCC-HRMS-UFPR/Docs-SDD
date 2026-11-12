@@ -42,6 +42,9 @@ import br.ufpr.hrms.modulo.folha_de_pagamento.model.ContratoRubrica;
 import br.ufpr.hrms.modulo.folha_de_pagamento.model.Rubrica;
 import br.ufpr.hrms.modulo.folha_de_pagamento.repository.ContratoRubricaRepository;
 import br.ufpr.hrms.modulo.folha_de_pagamento.repository.RubricaRepository;
+import br.ufpr.hrms.modulo.folha_pagamento.model.Variavel;
+import br.ufpr.hrms.modulo.folha_pagamento.model.TipoVariavel;
+import java.util.ArrayList;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -773,7 +776,7 @@ public class GestaoColaboradorService {
         if (contrato.getRemuneracaoAtual() != null) {
             Variavel varSalario = new Variavel();
             varSalario.setNome("salarioBruto");
-            varSalario.setFlagRubrica(false);
+            //varSalario.setFlagRubrica(false);
             varSalario.setTipo(TipoVariavel.ENTRADA);
             varSalario.setFlagObrigatoria(true);
             variaveis.add(varSalario);
@@ -786,7 +789,7 @@ public class GestaoColaboradorService {
             
             Variavel varIrrf = new Variavel();
             varIrrf.setNome("quantidadeDependentesIrrf");
-            varIrrf.setFlagRubrica(false);
+            //varIrrf.setFlagRubrica(false);
             varIrrf.setTipo(TipoVariavel.ENTRADA);
             varIrrf.setFlagObrigatoria(false);
             variaveis.add(varIrrf);
@@ -797,20 +800,20 @@ public class GestaoColaboradorService {
 
             Variavel varSalFam = new Variavel();
             varSalFam.setNome("quantidadeDependentesSalarioFamilia");
-            varSalFam.setFlagRubrica(false);
+            //varSalFam.setFlagRubrica(false);
             varSalFam.setTipo(TipoVariavel.ENTRADA);
             varSalFam.setFlagObrigatoria(false);
             variaveis.add(varSalFam);
         }
 
-        if (contrato.getClausulaAssecuratoria() != null) {
+        /*if (contrato.getClausulaAssecuratoria() != null) {
             Variavel varClausula = new Variavel();
             varClausula.setNome("clausulaAssecuratoria");
             varClausula.setFlagRubrica(false);
             varClausula.setTipo(TipoVariavel.ENTRADA);
             varClausula.setFlagObrigatoria(false);
             variaveis.add(varClausula);
-        }
+        }*/
 
         return variaveis;
     }

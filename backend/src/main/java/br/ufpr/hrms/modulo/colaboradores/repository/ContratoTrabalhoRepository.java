@@ -11,6 +11,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface ContratoTrabalhoRepository extends JpaRepository<ContratoTrabalho, Long> {
 
+    Optional<ContratoTrabalho> findByMatricula(String matricula);
+
     Optional<ContratoTrabalho> findFirstByColaboradorIdAndStatusOrderByIdDesc(Long colaboradorId, StatusContrato status);
 
     @Query("""

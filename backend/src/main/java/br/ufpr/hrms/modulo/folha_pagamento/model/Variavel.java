@@ -4,10 +4,17 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Inheritance;
+import jakarta.persistence.InheritanceType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.OffsetDateTime;
+import java.util.regex.Pattern;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -16,8 +23,14 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @Entity
+// JOINED: Calculo estende Variavel com a tabela calculo (só a expressão).
+@Inheritance(strategy = InheritanceType.JOINED)
+// Nome único por fluxo só entre as ativas: índice parcial criado por IndicesParciaisFolhaPagamento.
 @Table(name = "variavel")
 public class Variavel {
+
+    // Nomes são referenciados como #NOME nas expressões SpEL (validado no service).
+    public static final Pattern PADRAO_NOME = Pattern.compile("^[A-Z][A-Z0-9_]*$");
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -26,23 +39,35 @@ public class Variavel {
     @Column(nullable = false, length = 100)
     private String nome;
 
-    @Column(nullable = false)
-    private Boolean flagRubrica = false;
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private TipoVariavel tipo;
 
+    // Nullable: preenchido se e somente se a variável é rubrica.
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private TipoRubrica tipoRubrica;
+
     @Column(nullable = false)
     private Boolean flagObrigatoria = false;
 
-    // REVISAR: descomentar quando a entidade FluxoCalculo existir.
-    //@ManyToOne(fetch = FetchType.LAZY, optional = false)
-    //@JoinColumn(name = "fluxo_calculo", nullable = false)
-    //private FluxoCalculo fluxoCalculo;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "fluxo_calculo", nullable = false)
+    private FluxoCalculo fluxoCalculo;
+
+    // Exclusão lógica: null = ativa. A linha fica para uploads e folhas antigos continuarem apontando para ela.
+    private OffsetDateTime horaExclusao;
+
+    public boolean estahAtiva() {
+        return horaExclusao == null;
+    }
+
+    public void excluir(OffsetDateTime hora) {
+        horaExclusao = hora;
+    }
 
     public boolean ehRubrica() {
-        return Boolean.TRUE.equals(flagRubrica);
+        return tipoRubrica != null;
     }
 
     // Regra do diagrama: só ENTRADA alterna a obrigatoriedade.

@@ -2,6 +2,7 @@ package br.ufpr.hrms.modulo.folha_pagamento.repository;
 
 import br.ufpr.hrms.modulo.folha_pagamento.model.EntradaColaborador;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -19,6 +20,6 @@ public interface EntradaColaboradorRepository extends JpaRepository<EntradaColab
             """)
     List<EntradaColaborador> findAllComEntradasByUploadId(@Param("uploadId") Long uploadId);
 
-    // REVISAR: descomentar junto com EntradaColaborador.contrato (matrícula fica no contrato).
-    //Optional<EntradaColaborador> findByUploadIdAndContratoMatricula(Long uploadId, String matricula);
+    // Matrícula fica no contrato.
+    Optional<EntradaColaborador> findByUploadIdAndContratoMatricula(Long uploadId, String matricula);
 }
