@@ -34,8 +34,6 @@ import br.ufpr.hrms.modulo.colaboradores.repository.DepartamentoRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.DependenteRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.HistoricoCadastralColaboradorRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.JornadaTrabalhoRepository;
-import br.ufpr.hrms.modulo.folha_de_pagamento.repository.ContratoRubricaRepository;
-import br.ufpr.hrms.modulo.folha_de_pagamento.repository.RubricaRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -62,8 +60,6 @@ class GestaoColaboradorServiceTest {
     @Mock private CargoRepository cargoRepository;
     @Mock private DepartamentoRepository departamentoRepository;
     @Mock private JornadaTrabalhoRepository jornadaTrabalhoRepository;
-    @Mock private RubricaRepository rubricaRepository;
-    @Mock private ContratoRubricaRepository contratoRubricaRepository;
     @Mock private AlteracaoContratualRepository alteracaoContratualRepository;
     @Mock private HistoricoCadastralColaboradorRepository historicoCadastralRepository;
     @Mock private DependenteRepository dependenteRepository;
@@ -90,7 +86,6 @@ class GestaoColaboradorServiceTest {
         when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
         when(contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(7L, StatusContrato.ATIVO))
                 .thenReturn(Optional.of(contrato));
-        when(contratoRubricaRepository.findAllByContratoIdAndFimVigenciaIsNull(12L)).thenReturn(List.of());
         when(auditoriaService.identificadorAtorAtual()).thenReturn("gestor.rh");
 
         var response = gestaoColaboradorService.atualizarDadosPessoais(7L, new AtualizarDadosPessoaisColaboradorRequest(
@@ -161,7 +156,6 @@ class GestaoColaboradorServiceTest {
         when(cargoRepository.findById(9L)).thenReturn(Optional.of(cargoPromovido));
         when(departamentoRepository.findById(4L)).thenReturn(Optional.of(contrato.getDepartamento()));
         when(jornadaTrabalhoRepository.findById(5L)).thenReturn(Optional.of(contrato.getJornadaTrabalho()));
-        when(contratoRubricaRepository.findAllByContratoIdAndFimVigenciaIsNull(12L)).thenReturn(List.of());
         when(alteracaoContratualRepository.findFirstByContratoIdAndDataFimIsNullOrderByDataInicioDesc(12L))
                 .thenReturn(Optional.of(vigenciaAtual));
 
@@ -173,7 +167,6 @@ class GestaoColaboradorServiceTest {
                 null,
                 new BigDecimal("5000.00"),
                 false,
-                List.of(),
                 LocalDate.of(2026, 2, 1),
                 MotivoAlteracaoContratual.PROMOCAO
         ));
@@ -205,13 +198,83 @@ class GestaoColaboradorServiceTest {
                 null,
                 new BigDecimal("5000.00"),
                 false,
-                List.of(),
                 LocalDate.of(2026, 2, 1),
                 MotivoAlteracaoContratual.PROMOCAO
         )))
                 .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
 
         verify(cargoRepository, org.mockito.Mockito.never()).findById(any());
+    }
+
+    @Test
+    void refusesARemunerationOutsideTheCargoSalaryRange() {
+        Colaborador colaborador = colaboradorAtivo();
+        ContratoTrabalho contrato = contratoAtivo(colaborador, cargo(8L, "Pessoa Desenvolvedora"));
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
+        when(contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(7L, StatusContrato.ATIVO))
+                .thenReturn(Optional.of(contrato));
+        when(cargoRepository.findById(8L)).thenReturn(Optional.of(contrato.getCargo()));
+        when(departamentoRepository.findById(4L)).thenReturn(Optional.of(contrato.getDepartamento()));
+        when(jornadaTrabalhoRepository.findById(5L)).thenReturn(Optional.of(contrato.getJornadaTrabalho()));
+
+        assertThatThrownBy(() -> gestaoColaboradorService.atualizarContrato(7L, new AtualizarContratoColaboradorRequest(
+                8L, 4L, 5L, TipoContrato.CLT_PRAZO_INDETERMINADO, null, new BigDecimal("9000.00"), false,
+                LocalDate.of(2026, 2, 1), MotivoAlteracaoContratual.REAJUSTE_MERITO)))
+                .hasMessageContaining("faixa salarial");
+        verify(alteracaoContratualRepository, org.mockito.Mockito.never()).save(any());
+    }
+
+    @Test
+    void refusesAContractUpdateWithoutAnyEffectiveChange() {
+        Colaborador colaborador = colaboradorAtivo();
+        ContratoTrabalho contrato = contratoAtivo(colaborador, cargo(8L, "Pessoa Desenvolvedora"));
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
+        when(contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(7L, StatusContrato.ATIVO))
+                .thenReturn(Optional.of(contrato));
+        when(cargoRepository.findById(8L)).thenReturn(Optional.of(contrato.getCargo()));
+        when(departamentoRepository.findById(4L)).thenReturn(Optional.of(contrato.getDepartamento()));
+        when(jornadaTrabalhoRepository.findById(5L)).thenReturn(Optional.of(contrato.getJornadaTrabalho()));
+
+        assertThatThrownBy(() -> gestaoColaboradorService.atualizarContrato(7L, new AtualizarContratoColaboradorRequest(
+                8L, 4L, 5L, TipoContrato.CLT_PRAZO_INDETERMINADO, null, new BigDecimal("3500.00"), false,
+                LocalDate.of(2026, 2, 1), MotivoAlteracaoContratual.REAJUSTE_MERITO)))
+                .hasMessageContaining("ao menos uma alteração");
+    }
+
+    @Test
+    void refusesANewValidityThatDoesNotStartAfterTheCurrentOne() {
+        Colaborador colaborador = colaboradorAtivo();
+        Cargo cargo = cargo(8L, "Pessoa Desenvolvedora");
+        ContratoTrabalho contrato = contratoAtivo(colaborador, cargo);
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
+        when(contratoTrabalhoRepository.findFirstByColaboradorIdAndStatusOrderByIdDesc(7L, StatusContrato.ATIVO))
+                .thenReturn(Optional.of(contrato));
+        when(cargoRepository.findById(8L)).thenReturn(Optional.of(contrato.getCargo()));
+        when(departamentoRepository.findById(4L)).thenReturn(Optional.of(contrato.getDepartamento()));
+        when(jornadaTrabalhoRepository.findById(5L)).thenReturn(Optional.of(contrato.getJornadaTrabalho()));
+        when(alteracaoContratualRepository.findFirstByContratoIdAndDataFimIsNullOrderByDataInicioDesc(12L))
+                .thenReturn(Optional.of(vigenciaAtual(contrato, cargo)));
+
+        assertThatThrownBy(() -> gestaoColaboradorService.atualizarContrato(7L, new AtualizarContratoColaboradorRequest(
+                8L, 4L, 5L, TipoContrato.CLT_PRAZO_INDETERMINADO, null, new BigDecimal("4000.00"), false,
+                LocalDate.of(2026, 1, 5), MotivoAlteracaoContratual.REAJUSTE_MERITO)))
+                .hasMessageContaining("posterior ao início da vigência atual");
+    }
+
+    @Test
+    void refusesASecondActiveDependentWithTheSameCpf() {
+        Colaborador colaborador = colaboradorAtivo();
+        Dependente existente = new Dependente();
+        existente.setCpf("39053344705");
+        existente.setStatus(StatusDependente.ATIVO);
+        when(colaboradorRepository.findByIdForUpdate(7L)).thenReturn(Optional.of(colaborador));
+        when(dependenteRepository.findByColaboradorId(7L)).thenReturn(List.of(existente));
+
+        assertThatThrownBy(() -> gestaoColaboradorService.criarDependente(7L, new DependenteColaboradorRequest(
+                "Ana de Souza", "390.533.447-05", LocalDate.of(2018, 4, 10),
+                br.ufpr.hrms.modulo.colaboradores.model.GrauParentesco.FILHO_A, true, true)))
+                .hasMessageContaining("CPF já está cadastrado");
+        verify(dependenteRepository, org.mockito.Mockito.never()).save(any());
     }
 
     @Test

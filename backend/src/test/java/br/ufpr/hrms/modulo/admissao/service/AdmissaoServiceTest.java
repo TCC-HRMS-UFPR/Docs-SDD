@@ -43,8 +43,6 @@ import br.ufpr.hrms.modulo.colaboradores.repository.DepartamentoRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.DependenteRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.JornadaTrabalhoRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.AlteracaoContratualRepository;
-import br.ufpr.hrms.modulo.folha_de_pagamento.repository.ContratoRubricaRepository;
-import br.ufpr.hrms.modulo.folha_de_pagamento.repository.RubricaRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
@@ -84,12 +82,6 @@ class AdmissaoServiceTest {
 
     @Mock
     private JornadaTrabalhoRepository jornadaTrabalhoRepository;
-
-    @Mock
-    private RubricaRepository rubricaRepository;
-
-    @Mock
-    private ContratoRubricaRepository contratoRubricaRepository;
 
     @Mock
     private AlteracaoContratualRepository alteracaoContratualRepository;
@@ -400,15 +392,12 @@ class AdmissaoServiceTest {
                     ReflectionTestUtils.setField(contrato, "id", 12L);
                     return contrato;
                 });
-        when(rubricaRepository.findAllById(org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
-        when(contratoRubricaRepository.findAllByContratoId(12L)).thenReturn(List.of());
 
         var response = admissaoService.atualizarContrato(7L, contratoRequest());
 
         assertThat(response.id()).isEqualTo(12L);
         assertThat(response.status()).isEqualTo(StatusContrato.EM_ADMISSAO);
         assertThat(response.matricula()).isNull();
-        verify(contratoRubricaRepository).deleteByContratoId(12L);
     }
 
     @Test
@@ -433,7 +422,7 @@ class AdmissaoServiceTest {
         when(jornadaTrabalhoRepository.findById(10L)).thenReturn(Optional.of(jornada(10L, true)));
         var request = new AtualizarContratoAdmissaoRequest(8L, 9L, 10L,
                 TipoContrato.CLT_PRAZO_INDETERMINADO, colaborador.getDataNascimento(), null,
-                new BigDecimal("3500.00"), false, List.of());
+                new BigDecimal("3500.00"), false);
 
         assertThatThrownBy(() -> admissaoService.atualizarContrato(7L, request))
                 .isInstanceOf(ContratoAdmissaoInvalidoException.class)
@@ -637,8 +626,7 @@ class AdmissaoServiceTest {
                 LocalDate.of(2026, 10, 1),
                 null,
                 new BigDecimal("3500.00"),
-                false,
-                List.of()
+                false
         );
     }
 
