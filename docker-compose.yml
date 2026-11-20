@@ -129,7 +129,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile.dev
     environment:
-      SPRING_PROFILES_ACTIVE: docker,reset
+      # demo: carrega os dados de exemplo (backend/src/main/resources/db/demo) a cada subida.
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker,reset,demo}
       GRADLE_USER_HOME: /root/.gradle
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-hrms}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-hrms}

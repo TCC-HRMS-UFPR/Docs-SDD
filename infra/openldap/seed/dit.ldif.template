@@ -57,3 +57,101 @@ sn: Admin
 mail: usuario_admin@${LDAP_DOMAIN}
 employeeType: inactive
 userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+# Colaboradores de exemplo: uid colaborador-{id} com os mesmos ids e e-mails de
+# backend/src/main/resources/db/demo/01-colaboradores.sql (convenção de usuário da admissão).
+dn: uid=colaborador-1,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: colaborador-1
+cn: Helena
+sn: Duarte Martins
+mail: helena.duarte@exemplo.com
+employeeType: active
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+dn: uid=colaborador-2,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: colaborador-2
+cn: Rafael
+sn: Moreira Santos
+mail: rafael.moreira@exemplo.com
+employeeType: active
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+dn: uid=colaborador-3,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: colaborador-3
+cn: Camila
+sn: Souza Oliveira
+mail: camila.souza@exemplo.com
+employeeType: active
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+dn: uid=colaborador-4,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: colaborador-4
+cn: Bruno
+sn: Almeida Rocha
+mail: bruno.almeida@exemplo.com
+employeeType: active
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+dn: uid=colaborador-5,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: colaborador-5
+cn: Juliana
+sn: Pereira Lima
+mail: juliana.pereira@exemplo.com
+employeeType: active
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+dn: uid=colaborador-6,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: colaborador-6
+cn: Lucas
+sn: Ferreira Gomes
+mail: lucas.ferreira@exemplo.com
+employeeType: active
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+dn: uid=colaborador-7,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: colaborador-7
+cn: Mariana
+sn: Costa Ribeiro
+mail: mariana.costa@exemplo.com
+employeeType: active
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
+
+dn: uid=colaborador-8,ou=users,${LDAP_BASE_DN}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+uid: colaborador-8
+cn: Pedro
+sn: Lima Carvalho
+mail: pedro.lima@exemplo.com
+employeeType: active
+userPassword: ${LDAP_SEED_PASSWORD_HASH}
