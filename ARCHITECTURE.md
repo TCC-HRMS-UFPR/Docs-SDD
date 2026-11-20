@@ -29,6 +29,9 @@ flowchart LR
     kc --> kcdb[(PostgreSQL Keycloak)]
     api --> r2[Cloudflare R2 privado]
     api -->|API HTTP| resend[Resend]
+    api -->|Chat Completions + JSON Schema| aig[Cloudflare AI Gateway]
+    aig --> rota[Rota dinâmica de assistência RH]
+    rota --> modelo[Provedor selecionado externamente]
     kc -->|SMTP TLS| resend
 ```
 

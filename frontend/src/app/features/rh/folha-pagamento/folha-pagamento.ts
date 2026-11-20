@@ -7,6 +7,11 @@ import {
   signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { DialogModule } from 'primeng/dialog';
+import { RouterLink } from '@angular/router';
+import { AuthService } from '../../../core/services/auth.service';
+import { FluxoMotor } from './motor-folha.models';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -16,7 +21,13 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { finalize } from 'rxjs';
-import { CompetenciaFolha, StatusCompetencia } from './folha-pagamento.models';
+import {
+  CompetenciaFolha,
+  StatusCompetencia,
+  TipoCompetencia,
+  ROTULOS_STATUS,
+  severidadeCompetencia,
+} from './folha-pagamento.models';
 import { ModoFolhaComponent } from './modo-folha';
 import { FolhaPagamentoService } from './folha-pagamento.service';
 
@@ -25,6 +36,9 @@ import { FolhaPagamentoService } from './folha-pagamento.service';
   standalone: true,
   imports: [
     ModoFolhaComponent,
+    ReactiveFormsModule,
+    DialogModule,
+    RouterLink,
     ButtonModule,
     FormsModule,
     MessageModule,
@@ -34,13 +48,27 @@ import { FolhaPagamentoService } from './folha-pagamento.service';
     TagModule,
   ],
   templateUrl: './folha-pagamento.html',
+  styleUrl: './folha-config.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FolhaPagamentoComponent implements OnInit {
+  readonly gestorRh = inject(AuthService).hasAnyRole('GESTOR_RH');
   readonly service = inject(FolhaPagamentoService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly fluxos = signal<FluxoMotor[]>([]);
+  readonly fluxoSelecionado = signal('');
+  readonly dialogo = signal(false);
+  readonly form = inject(FormBuilder).nonNullable.group({
+    ano: [2026, [Validators.required, Validators.min(1900), Validators.max(9999)]],
+    mes: [10, [Validators.required, Validators.min(1), Validators.max(12)]],
+    tipo: this.tipoControl(),
+    fluxoNome: ['', Validators.required],
+  });
+  private tipoControl() {
+    return inject(FormBuilder).nonNullable.control<TipoCompetencia>('ORDINARIA');
+  }
   readonly anos = signal<number[]>([]);
   readonly anoSelecionado = signal<number | null>(null);
   readonly competencias = signal<CompetenciaFolha[]>([]);
@@ -54,18 +82,26 @@ export class FolhaPagamentoComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    this.carregarAnos();
+  }
+
+  private carregarAnos(anoPreferido?: number): void {
     if (this.service.modo() === 'NAO_SELECIONADO') {
       this.carregando.set(false);
       return;
     }
     this.carregando.set(true);
+    this.service.listarFluxos().subscribe({
+      next: (f) => this.fluxos.set(f),
+      error: (e: Error) => this.mensagemErro.set(e.message),
+    });
     this.service
       .listarAnos()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (anos) => {
           this.anos.set(anos);
-          const anoInicial = anos[0] ?? new Date().getFullYear();
+          const anoInicial = anoPreferido ?? anos[0] ?? new Date().getFullYear();
           this.anoSelecionado.set(anoInicial);
           this.carregarCompetencias(anoInicial);
         },
@@ -77,10 +113,42 @@ export class FolhaPagamentoComponent implements OnInit {
   }
 
   alterarAno(ano: number): void {
+    this.limparMensagens();
     this.anoSelecionado.set(ano);
     this.carregarCompetencias(ano);
   }
 
+  alterarFluxo(nome: string): void {
+    this.limparMensagens();
+    this.fluxoSelecionado.set(nome);
+    if (this.anoSelecionado() !== null) this.carregarCompetencias(this.anoSelecionado()!);
+  }
+  abrirDialogo(): void {
+    this.form.reset({
+      ano: this.anoSelecionado() ?? 2026,
+      mes: 10,
+      tipo: 'ORDINARIA',
+      fluxoNome: this.fluxoSelecionado() || this.fluxos().find((f) => f.habilitado)?.nome || '',
+    });
+    this.dialogo.set(true);
+    this.limparMensagens();
+  }
+  criar(): void {
+    this.form.markAllAsTouched();
+    if (this.form.invalid) return;
+    const { ano, mes, tipo, fluxoNome } = this.form.getRawValue();
+    this.service.abrirCompetencia(ano, mes, tipo, fluxoNome).subscribe({
+      next: () => {
+        this.dialogo.set(false);
+        this.carregarAnos(ano);
+        this.mensagemSucesso.set('Competência aberta para o fluxo selecionado.');
+      },
+      error: (e: Error) => this.mensagemErro.set(e.message),
+    });
+  }
+  gerenciarEntradas(competencia: CompetenciaFolha): void {
+    void this.router.navigate(['/funcionario-rh/folha/competencias', competencia.id, 'entradas']);
+  }
   gerenciarJornada(competencia: CompetenciaFolha): void {
     void this.router.navigate(['/funcionario-rh/folha/competencias', competencia.id, 'jornada']);
   }
@@ -90,6 +158,7 @@ export class FolhaPagamentoComponent implements OnInit {
   }
 
   calcularFolha(competencia: CompetenciaFolha): void {
+    if (this.service.motivoSimulacaoIndisponivel(competencia)) return;
     this.limparMensagens();
     this.calculandoId.set(competencia.id);
     this.service
@@ -100,7 +169,9 @@ export class FolhaPagamentoComponent implements OnInit {
       )
       .subscribe({
         next: () => {
-          this.mensagemSucesso.set('Cálculo da folha concluído para a competência selecionada.');
+          this.mensagemSucesso.set(
+            'Simulação demonstrativa concluída para a competência selecionada.',
+          );
           const ano = this.anoSelecionado();
           if (ano !== null) {
             this.carregarCompetencias(ano, false);
@@ -122,16 +193,11 @@ export class FolhaPagamentoComponent implements OnInit {
   }
 
   rotuloStatus(status: StatusCompetencia): string {
-    return {
-      EM_ABERTO: 'Em aberto',
-      FECHADA: 'Fechada',
-      PUBLICADA: 'Publicada',
-    }[status];
+    return ROTULOS_STATUS[status];
   }
 
   severidadeStatus(status: StatusCompetencia): 'success' | 'warn' | 'info' {
-    return { EM_ABERTO: 'warn', FECHADA: 'info', PUBLICADA: 'success' }[status] as
-      'success' | 'warn' | 'info';
+    return severidadeCompetencia(status);
   }
 
   formatarMoeda(valor: number): string {
@@ -139,12 +205,11 @@ export class FolhaPagamentoComponent implements OnInit {
   }
 
   private carregarCompetencias(ano: number, exibirCarregamento = true): void {
-    this.limparMensagens();
     if (exibirCarregamento) {
       this.carregando.set(true);
     }
     this.service
-      .listarCompetencias(ano)
+      .listarCompetencias(ano, this.fluxoSelecionado() || undefined)
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => this.carregando.set(false)),

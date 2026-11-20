@@ -21,6 +21,9 @@ import { CargosComponent } from './features/rh-admin/cargos/cargos';
 import { FolhaPagamentoComponent } from './features/rh/folha-pagamento/folha-pagamento';
 import { JornadaCompetenciaComponent } from './features/rh/folha-pagamento/jornada-competencia';
 import { RevisaoFolhaComponent } from './features/rh/folha-pagamento/revisao-folha';
+import { MotorFolhaComponent } from './features/rh/folha-pagamento/motor-folha';
+import { EntradasCompetenciaComponent } from './features/rh/folha-pagamento/entradas-competencia';
+import { RubricasComponent } from './features/rh-admin/rubricas/rubricas';
 import { JornadaComponent } from './features/rh/jornada/jornada';
 
 describe('rotas de admissão', () => {
@@ -117,6 +120,12 @@ describe('rotas do Gestor de RH', () => {
       (route) => route.path === 'estabelecimentos',
     );
 
+    expect(await rotasAdministrativas?.find((r) => r.path === 'rubricas')?.loadComponent?.()).toBe(
+      RubricasComponent,
+    );
+    expect(
+      await rotasAdministrativas?.find((r) => r.path === 'motor-folha')?.loadComponent?.(),
+    ).toBe(MotorFolhaComponent);
     expect(await rotaEmpresa?.loadComponent?.()).toBe(EmpresaComponent);
     expect(await rotaCargos?.loadComponent?.()).toBe(CargosComponent);
     expect(await rotaJornadas?.loadComponent?.()).toBe(JornadaComponent);
@@ -150,6 +159,10 @@ describe('rotas da folha de pagamento', () => {
     );
 
     expect(await competencias?.loadComponent?.()).toBe(FolhaPagamentoComponent);
+    const entradas = rotas?.find((r) => r.path === 'folha/competencias/:competenciaId/entradas');
+    expect(await entradas?.loadComponent?.()).toBe(EntradasCompetenciaComponent);
+    expect(entradas?.canDeactivate).toHaveLength(1);
+    expect(jornada?.canDeactivate).toHaveLength(1);
     expect(await jornada?.loadComponent?.()).toBe(JornadaCompetenciaComponent);
     expect(await revisao?.loadComponent?.()).toBe(RevisaoFolhaComponent);
   });

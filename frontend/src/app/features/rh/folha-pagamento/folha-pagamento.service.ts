@@ -1,290 +1,514 @@
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, Subject, catchError, defer, map, of, throwError, tap, takeUntil } from 'rxjs';
+import { Observable, defer, of } from 'rxjs';
+import Keycloak from 'keycloak-js';
 import {
   CalculoContratoFolha,
   ColaboradorFolhaLocal,
   CompetenciaFolha,
   EventoJornada,
   FolhaLocalState,
+  TipoCompetencia,
   ReabrirCompetenciaRequest,
   ResumoCalculoFolha,
-  TotaisFolha,
+  competenciaEditavel,
+  ContextoEntradasFolha,
 } from './folha-pagamento.models';
-
-import Keycloak from 'keycloak-js';
 import { definicaoDemonstracao, executarFluxo, RascunhoFluxo, validarFluxo } from './fluxo-calculo';
-
-const STORAGE_KEY = 'volsung:folha-pagamento:v1';
-const API_BASE = '/api/folha/competencias';
-const CPFS_POR_MATRICULA: Record<string, string> = {
-  'MAT-00000001': '529.982.247-25',
-  'MAT-00000002': '111.444.777-35',
-  'MAT-00000003': '935.411.347-80',
-};
+import { FOLHA_DADOS } from './folha-dados';
+import {
+  EntradaVariavelColaborador,
+  FLUXO_DEMONSTRACAO,
+  FluxoMotor,
+  RubricaFolha,
+} from './motor-folha.models';
+import { validarMotor, validarRubrica } from './motor-folha.validation';
 
 @Injectable({ providedIn: 'root' })
 export class FolhaPagamentoService {
-  private readonly http = inject(HttpClient);
-
+  private readonly dados = inject(FOLHA_DADOS);
   private readonly keycloak = inject(Keycloak, { optional: true });
   readonly modo = signal<'NAO_SELECIONADO' | 'DEMONSTRACAO' | 'API'>('NAO_SELECIONADO');
+  readonly revisaoDados = signal(0);
   private conta: string | null = null;
-  private estadoDemonstracao: FolhaLocalState | null = null;
   private readonly rascunhos = new Map<number, RascunhoFluxo>();
-  private readonly trocaDeSessao = new Subject<void>();
-
-  constructor() {
-    if (localStorage.getItem(STORAGE_KEY) === null) this.salvarEstado(criarEstadoInicial());
-  }
 
   vincularConta(conta: string | null): void {
     if (conta === this.conta) return;
-    this.trocaDeSessao.next();
     this.conta = conta;
     this.modo.set('NAO_SELECIONADO');
-    this.estadoDemonstracao = null;
+    this.dados.limpar();
     this.rascunhos.clear();
+    this.revisaoDados.update((r) => r + 1);
   }
 
   selecionarModo(modo: 'DEMONSTRACAO' | 'API'): void {
     this.vincularConta(this.keycloak?.subject ?? null);
-    if (this.modo() !== 'NAO_SELECIONADO') return;
-    if (modo === 'DEMONSTRACAO') this.estadoDemonstracao = criarEstadoInicial();
-    this.modo.set(modo);
+    if (this.modo() === 'NAO_SELECIONADO') this.modo.set(modo);
   }
 
   voltarAEscolha(): void {
-    if (this.modo() === 'API') {
-      this.trocaDeSessao.next();
-      this.modo.set('NAO_SELECIONADO');
-    }
+    this.modo.set('NAO_SELECIONADO');
   }
 
   buscarRascunho(id: number): RascunhoFluxo | null {
-    this.conferirConta();
+    this.conferirSessao();
     const rascunho = this.rascunhos.get(id);
     return rascunho ? structuredClone(rascunho) : null;
   }
 
   guardarRascunho(id: number, rascunho: RascunhoFluxo): void {
-    this.conferirConta();
-    if (this.modo() !== 'DEMONSTRACAO' || this.competenciaLocal(id).status !== 'EM_ABERTO')
-      throw new Error('O rascunho só pode ser guardado em uma demonstração em aberto.');
+    this.conferirSessao();
+    this.exigirEditavel(id);
     if (validarFluxo(rascunho.definicao).diagnosticos.some((d) => d.nivel === 'erro'))
       throw new Error('Corrija os erros do fluxo antes de guardar.');
     this.rascunhos.set(id, structuredClone(rascunho));
   }
 
   listarAnos(): Observable<number[]> {
-    return this.executar(this.http.get<number[]>(`${API_BASE}/anos`), () =>
-      [...new Set(this.estadoLocal().competencias.map((c) => c.ano))].sort((a, b) => b - a),
+    return this.executar(() =>
+      [...new Set(this.dados.lerEstado().competencias.map((c) => c.ano))].sort((a, b) => b - a),
     );
   }
-
-  listarCompetencias(ano: number): Observable<CompetenciaFolha[]> {
-    const params = new HttpParams().set('ano', ano);
-    return this.executar(this.http.get<CompetenciaFolha[]>(API_BASE, { params }), () =>
-      this.estadoLocal().competencias.filter((c) => c.ano === ano),
-    ).pipe(map((c) => this.ordenarCompetencias(c)));
+  listarCompetencias(ano: number, fluxoNome?: string): Observable<CompetenciaFolha[]> {
+    return this.executar(() =>
+      this.dados
+        .lerEstado()
+        .competencias.filter((c) => c.ano === ano && (!fluxoNome || c.fluxoNome === fluxoNome))
+        .sort((a, b) => b.ano - a.ano || b.mes - a.mes),
+    );
   }
-
+  abrirCompetencia(
+    ano: number,
+    mes: number,
+    tipo: TipoCompetencia,
+    fluxoNome: string,
+  ): Observable<CompetenciaFolha> {
+    return this.executar(() => {
+      if (
+        !Number.isInteger(ano) ||
+        ano < 1900 ||
+        ano > 9999 ||
+        !Number.isInteger(mes) ||
+        mes < 1 ||
+        mes > 12 ||
+        !['ORDINARIA', 'DECIMO_TERCEIRO'].includes(tipo)
+      )
+        throw new Error('Informe ano, mês e tipo válidos.');
+      if (!this.dados.listarFluxos().some((f) => f.nome === fluxoNome && f.habilitado))
+        throw new Error('Selecione um fluxo habilitado.');
+      const estado = this.dados.lerEstado();
+      if (
+        estado.competencias.some(
+          (c) => c.ano === ano && c.mes === mes && c.tipo === tipo && c.fluxoNome === fluxoNome,
+        )
+      )
+        throw new Error('O período já está vinculado a este fluxo.');
+      const competencia: CompetenciaFolha = {
+        id: Math.max(0, ...estado.competencias.map((c) => c.id)) + 1,
+        ano,
+        mes,
+        tipo,
+        fluxoNome,
+        status: 'ABERTA',
+        totalBrutoLiquidado: 0,
+        quantidadeContratosCalculados: 0,
+      };
+      estado.competencias.push(competencia);
+      this.registrarHistorico(estado, 'ABERTURA', fluxoNome, competencia.id);
+      this.dados.salvarEstado(estado);
+      return competencia;
+    });
+  }
   buscarCompetencia(id: number): Observable<CompetenciaFolha> {
-    return this.executar(this.http.get<CompetenciaFolha>(`${API_BASE}/${id}`), () =>
-      this.competenciaLocal(id),
-    );
+    return this.executar(() => this.competenciaLocal(id));
   }
-
   listarEventos(id: number): Observable<EventoJornada[]> {
-    return this.executar(
-      this.http.get<EventoJornada[]>(`${API_BASE}/${id}/jornadas`),
-      () => this.estadoLocal().jornadas[String(id)] ?? [],
-    );
+    return this.executar(() => {
+      this.competenciaLocal(id);
+      return this.dados.lerEstado().jornadas[id] ?? [];
+    });
   }
-
   validarPrevia(id: number, eventos: EventoJornada[]): Observable<EventoJornada[]> {
-    return this.executar(
-      this.http.post<EventoJornada[]>(`${API_BASE}/${id}/jornadas/validar`, { eventos }),
-      () => this.validarEventosLocais(id, eventos),
-    );
+    return this.executar(() => this.validarEventosLocais(id, eventos));
   }
-
   salvarEventos(id: number, eventos: EventoJornada[]): Observable<EventoJornada[]> {
-    return this.executar(
-      this.http.post<EventoJornada[]>(`${API_BASE}/${id}/jornadas`, { eventos }),
-      () => {
-        const validados = this.validarEventosLocais(id, eventos);
-        const estado = this.estadoLocal();
-        this.salvarEstado({
-          ...estado,
-          jornadas: { ...estado.jornadas, [id]: validados },
-          calculos: { ...estado.calculos, [id]: [] },
-          competencias: estado.competencias.map((c) =>
-            c.id === id ? { ...c, totalBrutoLiquidado: 0, quantidadeContratosCalculados: 0 } : c,
-          ),
-          competenciasComAvoDecimoTerceiro: this.calcularAvosDaCompetencia(
-            id,
-            validados,
-            estado.competenciasComAvoDecimoTerceiro,
-          ),
-        });
-        return validados;
-      },
-    );
+    return this.executar(() => {
+      const validados = this.validarEventosLocais(id, eventos);
+      const estado = this.dados.lerEstado();
+      estado.jornadas[id] = validados;
+      this.invalidarCalculo(estado, id);
+      this.registrarUpload(estado, id, 'JORNADA', validados.length);
+      this.dados.salvarEstado(estado);
+      return validados;
+    });
   }
-
   buscarResumoCalculo(id: number): Observable<ResumoCalculoFolha> {
-    return this.executar(this.http.get<ResumoCalculoFolha>(`${API_BASE}/${id}/calculos`), () =>
-      this.resumoLocal(id),
-    );
+    return this.executar(() => this.resumoLocal(id));
   }
-
+  motivoSimulacaoIndisponivel(competencia: CompetenciaFolha): string {
+    this.revisaoDados();
+    if (competencia.fluxoNome !== FLUXO_DEMONSTRACAO || competencia.tipo !== 'ORDINARIA')
+      return 'O processamento deste fluxo depende do backend.';
+    if (!this.dados.listarFluxos().some((f) => f.nome === competencia.fluxoNome && f.habilitado))
+      return 'O fluxo está desabilitado.';
+    return '';
+  }
   recalcular(id: number): Observable<ResumoCalculoFolha> {
-    return this.executar(
-      this.http.post<ResumoCalculoFolha>(`${API_BASE}/${id}/calculos`, {}),
-      () => {
-        const competencia = this.competenciaLocal(id);
-        if (competencia.status !== 'EM_ABERTO')
-          throw new Error('Somente competências em aberto podem ser recalculadas.');
-        const estado = this.estadoLocal();
-        const calculos = this.calcularContratos(
-          estado.colaboradoresAtivos,
-          estado.jornadas[String(id)] ?? [],
+    return this.executar(() => {
+      const competencia = this.exigirEditavel(id);
+      const motivo = this.motivoSimulacaoIndisponivel(competencia);
+      if (motivo)
+        throw new Error(
+          `${motivo} A simulação aritmética está disponível apenas para a competência ordinária do fluxo demonstrativo original.`,
         );
-        const atualizada = {
-          ...competencia,
-          totalBrutoLiquidado: this.arredondar(calculos.reduce((t, c) => t + c.totalProventos, 0)),
-          quantidadeContratosCalculados: calculos.length,
-        };
-        this.salvarEstado({
-          ...estado,
-          competencias: estado.competencias.map((c) => (c.id === id ? atualizada : c)),
-          calculos: { ...estado.calculos, [id]: calculos },
-        });
-        return this.resumoLocal(id);
-      },
-    );
+      const estado = this.dados.lerEstado();
+      // O lote só é substituído após a conclusão integral da simulação.
+      const calculos = this.calcularContratos(
+        estado.colaboradoresAtivos,
+        estado.jornadas[id] ?? [],
+      );
+      const atualizada: CompetenciaFolha = {
+        ...competencia,
+        status: 'CALCULADA',
+        totalBrutoLiquidado: this.arredondar(calculos.reduce((t, c) => t + c.totalProventos, 0)),
+        quantidadeContratosCalculados: calculos.length,
+      };
+      estado.competencias = estado.competencias.map((c) => (c.id === id ? atualizada : c));
+      estado.calculos[id] = calculos;
+      this.registrarHistorico(estado, 'SIMULACAO', competencia.fluxoNome, id);
+      this.dados.salvarEstado(estado);
+      return this.resumoLocal(id);
+    });
   }
-
   fechar(id: number): Observable<CompetenciaFolha> {
-    return this.executar(this.http.post<CompetenciaFolha>(`${API_BASE}/${id}/fechar`, {}), () => {
-      const estado = this.estadoLocal(),
-        competencia = this.competenciaLocal(id),
-        calculos = estado.calculos[String(id)] ?? [];
-      if (competencia.status !== 'EM_ABERTO')
-        throw new Error('A competência precisa estar em aberto para ser fechada.');
-      if (!calculos.length) throw new Error('Calcule a folha antes de fechar a competência.');
+    return this.executar(() => {
+      this.exigirGestor();
+      const competencia = this.competenciaLocal(id);
+      const estado = this.dados.lerEstado(),
+        calculos = estado.calculos[id] ?? [];
+      if (competencia.status !== 'CALCULADA' || !calculos.length)
+        throw new Error('Calcule e revise a folha antes de fechar a competência.');
       if (calculos.some((c) => c.status === 'ERRO_CONSISTENCIA'))
         throw new Error('Existem erros de consistência que impedem o fechamento.');
       const atualizada = { ...competencia, status: 'FECHADA' as const };
-      this.salvarEstado({
-        ...estado,
-        competencias: estado.competencias.map((c) => (c.id === id ? atualizada : c)),
+      const fluxo = this.dados.listarFluxos().find((f) => f.nome === competencia.fluxoNome);
+      if (fluxo) {
+        estado.contextosEntradas ??= {};
+        estado.contextosEntradas[id] = structuredClone({
+          fluxo,
+          colaboradores: estado.colaboradoresAtivos.map(
+            ({ matricula, nome, departamento, salarioBase }) => ({
+              matricula,
+              nome,
+              departamento,
+              salarioBase,
+            }),
+          ),
+        });
+      }
+      estado.competencias = estado.competencias.map((c) => (c.id === id ? atualizada : c));
+      this.registrarHistorico(estado, 'FECHAMENTO', competencia.fluxoNome, id);
+      this.dados.salvarEstado(estado);
+      return atualizada;
+    });
+  }
+  reabrir(id: number, request: ReabrirCompetenciaRequest): Observable<CompetenciaFolha> {
+    return this.executar(() => {
+      this.exigirGestor();
+      const justificativa = request.justificativa.trim();
+      if (justificativa.length < 20 || justificativa.length > 500)
+        throw new Error('A justificativa deve ter entre 20 e 500 caracteres.');
+      const competencia = this.competenciaLocal(id),
+        estado = this.dados.lerEstado();
+      if (!['FECHADA', 'PUBLICADA'].includes(competencia.status))
+        throw new Error('Somente competências encerradas podem ser reabertas.');
+      const atualizada = {
+        ...competencia,
+        status: 'ABERTA' as const,
+        totalBrutoLiquidado: 0,
+        quantidadeContratosCalculados: 0,
+      };
+      estado.competencias = estado.competencias.map((c) => (c.id === id ? atualizada : c));
+      estado.calculos[id] = [];
+      estado.reaberturas.push({
+        competenciaId: id,
+        gestorId: this.conta ?? 'demonstracao',
+        dataHora: new Date().toISOString(),
+        justificativa,
       });
+      this.registrarHistorico(estado, 'REABERTURA', competencia.fluxoNome, id, justificativa);
+      this.dados.salvarEstado(estado);
       return atualizada;
     });
   }
 
-  reabrir(id: number, request: ReabrirCompetenciaRequest): Observable<CompetenciaFolha> {
-    return this.executar(
-      this.http.post<CompetenciaFolha>(`${API_BASE}/${id}/reabrir`, request),
-      () => {
-        const justificativa = request.justificativa.trim();
-        if (justificativa.length < 20)
-          throw new Error('A justificativa deve ter pelo menos 20 caracteres.');
-        const estado = this.estadoLocal(),
-          competencia = this.competenciaLocal(id);
-        if (competencia.status !== 'FECHADA')
-          throw new Error('Somente competências fechadas podem ser reabertas.');
-        const atualizada = { ...competencia, status: 'EM_ABERTO' as const };
-        this.salvarEstado({
-          ...estado,
-          competencias: estado.competencias.map((c) => (c.id === id ? atualizada : c)),
-          reaberturas: [
-            ...estado.reaberturas,
-            {
-              competenciaId: id,
-              gestorId: this.conta ?? 'usuario-autenticado',
-              dataHora: new Date().toISOString(),
-              justificativa,
-            },
-          ],
-        });
-        return atualizada;
-      },
+  listarFluxos(): Observable<FluxoMotor[]> {
+    return this.executar(() => this.dados.listarFluxos());
+  }
+  salvarFluxo(fluxo: FluxoMotor): Observable<FluxoMotor> {
+    return this.executar(() => {
+      this.exigirGestor();
+      const erros = validarMotor(fluxo, this.dados.listarRubricas());
+      if (erros.length) throw new Error(erros.join(' '));
+      const atual = this.dados
+        .listarFluxos()
+        .find(
+          (f) => f.nome.toLocaleLowerCase('pt-BR') === fluxo.nome.trim().toLocaleLowerCase('pt-BR'),
+        );
+      if (atual && atual.nome !== fluxo.nome.trim())
+        throw new Error('Já existe um fluxo com este nome.');
+      if (atual && atual.revisao !== fluxo.revisao)
+        throw new Error('O fluxo mudou nesta sessão. Recarregue antes de salvar.');
+      const salvo = {
+        ...structuredClone(fluxo),
+        nome: fluxo.nome.trim(),
+        revisao: (atual?.revisao ?? 0) + 1,
+      };
+      this.dados.salvarFluxo(salvo);
+      const estado = this.dados.lerEstado();
+      for (const competencia of estado.competencias.filter(
+        (c) => c.fluxoNome === salvo.nome && competenciaEditavel(c.status),
+      ))
+        this.invalidarCalculo(estado, competencia.id);
+      this.registrarHistorico(estado, 'CONFIGURACAO_FLUXO', salvo.nome);
+      this.dados.salvarEstado(estado);
+      this.revisaoDados.update((r) => r + 1);
+      return salvo;
+    });
+  }
+  listarRubricas(): Observable<RubricaFolha[]> {
+    return this.executar(() => this.dados.listarRubricas());
+  }
+  salvarRubrica(rubrica: RubricaFolha): Observable<RubricaFolha> {
+    return this.executar(() => {
+      this.exigirGestor();
+      const erros = validarRubrica(rubrica);
+      if (
+        this.dados
+          .listarRubricas()
+          .some(
+            (r) =>
+              r.id !== rubrica.id && r.codigo.toLowerCase() === rubrica.codigo.trim().toLowerCase(),
+          )
+      )
+        erros.push('Já existe uma rubrica com este código.');
+      if (erros.length) throw new Error(erros.join(' '));
+      const salvo = {
+        ...rubrica,
+        codigo: rubrica.codigo.trim(),
+        descricao: rubrica.descricao.trim(),
+      };
+      this.dados.salvarRubrica(salvo);
+      const fluxos = this.dados
+        .listarFluxos()
+        .filter((f) => f.variaveis.some((v) => v.rubricaId === salvo.id));
+      const estado = this.dados.lerEstado();
+      for (const c of estado.competencias.filter(
+        (c) => competenciaEditavel(c.status) && fluxos.some((f) => f.nome === c.fluxoNome),
+      ))
+        this.invalidarCalculo(estado, c.id);
+      this.registrarHistorico(estado, 'CONFIGURACAO_RUBRICA', salvo.codigo);
+      this.dados.salvarEstado(estado);
+      this.revisaoDados.update((r) => r + 1);
+      return salvo;
+    });
+  }
+  listarColaboradores(): Observable<ColaboradorFolhaLocal[]> {
+    return this.executar(() => this.dados.lerEstado().colaboradoresAtivos);
+  }
+  listarEntradas(id: number): Observable<EntradaVariavelColaborador[]> {
+    return this.executar(() => {
+      this.competenciaLocal(id);
+      return this.dados.lerEstado().entradas[id] ?? [];
+    });
+  }
+  buscarContextoEntradas(id: number): Observable<ContextoEntradasFolha | null> {
+    return this.executar(() => {
+      const competencia = this.competenciaLocal(id),
+        estado = this.dados.lerEstado();
+      if (['FECHADA', 'PUBLICADA'].includes(competencia.status))
+        return estado.contextosEntradas?.[id] ?? null;
+      const fluxo = this.dados.listarFluxos().find((f) => f.nome === competencia.fluxoNome);
+      return fluxo ? { fluxo, colaboradores: estado.colaboradoresAtivos } : null;
+    });
+  }
+  salvarEntradas(
+    id: number,
+    entradas: EntradaVariavelColaborador[],
+  ): Observable<EntradaVariavelColaborador[]> {
+    return this.executar(() => {
+      const competencia = this.exigirEditavel(id);
+      const fluxo = this.dados.listarFluxos().find((f) => f.nome === competencia.fluxoNome)!;
+      const estado = this.dados.lerEstado();
+      const matriculas = new Set<string>();
+      const variaveis = fluxo.variaveis.filter((v) => v.tipo === 'ENTRADA' && v.habilitada);
+      for (const entrada of entradas) {
+        if (
+          !estado.colaboradoresAtivos.some((c) => c.matricula === entrada.matricula) ||
+          entrada.contratoId !== `demo-${entrada.matricula}`
+        )
+          throw new Error('Contrato demonstrativo não localizado.');
+        if (matriculas.has(entrada.matricula)) throw new Error('Há contratos repetidos na carga.');
+        matriculas.add(entrada.matricula);
+        for (const v of variaveis) {
+          const valor = entrada.valores[v.id];
+          if (
+            (v.flagObrigatoria && valor === undefined) ||
+            (valor !== undefined && !Number.isFinite(valor))
+          )
+            throw new Error(`${v.nome}: informe um número válido para ${entrada.matricula}.`);
+        }
+        if (Object.keys(entrada.valores).some((id) => !variaveis.some((v) => v.id === id)))
+          throw new Error('A carga contém variáveis não habilitadas neste fluxo.');
+      }
+      estado.entradas[id] = structuredClone(entradas);
+      this.invalidarCalculo(estado, id);
+      this.registrarUpload(estado, id, 'ENTRADAS', entradas.length);
+      this.dados.salvarEstado(estado);
+      return entradas;
+    });
+  }
+  listarUploads(id: number) {
+    return this.executar(() =>
+      this.dados.lerEstado().uploads.filter((u) => u.competenciaId === id),
+    );
+  }
+  listarHistorico(id: number) {
+    return this.executar(() =>
+      this.dados
+        .lerEstado()
+        .historico.filter((e) => e.competenciaId === id)
+        .reverse(),
     );
   }
 
-  private conferirConta(): void {
+  private executar<T>(local: () => T): Observable<T> {
+    return defer(() => {
+      this.conferirSessao();
+      return of(structuredClone(local()));
+    });
+  }
+  private conferirSessao(): void {
     if (this.keycloak && this.conta !== (this.keycloak.subject ?? null)) {
       this.vincularConta(this.keycloak.subject ?? null);
       throw new Error('A sessão mudou. Selecione novamente o modo da folha.');
     }
-  }
-
-  private executar<T>(api: Observable<T>, local: () => T): Observable<T> {
-    return defer(() => {
-      this.conferirConta();
-      if (this.modo() === 'DEMONSTRACAO') return of(local());
-      return api.pipe(
-        takeUntil(this.trocaDeSessao),
-        tap(() => this.modo.set('API')),
-        catchError((error: unknown) => {
-          if (
-            this.modo() === 'NAO_SELECIONADO' &&
-            error instanceof HttpErrorResponse &&
-            [404, 501].includes(error.status)
-          )
-            return of(local());
-          return throwError(() => error);
-        }),
+    if (this.modo() !== 'DEMONSTRACAO')
+      throw new Error(
+        'A API de folha ainda não está definida. Selecione a demonstração para validar as interfaces.',
       );
+  }
+  private exigirGestor(): void {
+    if (!this.keycloak?.resourceAccess?.['spring-backend']?.roles?.includes('GESTOR_RH'))
+      throw new Error('Esta operação exige o perfil Gestor de RH.');
+  }
+  private competenciaLocal(id: number): CompetenciaFolha {
+    const competencia = this.dados.lerEstado().competencias.find((c) => c.id === id);
+    if (!competencia) throw new Error('Competência não localizada.');
+    return competencia;
+  }
+  private exigirEditavel(id: number): CompetenciaFolha {
+    const c = this.competenciaLocal(id);
+    if (!competenciaEditavel(c.status))
+      throw new Error('A competência está bloqueada para alterações.');
+    if (!this.dados.listarFluxos().some((f) => f.nome === c.fluxoNome && f.habilitado))
+      throw new Error('O fluxo está desabilitado.');
+    return c;
+  }
+  private invalidarCalculo(estado: FolhaLocalState, id: number): void {
+    estado.calculos[id] = [];
+    estado.competencias = estado.competencias.map((c) =>
+      c.id === id
+        ? { ...c, status: 'ABERTA', totalBrutoLiquidado: 0, quantidadeContratosCalculados: 0 }
+        : c,
+    );
+  }
+  private registrarHistorico(
+    estado: FolhaLocalState,
+    acao: string,
+    alvo: string,
+    competenciaId?: number,
+    justificativa?: string,
+  ): void {
+    estado.historico.push({
+      id: crypto.randomUUID(),
+      dataHora: new Date().toISOString(),
+      acao,
+      alvo,
+      competenciaId,
+      justificativa,
     });
   }
-
+  private registrarUpload(
+    estado: FolhaLocalState,
+    id: number,
+    origem: 'JORNADA' | 'ENTRADAS',
+    quantidadeColaboradores: number,
+  ): void {
+    estado.uploads.push({
+      id: crypto.randomUUID(),
+      competenciaId: id,
+      origem,
+      horario: new Date().toISOString(),
+      quantidadeColaboradores,
+      responsavel: 'Operador da demonstração',
+      entradasColaborador: origem === 'ENTRADAS' ? structuredClone(estado.entradas[id] ?? []) : [],
+    });
+    this.registrarHistorico(estado, 'CARGA_' + origem, this.competenciaLocal(id).fluxoNome, id);
+  }
   private validarEventosLocais(id: number, eventos: EventoJornada[]): EventoJornada[] {
-    const competencia = this.competenciaLocal(id);
-    if (competencia.status !== 'EM_ABERTO') {
-      throw new Error('Uma competência fechada ou publicada não pode receber alterações.');
-    }
-
-    const colaboradores = new Map(
-      this.estadoLocal().colaboradoresAtivos.map((colaborador) => [
-        colaborador.matricula,
-        colaborador,
-      ]),
-    );
-    const colaboradoresPorCpf = new Map(
-      [...colaboradores.values()].map((colaborador) => [
-        somenteDigitos(colaborador.cpf),
-        colaborador,
-      ]),
-    );
-
+    this.exigirEditavel(id);
+    const colaboradores = this.dados.lerEstado().colaboradoresAtivos;
+    const matriculas = new Set<string>();
+    if (!eventos.length) throw new Error('Informe ao menos um evento.');
     return eventos.map((evento) => {
-      const colaborador = colaboradores.get(evento.matricula);
-      if (!colaborador) {
+      const colaborador = colaboradores.find((c) => c.matricula === evento.matricula);
+      if (!colaborador)
         throw new Error(
-          `Erro na linha ${evento.linhaOrigem}: Matrícula ${evento.matricula} não localizada na base de dados.`,
+          `Erro na linha ${evento.linhaOrigem}: matrícula não localizada na base demonstrativa.`,
         );
-      }
-      if (evento.cpf) {
-        const colaboradorDoCpf = colaboradoresPorCpf.get(somenteDigitos(evento.cpf));
-        if (!colaboradorDoCpf) {
-          throw new Error(
-            `Erro na linha ${evento.linhaOrigem}: CPF ${evento.cpf} não localizado na base de dados.`,
-          );
-        }
-        if (colaboradorDoCpf.matricula !== evento.matricula) {
-          throw new Error(
-            `Erro na linha ${evento.linhaOrigem}: CPF ${evento.cpf} não corresponde à matrícula ${evento.matricula}.`,
-          );
-        }
-      }
-      return { ...evento, cpf: colaborador.cpf };
+      if (matriculas.has(evento.matricula))
+        throw new Error(`Erro na linha ${evento.linhaOrigem}: matrícula repetida na carga.`);
+      matriculas.add(evento.matricula);
+      if (evento.cpf && evento.cpf.replace(/\D/g, '') !== colaborador.cpf.replace(/\D/g, ''))
+        throw new Error(`Erro na linha ${evento.linhaOrigem}: CPF não corresponde à matrícula.`);
+      const campos = [
+        'horasNormais',
+        'horasExtras50',
+        'horasExtras100',
+        'faltasJustificadas',
+        'faltasNaoJustificadas',
+        'dsr',
+        'adicionalNoturno',
+      ] as const;
+      if (campos.some((campo) => !Number.isFinite(evento[campo]) || evento[campo] < 0))
+        throw new Error(`Erro na linha ${evento.linhaOrigem}: quantidade inválida.`);
+      return {
+        ...evento,
+        cpf: colaborador.cpf,
+        colaborador: colaborador.nome,
+        departamento: colaborador.departamento,
+      };
     });
   }
-
+  private resumoLocal(id: number): ResumoCalculoFolha {
+    const contratos = this.dados.lerEstado().calculos[id] ?? [];
+    const totalProventos = contratos.reduce((t, c) => t + c.totalProventos, 0);
+    const totalLiquido = contratos.reduce((t, c) => t + c.liquido, 0);
+    const totalEncargosSociais = this.arredondar(totalProventos * 0.28);
+    return {
+      competencia: this.competenciaLocal(id),
+      contratos,
+      totais: {
+        custoTotalFolha: this.arredondar(totalProventos + totalEncargosSociais),
+        totalLiquido: this.arredondar(totalLiquido),
+        totalEncargosSociais,
+      },
+    };
+  }
+  private arredondar(valor: number): number {
+    return Math.round(valor * 100) / 100;
+  }
   private calcularContratos(
     colaboradores: ColaboradorFolhaLocal[],
     eventos: EventoJornada[],
@@ -328,259 +552,4 @@ export class FolhaPagamentoService {
       };
     });
   }
-
-  private calcularAvosDaCompetencia(
-    competenciaId: number,
-    eventos: EventoJornada[],
-    atual: Record<string, number[]>,
-  ): Record<string, number[]> {
-    const competencia = this.competenciaLocal(competenciaId);
-    const diasDoMes = new Date(competencia.ano, Math.min(competencia.mes, 12), 0).getDate();
-    const atualizado = Object.fromEntries(
-      Object.entries(atual).map(([matricula, competencias]) => [
-        matricula,
-        competencias.filter((id) => id !== competenciaId),
-      ]),
-    );
-
-    for (const evento of eventos) {
-      if (diasDoMes - evento.faltasNaoJustificadas >= 15) {
-        atualizado[evento.matricula] = [...(atualizado[evento.matricula] ?? []), competenciaId];
-      }
-    }
-    return atualizado;
-  }
-
-  private resumoLocal(id: number): ResumoCalculoFolha {
-    const estado = this.estadoLocal();
-    const contratos = estado.calculos[String(id)] ?? [];
-    const totalProventos = contratos.reduce((total, item) => total + item.totalProventos, 0);
-    const totalLiquido = contratos.reduce((total, item) => total + item.liquido, 0);
-    const totalEncargosSociais = this.arredondar(totalProventos * 0.28);
-    const totais: TotaisFolha = {
-      custoTotalFolha: this.arredondar(totalProventos + totalEncargosSociais),
-      totalLiquido: this.arredondar(totalLiquido),
-      totalEncargosSociais,
-    };
-    return { competencia: this.competenciaLocal(id), totais, contratos };
-  }
-
-  private competenciaLocal(id: number): CompetenciaFolha {
-    const competencia = this.estadoLocal().competencias.find((item) => item.id === id);
-    if (!competencia) {
-      throw new Error('Competência não localizada.');
-    }
-    return competencia;
-  }
-
-  private estadoLocal(): FolhaLocalState {
-    if (this.estadoDemonstracao) return this.estadoDemonstracao;
-    const existente = readLocalValue<FolhaLocalState>(STORAGE_KEY);
-    if (existente) {
-      const colaboradoresAtivos = existente.colaboradoresAtivos.map((colaborador) => ({
-        ...colaborador,
-        cpf: colaborador.cpf || CPFS_POR_MATRICULA[colaborador.matricula] || '',
-      }));
-      const cpfPorMatricula = new Map(
-        colaboradoresAtivos.map((colaborador) => [colaborador.matricula, colaborador.cpf]),
-      );
-      const jornadas = Object.fromEntries(
-        Object.entries(existente.jornadas).map(([competenciaId, eventos]) => [
-          competenciaId,
-          eventos.map((evento) => ({
-            ...evento,
-            cpf: evento.cpf || cpfPorMatricula.get(evento.matricula) || '',
-          })),
-        ]),
-      );
-      const normalizado = {
-        ...existente,
-        colaboradoresAtivos,
-        jornadas,
-        competenciasComAvoDecimoTerceiro: existente.competenciasComAvoDecimoTerceiro ?? {},
-      };
-      return normalizado;
-    }
-
-    if (localStorage.getItem(STORAGE_KEY) !== null)
-      throw new Error(
-        'O registro local antigo não pôde ser lido e foi preservado. Abra uma nova demonstração.',
-      );
-    const inicial = criarEstadoInicial();
-    this.salvarEstado(inicial);
-    return inicial;
-  }
-
-  private salvarEstado(estado: FolhaLocalState): void {
-    if (this.modo() === 'DEMONSTRACAO') this.estadoDemonstracao = estado;
-    else writeLocalValue(STORAGE_KEY, estado);
-  }
-
-  private ordenarCompetencias(competencias: CompetenciaFolha[]): CompetenciaFolha[] {
-    return [...competencias].sort((a, b) => {
-      if (a.ano !== b.ano) {
-        return b.ano - a.ano;
-      }
-      return b.mes - a.mes;
-    });
-  }
-
-  private arredondar(valor: number): number {
-    return Math.round(valor * 100) / 100;
-  }
-}
-
-function criarEstadoInicial(): FolhaLocalState {
-  const hoje = new Date();
-  const atual = referenciaMes(hoje.getFullYear(), hoje.getMonth());
-  const anterior = referenciaMes(hoje.getFullYear(), hoje.getMonth() - 1);
-  const retrasada = referenciaMes(hoje.getFullYear(), hoje.getMonth() - 2);
-
-  const colaboradoresAtivos: ColaboradorFolhaLocal[] = [
-    {
-      matricula: 'MAT-00000001',
-      cpf: '529.982.247-25',
-      nome: 'Marina Souza',
-      departamento: 'Tecnologia',
-      salarioBase: 7200,
-    },
-    {
-      matricula: 'MAT-00000002',
-      cpf: '111.444.777-35',
-      nome: 'Rafael Lima',
-      departamento: 'Operações',
-      salarioBase: 5100,
-    },
-    {
-      matricula: 'MAT-00000003',
-      cpf: '935.411.347-80',
-      nome: 'Camila Rocha',
-      departamento: 'Financeiro',
-      salarioBase: 6300,
-    },
-  ];
-
-  const eventosAtuais = eventosExemplo(colaboradoresAtivos);
-  const eventosAnteriores = eventosExemplo(colaboradoresAtivos).map((evento) => ({
-    ...evento,
-    horasExtras50: Math.max(0, evento.horasExtras50 - 2),
-  }));
-  const calculosAnteriores = calculosExemplo(colaboradoresAtivos);
-
-  const competencias: CompetenciaFolha[] = [
-    {
-      id: atual.id,
-      ano: atual.ano,
-      mes: atual.mes,
-      tipo: 'ORDINARIA',
-      totalBrutoLiquidado: 0,
-      quantidadeContratosCalculados: 0,
-      status: 'EM_ABERTO',
-    },
-    {
-      id: anterior.id,
-      ano: anterior.ano,
-      mes: anterior.mes,
-      tipo: 'ORDINARIA',
-      totalBrutoLiquidado: 19475.32,
-      quantidadeContratosCalculados: 3,
-      status: 'FECHADA',
-    },
-    {
-      id: retrasada.id,
-      ano: retrasada.ano,
-      mes: retrasada.mes,
-      tipo: 'ORDINARIA',
-      totalBrutoLiquidado: 19188.9,
-      quantidadeContratosCalculados: 3,
-      status: 'PUBLICADA',
-    },
-    {
-      id: (hoje.getFullYear() - 1) * 1000 + 13,
-      ano: hoje.getFullYear() - 1,
-      mes: 13,
-      tipo: 'DECIMO_TERCEIRO',
-      totalBrutoLiquidado: 18600,
-      quantidadeContratosCalculados: 3,
-      status: 'PUBLICADA',
-    },
-  ];
-
-  return {
-    competencias,
-    jornadas: {
-      [String(atual.id)]: eventosAtuais,
-      [String(anterior.id)]: eventosAnteriores,
-      [String(retrasada.id)]: eventosAnteriores,
-    },
-    calculos: {
-      [String(anterior.id)]: calculosAnteriores,
-      [String(retrasada.id)]: calculosAnteriores,
-    },
-    colaboradoresAtivos,
-    competenciasComAvoDecimoTerceiro: {},
-    reaberturas: [],
-  };
-}
-
-function referenciaMes(ano: number, indiceMes: number): { id: number; ano: number; mes: number } {
-  const data = new Date(ano, indiceMes, 1);
-  const anoNormalizado = data.getFullYear();
-  const mes = data.getMonth() + 1;
-  return { id: anoNormalizado * 100 + mes, ano: anoNormalizado, mes };
-}
-
-function eventosExemplo(colaboradores: ColaboradorFolhaLocal[]): EventoJornada[] {
-  return colaboradores.map((colaborador, indice) => ({
-    linhaOrigem: indice + 2,
-    matricula: colaborador.matricula,
-    cpf: colaborador.cpf,
-    colaborador: colaborador.nome,
-    departamento: colaborador.departamento,
-    horasNormais: 176,
-    horasExtras50: [6, 18, 4][indice],
-    horasExtras100: [0, 4, 2][indice],
-    faltasJustificadas: indice === 2 ? 1 : 0,
-    faltasNaoJustificadas: 0,
-    dsr: [1, 3, 1][indice],
-    adicionalNoturno: indice === 1 ? 12 : 0,
-  }));
-}
-
-function calculosExemplo(colaboradores: ColaboradorFolhaLocal[]): CalculoContratoFolha[] {
-  return colaboradores.map((colaborador, indice) => {
-    const totalProventos = colaborador.salarioBase + [270, 690, 325][indice];
-    const totalDescontos = totalProventos * 0.09;
-    return {
-      matricula: colaborador.matricula,
-      colaborador: colaborador.nome,
-      departamento: colaborador.departamento,
-      salarioBase: colaborador.salarioBase,
-      totalProventos: Math.round(totalProventos * 100) / 100,
-      totalDescontos: Math.round(totalDescontos * 100) / 100,
-      liquido: Math.round((totalProventos - totalDescontos) * 100) / 100,
-      status: indice === 1 ? 'ALERTA_VARIACAO' : 'SUCESSO',
-    };
-  });
-}
-
-function somenteDigitos(valor: string): string {
-  return valor.replace(/\D/g, '');
-}
-
-function readLocalValue<T>(key: string): T | null {
-  const rawValue = localStorage.getItem(key);
-  if (rawValue === null) {
-    return null;
-  }
-
-  try {
-    return JSON.parse(rawValue) as T;
-  } catch {
-    return null;
-  }
-}
-
-function writeLocalValue<T>(key: string, value: T): void {
-  localStorage.setItem(key, JSON.stringify(value));
 }

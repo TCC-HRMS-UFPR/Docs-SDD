@@ -1,6 +1,6 @@
 <app-modo-folha (iniciar)="ngOnInit()" />
 @if (service.modo() !== 'NAO_SELECIONADO') {
-  <section class="mx-auto w-full max-w-7xl">
+  <section class="folha-config mx-auto w-full max-w-7xl">
     <header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <p class="text-sm font-semibold text-volsung-primary">OPERAÇÕES RH</p>
@@ -10,6 +10,12 @@
         </p>
       </div>
 
+      <div class="flex flex-wrap gap-3">
+        @if (gestorRh) {
+          <a routerLink="/gestor-rh/motor-folha" class="p-2 underline">Configuração do motor</a>
+        }
+        <p-button label="Abrir competência" icon="pi pi-plus" (onClick)="abrirDialogo()" />
+      </div>
       <label class="flex w-full flex-col gap-1 text-sm font-medium text-volsung-ink sm:w-48">
         Ano fiscal
         <p-select
@@ -24,6 +30,19 @@
       </label>
     </header>
 
+    <label class="mb-4 max-w-xl"
+      >Fluxo de cálculo<select
+        [ngModel]="fluxoSelecionado()"
+        (ngModelChange)="alterarFluxo($event)"
+      >
+        <option value="">Todos os fluxos</option>
+        @for (fluxo of fluxos(); track fluxo.nome) {
+          <option [value]="fluxo.nome">
+            {{ fluxo.nome }}{{ fluxo.habilitado ? '' : ' (desabilitado)' }}
+          </option>
+        }
+      </select></label
+    >
     @if (mensagemSucesso()) {
       <p-message class="mb-4 block" severity="success" [text]="mensagemSucesso()" />
     }
@@ -46,8 +65,9 @@
           <ng-template #header>
             <tr>
               <th>Competência</th>
+              <th>Fluxo</th>
               <th>Tipo</th>
-              <th>Total bruto liquidado</th>
+              <th>Total bruto calculado</th>
               <th>Contratos calculados</th>
               <th>Status</th>
               <th class="text-right">Ações</th>
@@ -56,6 +76,7 @@
           <ng-template #body let-competencia>
             <tr>
               <td class="font-semibold text-volsung-ink">{{ rotuloCompetencia(competencia) }}</td>
+              <td>{{ competencia.fluxoNome }}</td>
               <td>{{ rotuloTipo(competencia) }}</td>
               <td>{{ formatarMoeda(competencia.totalBrutoLiquidado) }}</td>
               <td>{{ competencia.quantidadeContratosCalculados }}</td>
@@ -76,13 +97,35 @@
                     (onClick)="gerenciarJornada(competencia)"
                   />
                   <p-button
+                    label="Entradas"
+                    icon="pi pi-sliders-h"
+                    severity="secondary"
+                    size="small"
+                    (onClick)="gerenciarEntradas(competencia)"
+                  />
+                  <p-button
                     icon="pi pi-calculator"
-                    label="Calcular"
+                    [label]="
+                      service.motivoSimulacaoIndisponivel(competencia) ? 'Indisponível' : 'Simular'
+                    "
+                    [title]="
+                      service.motivoSimulacaoIndisponivel(competencia) ||
+                      'Simulação ilustrativa independente do cadastro do motor'
+                    "
                     size="small"
                     [loading]="calculandoId() === competencia.id"
-                    [disabled]="competencia.status !== 'EM_ABERTO' || calculandoId() !== null"
+                    [disabled]="
+                      !!service.motivoSimulacaoIndisponivel(competencia) ||
+                      (competencia.status !== 'ABERTA' && competencia.status !== 'CALCULADA') ||
+                      calculandoId() !== null
+                    "
                     (onClick)="calcularFolha(competencia)"
                   />
+                  @if (service.motivoSimulacaoIndisponivel(competencia)) {
+                    <span class="self-center text-xs text-volsung-muted">{{
+                      service.motivoSimulacaoIndisponivel(competencia)
+                    }}</span>
+                  }
                   <p-button
                     icon="pi pi-chart-bar"
                     label="Revisar"
@@ -96,7 +139,7 @@
           </ng-template>
           <ng-template #emptymessage>
             <tr>
-              <td colspan="6" class="py-12 text-center text-volsung-muted">
+              <td colspan="7" class="py-12 text-center text-volsung-muted">
                 Nenhuma competência encontrada para o ano selecionado.
               </td>
             </tr>
@@ -106,3 +149,41 @@
     }
   </section>
 }
+
+<p-dialog
+  header="Abrir competência para um fluxo"
+  [visible]="dialogo()"
+  (visibleChange)="dialogo.set($event)"
+  [modal]="true"
+  [style]="{ width: 'min(34rem, calc(100vw - 2rem))' }"
+>
+  <form class="folha-config grid gap-4" [formGroup]="form" (ngSubmit)="criar()">
+    <label>Ano<input type="number" formControlName="ano" min="1900" max="9999" required /></label
+    ><label>Mês<input type="number" formControlName="mes" min="1" max="12" required /></label>
+    <label
+      >Tipo<select formControlName="tipo">
+        <option value="ORDINARIA">Ordinária</option>
+        <option value="DECIMO_TERCEIRO">13º salário</option>
+      </select></label
+    >
+    <label
+      >Fluxo<select formControlName="fluxoNome">
+        <option value="">Selecione</option>
+        @for (fluxo of fluxos(); track fluxo.nome) {
+          <option [value]="fluxo.nome" [disabled]="!fluxo.habilitado">{{ fluxo.nome }}</option>
+        }
+      </select></label
+    >
+    @if (form.touched && form.invalid) {
+      <p class="error" role="alert">Preencha todos os campos com valores válidos.</p>
+    }
+    @if (mensagemErro()) {
+      <p class="error" role="alert">{{ mensagemErro() }}</p>
+    }
+    <div class="flex justify-end gap-3">
+      <p-button label="Cancelar" severity="secondary" (onClick)="dialogo.set(false)" /><p-button
+        type="submit"
+        label="Abrir competência"
+      />
+    </div></form
+></p-dialog>

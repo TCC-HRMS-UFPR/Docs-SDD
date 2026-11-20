@@ -47,6 +47,8 @@ export const MENU_LATERAL: SecaoMenu[] = [
   {
     titulo: 'Gestão RH',
     itens: [
+      { rotulo: 'Rubricas', rota: '/gestor-rh/rubricas', perfis: ['GESTOR_RH'] },
+      { rotulo: 'Motor da folha', rota: '/gestor-rh/motor-folha', perfis: ['GESTOR_RH'] },
       { rotulo: 'Permissões', rota: '/gestor-rh/permissoes', perfis: ['GESTOR_RH'] },
       { rotulo: 'Empresa', rota: '/gestor-rh/empresa', perfis: ['GESTOR_RH'] },
       { rotulo: 'Cargos', rota: '/gestor-rh/cargos', perfis: ['GESTOR_RH'] },

@@ -5,10 +5,12 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  effect,
   inject,
   signal,
   viewChild,
 } from '@angular/core';
+import { AssistenteContextoService } from '../../../core/assistente/assistente-contexto.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -205,6 +207,23 @@ export class FuncionariosRhComponent {
   readonly podeAlterarDadosContratuaisPrivilegiados = this.authService.hasAnyRole('GESTOR_RH');
 
   constructor() {
+    const assistente = inject(AssistenteContextoService);
+    effect(() => {
+      const carregando = this.carregandoDetalhe();
+      const contratoId = carregando ? null : (this.colaborador()?.contrato.id ?? null);
+      assistente.registrar(
+        this,
+        `contrato-oficial:${carregando ? 'carregando' : (contratoId ?? '')}`,
+        () => ({
+          origem: 'SERVIDOR',
+          contratoId,
+          variavelAlvo: null,
+          variaveis: [],
+          rubricas: [],
+        }),
+      );
+    });
+    this.destroyRef.onDestroy(() => assistente.liberar(this));
     this.destroyRef.onDestroy(() => this.descartarFoto());
     this.listar();
     this.carregarCatalogos();

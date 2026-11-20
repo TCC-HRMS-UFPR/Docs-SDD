@@ -1,6 +1,14 @@
 import { importarEventosJornada } from './jornada-importacao';
 
 describe('importarEventosJornada', () => {
+  it.each(['campo_novo', 'atrasos', '', 'constructor'])(
+    'recusa a coluna sem suporte %s',
+    (coluna) => {
+      expect(() =>
+        importarEventosJornada(`matricula;colaborador;departamento;${coluna}\nMAT;Pessoa;RH;30`),
+      ).toThrow(/coluna.*(suporte|desconhecida)/i);
+    },
+  );
   it('converte um arquivo separado por ponto e vírgula', () => {
     const resultado = importarEventosJornada(
       [
@@ -52,4 +60,16 @@ describe('importarEventosJornada', () => {
       ).toThrowError('Erro na linha 2: valor inválido para horasnormais.');
     },
   );
+  it('preserva o número físico da linha ao ignorar linhas vazias', () => {
+    expect(() =>
+      importarEventosJornada(
+        'matricula;colaborador;departamento;horas_normais\n\nMAT;Pessoa;RH;erro',
+      ),
+    ).toThrow('linha 3');
+  });
+  it('rejeita colunas diferentes que representam o mesmo campo', () => {
+    expect(() =>
+      importarEventosJornada('matricula;nome;colaborador;departamento\nMAT;Pessoa;Outra;RH'),
+    ).toThrow('colunas repetidas');
+  });
 });

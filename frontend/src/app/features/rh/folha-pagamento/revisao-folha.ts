@@ -27,8 +27,14 @@ import {
   CompetenciaFolha,
   StatusCalculo,
   StatusCompetencia,
+  ROTULOS_STATUS,
+  formatarDataHora,
+  severidadeCompetencia,
   ResumoCalculoFolha,
 } from './folha-pagamento.models';
+import { MemoriaFolhaComponent } from './memoria-folha';
+import { EventoHistoricoFolha } from './motor-folha.models';
+import { CalculoContratoFolha } from './folha-pagamento.models';
 import { FluxoFolhaComponent } from './fluxo-folha';
 import { ModoFolhaComponent } from './modo-folha';
 import { FolhaPagamentoService } from './folha-pagamento.service';
@@ -38,6 +44,7 @@ import { FolhaPagamentoService } from './folha-pagamento.service';
   standalone: true,
   imports: [
     ModoFolhaComponent,
+    MemoriaFolhaComponent,
     FluxoFolhaComponent,
     ButtonModule,
     DialogModule,
@@ -89,6 +96,9 @@ export class RevisaoFolhaComponent implements OnInit {
     );
   }
 
+  readonly memoria = signal<CalculoContratoFolha | null>(null);
+  readonly historico = signal<EventoHistoricoFolha[]>([]);
+  readonly formatarDataHora = formatarDataHora;
   readonly resumo = signal<ResumoCalculoFolha | null>(null);
   readonly carregando = signal(true);
   readonly processando = signal(false);
@@ -124,17 +134,21 @@ export class RevisaoFolhaComponent implements OnInit {
       return;
     }
     this.carregarResumo();
+    this.carregarHistorico();
   }
 
   recalcular(): void {
+    if (!this.resumo() || this.service.motivoSimulacaoIndisponivel(this.resumo()!.competencia))
+      return;
+    if (!this.podeSair()) return;
     this.executarProcessamento(
       this.service.recalcular(this.competenciaId),
-      'Folha recalculada com sucesso.',
+      'Simulação demonstrativa concluída.',
     );
   }
 
   fechar(): void {
-    if (!this.gestorRh || this.resumo()?.competencia.status !== 'EM_ABERTO') return;
+    if (!this.gestorRh || this.resumo()?.competencia.status !== 'CALCULADA') return;
     if (!this.podeSair()) return;
     this.confirmarFechamento.set(false);
     this.executarProcessamento(
@@ -145,7 +159,11 @@ export class RevisaoFolhaComponent implements OnInit {
   }
 
   abrirReabertura(): void {
-    if (!this.gestorRh || this.resumo()?.competencia.status !== 'FECHADA') return;
+    if (
+      !this.gestorRh ||
+      !['FECHADA', 'PUBLICADA'].includes(this.resumo()?.competencia.status ?? '')
+    )
+      return;
     this.justificativa.set('');
     this.limparMensagens();
     this.dialogoReabertura.set(true);
@@ -154,7 +172,7 @@ export class RevisaoFolhaComponent implements OnInit {
   reabrir(): void {
     if (
       !this.gestorRh ||
-      this.resumo()?.competencia.status !== 'FECHADA' ||
+      !['FECHADA', 'PUBLICADA'].includes(this.resumo()?.competencia.status ?? '') ||
       !this.justificativaValida()
     ) {
       return;
@@ -186,12 +204,11 @@ export class RevisaoFolhaComponent implements OnInit {
   }
 
   rotuloStatusCompetencia(status: StatusCompetencia): string {
-    return { EM_ABERTO: 'Em aberto', FECHADA: 'Fechada', PUBLICADA: 'Publicada' }[status];
+    return ROTULOS_STATUS[status];
   }
 
   severidadeCompetencia(status: StatusCompetencia): 'success' | 'warn' | 'info' {
-    return { EM_ABERTO: 'warn', FECHADA: 'info', PUBLICADA: 'success' }[status] as
-      'success' | 'warn' | 'info';
+    return severidadeCompetencia(status);
   }
 
   rotuloStatusCalculo(status: StatusCalculo): string {
@@ -207,6 +224,15 @@ export class RevisaoFolhaComponent implements OnInit {
       'success' | 'warn' | 'danger';
   }
 
+  private carregarHistorico(): void {
+    this.service
+      .listarHistorico(this.competenciaId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (h) => this.historico.set(h),
+        error: (e: Error) => this.mensagemErro.set(e.message),
+      });
+  }
   private carregarResumo(exibirCarregamento = true): void {
     if (exibirCarregamento) {
       this.carregando.set(true);
@@ -243,6 +269,7 @@ export class RevisaoFolhaComponent implements OnInit {
             this.carregarResumo(false);
           }
           this.mensagemSucesso.set(mensagem);
+          this.carregarHistorico();
         },
         error: (error: unknown) => this.mensagemErro.set(this.mensagemDoErro(error)),
       });

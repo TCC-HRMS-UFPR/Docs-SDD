@@ -1,0 +1,55 @@
+.motor-grafo .motor-canvas {
+  height: 30rem;
+  overflow: hidden;
+  background: radial-gradient(#cbd5e1 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+.motor-grafo f-flow {
+  width: 100%;
+  height: 100%;
+}
+.motor-grafo .motor-node {
+  position: relative;
+  width: 235px;
+  min-height: 98px;
+  padding: 1rem;
+  border: 1px solid #b8c4d0;
+  border-radius: 0.5rem;
+  background: white;
+}
+.motor-grafo .motor-selecionado {
+  outline: 3px solid #245c80;
+}
+.motor-grafo .motor-inativo {
+  background: #f1f5f9;
+  border-style: dashed;
+}
+.motor-grafo .motor-port {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #245c80;
+}
+.motor-grafo .motor-input {
+  left: -8px;
+}
+.motor-grafo .motor-output {
+  right: -8px;
+}
+.motor-grafo button:focus-visible {
+  outline: 2px solid #245c80;
+  outline-offset: 2px;
+}
+
+.motor-grafo .f-connection-path {
+  stroke: #6c899f;
+  stroke-width: 2;
+  fill: none;
+}
+.motor-grafo .f-connection-selection {
+  stroke: transparent;
+  stroke-width: 10;
+  fill: none;
+}

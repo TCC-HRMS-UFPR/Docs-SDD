@@ -1,0 +1,49 @@
+.assistente-botao {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1201;
+}
+.assistente-botao[aria-expanded='true'] {
+  visibility: hidden;
+}
+.assistente-conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-height: 75dvh;
+}
+.assistente-historico {
+  overflow-y: auto;
+  min-height: 8rem;
+  max-height: 34dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.assistente-mensagem {
+  border: 1px solid #cbd5e1;
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  background: #f8fafc;
+}
+.assistente-usuario {
+  background: #eff6ff;
+}
+.assistente-expressao {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0.5rem;
+  border: 1px solid #cbd5e1;
+  margin: 0.5rem 0;
+}
+@media (max-width: 480px) {
+  .assistente-botao {
+    bottom: 0.5rem;
+    right: 0.5rem;
+  }
+  .assistente-historico {
+    max-height: 30dvh;
+  }
+}

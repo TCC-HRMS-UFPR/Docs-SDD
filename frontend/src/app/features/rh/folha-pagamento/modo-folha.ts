@@ -34,7 +34,7 @@ import { FolhaPagamentoService } from './folha-pagamento.service';
             class="rounded border border-amber-800 px-4 py-2 focus-visible:outline-2"
             (click)="selecionar('API')"
           >
-            Consultar serviço
+            Ver situação da integração
           </button>
         </div>
       } @else if (service.modo() === 'DEMONSTRACAO') {
@@ -44,7 +44,11 @@ import { FolhaPagamentoService } from './folha-pagamento.service';
           Alterações e rascunhos ficam apenas nesta sessão. Use somente arquivos fictícios.
         </p>
       } @else {
-        <strong>Consulta ao serviço.</strong>
+        <strong>Integração pendente.</strong>
+        <p>
+          A API e seus contratos ainda serão definidos pela equipe de backend. Nenhuma requisição de
+          folha será enviada.
+        </p>
         <button
           type="button"
           class="ml-3 underline focus-visible:outline-2"
