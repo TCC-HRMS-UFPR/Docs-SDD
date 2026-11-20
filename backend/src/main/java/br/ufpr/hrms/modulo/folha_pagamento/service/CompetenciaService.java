@@ -9,6 +9,7 @@ import br.ufpr.hrms.modulo.folha_pagamento.model.Competencia;
 import br.ufpr.hrms.modulo.folha_pagamento.model.FluxoCalculo;
 import br.ufpr.hrms.modulo.folha_pagamento.model.Mes;
 import br.ufpr.hrms.modulo.folha_pagamento.model.StatusCompetenciaFluxoCalculo;
+import br.ufpr.hrms.modulo.folha_pagamento.model.StatusCompetencia;
 import br.ufpr.hrms.modulo.folha_pagamento.model.TipoCompetencia;
 import br.ufpr.hrms.modulo.folha_pagamento.model.Upload;
 import br.ufpr.hrms.modulo.folha_pagamento.repository.CompetenciaRepository;
@@ -77,14 +78,15 @@ public class CompetenciaService {
         if (!Boolean.TRUE.equals(fluxoSolicitado.getFlagHabilitado())) {
             throw new ConflitoFolhaPagamentoException("O fluxo " + nomeFluxo + " está desabilitado.");
         }
-        if (competenciaRepository.existsByAnoAndMesAndTipo(request.ano(), request.mes(), request.tipo())) {
+        TipoCompetencia tipo = request.tipo() == null ? TipoCompetencia.ORDINARIA : request.tipo();
+        if (competenciaRepository.existsByAnoAndMesAndTipo(request.ano(), request.mes(), tipo)) {
             throw new ConflitoFolhaPagamentoException("A competência " + request.mes() + "/" + request.ano()
-                    + " (" + request.tipo() + ") já existe.");
+                    + " (" + tipo + ") já existe.");
         }
         Competencia competencia = new Competencia();
         competencia.setAno(request.ano());
         competencia.setMes(request.mes());
-        competencia.setTipo(request.tipo());
+        competencia.setTipo(tipo);
         competencia = competenciaRepository.save(competencia);
 
         StatusCompetenciaFluxoCalculo statusSolicitado = null;
@@ -101,9 +103,8 @@ public class CompetenciaService {
 
     // Só sem uploads em nenhum fluxo; os status associados vão junto.
     @Transactional
-    public void excluir(Integer ano, Mes mes, TipoCompetencia tipo) {
-        Competencia competencia = competenciaRepository.findByAnoAndMesAndTipo(ano, mes, tipo)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Competência"));
+    public void excluir(String nomeFluxo, Integer ano, Mes mes, TipoCompetencia tipo) {
+        Competencia competencia = buscarStatus(nomeFluxo, ano, mes, tipo).getCompetencia();
         if (uploadRepository.existsByStatusCompetenciaFluxoCalculoCompetenciaId(competencia.getId())) {
             throw new ConflitoFolhaPagamentoException("Não é possível excluir uma competência com uploads.");
         }
@@ -131,6 +132,23 @@ public class CompetenciaService {
     public CompetenciaResponse despublicar(String nomeFluxo, Integer ano, Mes mes, TipoCompetencia tipo) {
         return transicionar(nomeFluxo, ano, mes, tipo,
                 StatusCompetenciaFluxoCalculo::despublicar, "DESPUBLICAR_COMPETENCIA");
+    }
+
+    // PATCH de status: a transição sai do par (atual, desejado). Voltar a ABERTA não é manual.
+    @Transactional
+    public CompetenciaResponse alterarStatus(
+            String nomeFluxo, Integer ano, Mes mes, TipoCompetencia tipo, StatusCompetencia desejado
+    ) {
+        StatusCompetencia atual = buscarStatus(nomeFluxo, ano, mes, tipo).getStatus();
+        return switch (desejado) {
+            case FECHADA -> atual == StatusCompetencia.PUBLICADA
+                    ? despublicar(nomeFluxo, ano, mes, tipo)
+                    : fechar(nomeFluxo, ano, mes, tipo);
+            case CALCULADA -> reabrir(nomeFluxo, ano, mes, tipo);
+            case PUBLICADA -> publicar(nomeFluxo, ano, mes, tipo);
+            case ABERTA -> throw new ConflitoFolhaPagamentoException(
+                    "A competência só volta a ABERTA quando o upload selecionado falha.");
+        };
     }
 
     // Escolha manual de um upload CALCULADO; totais recalculados a partir das folhas dele.

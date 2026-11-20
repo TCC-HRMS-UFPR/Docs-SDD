@@ -15,6 +15,6 @@ public record CompetenciaRequest(
         @NotNull(message = "O mês é obrigatório")
         Mes mes,
 
-        @NotNull(message = "O tipo da competência é obrigatório")
+        // Opcional: null = ORDINARIA (13º fora do escopo).
         TipoCompetencia tipo
 ) {}

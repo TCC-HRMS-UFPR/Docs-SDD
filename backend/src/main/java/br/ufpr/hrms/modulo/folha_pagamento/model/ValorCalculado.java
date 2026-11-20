@@ -45,8 +45,19 @@ public class ValorCalculado {
     @Column(nullable = false, precision = 29, scale = 10)
     private BigDecimal valor;
 
+    // Só para variáveis CONTRATUAL: a linha de onde o valor veio. Mostra qual valor cada folha usou e marca a
+    // linha como "já usada em cálculo" (editá-la passa a gerar uma nova linha, ver ConfiguracaoFolhaContratoService).
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_entrada_contratual")
+    private EntradaContratual entradaContratual;
+
     public ValorCalculado(Variavel variavel, BigDecimal valor) {
         this.variavel = variavel;
         this.valor = valor;
+    }
+
+    public ValorCalculado(Variavel variavel, BigDecimal valor, EntradaContratual entradaContratual) {
+        this(variavel, valor);
+        this.entradaContratual = entradaContratual;
     }
 }

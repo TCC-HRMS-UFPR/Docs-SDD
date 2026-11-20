@@ -18,6 +18,9 @@ import lombok.Setter;
 @Table(name = "fluxo_calculo")
 public class FluxoCalculo {
 
+    // Fluxo da folha mensal; é o das rotas /api/eu/minhas-folhas.
+    public static final String FOLHA_PAGAMENTO = "FOLHA_PAGAMENTO";
+
     // PK natural, como no diagrama; carregado pela rotina de seed (só "folha de pagamento" por ora).
     @Id
     @Column(length = 100)

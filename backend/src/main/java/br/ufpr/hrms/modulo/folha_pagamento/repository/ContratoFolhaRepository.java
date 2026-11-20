@@ -16,9 +16,9 @@ public interface ContratoFolhaRepository extends Repository<ContratoTrabalho, Lo
     @Query("""
             select contrato.matricula
             from ContratoTrabalho contrato
-            where contrato.status = :status
+            where contrato.status in :status
               and contrato.matricula is not null
             order by contrato.matricula
             """)
-    List<String> findMatriculasPorStatus(@Param("status") StatusContrato status);
+    List<String> findMatriculasPorStatus(@Param("status") Collection<StatusContrato> status);
 }

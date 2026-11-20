@@ -1,5 +1,6 @@
 package br.ufpr.hrms.modulo.folha_pagamento.model;
 
+import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -35,16 +36,11 @@ public class Upload {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // REVISAR: descomentar quando o responsável vier do token.
-    // Nome distinto de id_colaborador (dono das entradas em EntradaColaborador).
-    //@ManyToOne(fetch = FetchType.LAZY, optional = false)
-    //@JoinColumn(name = "id_colaborador_responsavel", nullable = false)
-    //private Colaborador colaboradorResponsavel;
-
-    // Identificador do usuário (sujeito do token) que enviou o upload, gravado no envio. Usado como ator
-    // da auditoria do cálculo, inclusive quando ele é retomado após um reinício (sem requisição/token).
-    @Column(nullable = false)
-    private String identificadorResponsavel;
+    // Quem enviou, resolvido do token no envio (ColaboradorAutenticadoResolver).
+    // Também é o ator da auditoria do cálculo quando ele é retomado após um reinício.
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_colaborador_responsavel", nullable = false)
+    private Colaborador colaboradorResponsavel;
 
     // OffsetDateTime: a API trafega ISO 8601 com offset (UTC-3).
     @Column(nullable = false)

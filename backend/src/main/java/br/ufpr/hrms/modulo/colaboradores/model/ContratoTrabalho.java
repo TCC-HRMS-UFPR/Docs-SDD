@@ -12,6 +12,8 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import br.ufpr.hrms.modulo.folha_pagamento.model.AssociacaoCalculoContratual;
+import br.ufpr.hrms.modulo.folha_pagamento.model.EntradaContratual;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -74,6 +76,14 @@ public class ContratoTrabalho {
     @OneToMany(mappedBy = "contrato")
     private final List<AlteracaoContratual> alteracoes = new ArrayList<>();
 
+    // Configuração da folha do contrato (ciclo de vida em ConfiguracaoFolhaContratoService). Inclui linhas
+    // excluídas logicamente; o cálculo usa só as ativas.
+    @OneToMany(mappedBy = "contrato")
+    private final List<EntradaContratual> entradasContratuais = new ArrayList<>();
+
+    @OneToMany(mappedBy = "contrato")
+    private final List<AssociacaoCalculoContratual> associacoesCalculoContratual = new ArrayList<>();
+
     public void salvarComoRascunho(
             TipoContrato tipoContrato,
             LocalDate dataAdmissao,
@@ -121,6 +131,16 @@ public class ContratoTrabalho {
         this.cargo = cargo;
         this.departamento = departamento;
         this.jornadaTrabalho = jornadaTrabalho;
+    }
+
+    public List<EntradaContratual> getEntradasContratuaisAtivas() {
+        return entradasContratuais.stream().filter(entrada -> entrada.getHoraExclusao() == null).toList();
+    }
+
+    public List<AssociacaoCalculoContratual> getAssociacoesCalculoContratualAtivas() {
+        return associacoesCalculoContratual.stream()
+                .filter(associacao -> associacao.getHoraExclusao() == null)
+                .toList();
     }
 
     public void cancelarRascunho() {

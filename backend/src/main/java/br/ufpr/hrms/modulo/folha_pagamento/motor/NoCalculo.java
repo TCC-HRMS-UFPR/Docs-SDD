@@ -3,6 +3,7 @@ package br.ufpr.hrms.modulo.folha_pagamento.motor;
 import br.ufpr.hrms.modulo.folha_pagamento.model.TipoVariavel;
 import br.ufpr.hrms.modulo.folha_pagamento.model.Variavel;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Set;
 import lombok.Getter;
 import org.springframework.expression.Expression;
@@ -11,6 +12,8 @@ import org.springframework.expression.Expression;
 // para o mesmo grafo servir a vários contratos.
 @Getter
 public class NoCalculo {
+
+    private static final int CASAS_RUBRICA = 2;
 
     private final Variavel variavel;
 
@@ -57,7 +60,13 @@ public class NoCalculo {
             // EvaluationException do SpEL ou ArithmeticException do BigDecimal (ex.: divisão por zero).
             throw new AvaliacaoExpressaoException(getNome(), excecao.getMessage(), excecao);
         }
-        contexto.definir(getNome(), paraBigDecimal(resultado));
+        BigDecimal valor = paraBigDecimal(resultado);
+        // Rubrica é valor pago/descontado: entra no contexto já em centavos, e é esse valor que os
+        // dependentes usam (ex.: a base do IRRF deduz o INSS efetivamente retido). Demais seguem com 10 casas.
+        if (variavel.ehRubrica()) {
+            valor = valor.setScale(CASAS_RUBRICA, RoundingMode.HALF_EVEN);
+        }
+        contexto.definir(getNome(), valor);
     }
 
     private BigDecimal paraBigDecimal(Object resultado) {

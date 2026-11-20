@@ -3,6 +3,7 @@ package br.ufpr.hrms.modulo.folha_pagamento.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
 import br.ufpr.hrms.modulo.colaboradores.model.Cargo;
 import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
 import br.ufpr.hrms.modulo.colaboradores.model.ContratoTrabalho;
@@ -14,10 +15,17 @@ import br.ufpr.hrms.modulo.colaboradores.model.JornadaTrabalho;
 import br.ufpr.hrms.modulo.colaboradores.model.Sexo;
 import br.ufpr.hrms.modulo.colaboradores.model.StatusContrato;
 import br.ufpr.hrms.modulo.colaboradores.model.TipoContrato;
+import br.ufpr.hrms.modulo.colaboradores.DTO.AssociacaoCalculoContratualRequest;
+import br.ufpr.hrms.modulo.colaboradores.DTO.EntradaContratualRequest;
+import br.ufpr.hrms.modulo.colaboradores.DTO.ValorEntradaContratualRequest;
+import br.ufpr.hrms.modulo.colaboradores.service.ConfiguracaoFolhaContratoService;
+import br.ufpr.hrms.modulo.folha_pagamento.model.ValorCalculado;
+import br.ufpr.hrms.modulo.folha_pagamento.repository.FolhaPagamentoRepository;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.CompetenciaRequest;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.CompetenciaResponse;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.EntradaColaboradorRequest;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.FolhaPagamentoResponse;
+import br.ufpr.hrms.modulo.folha_pagamento.DTO.MinhaCompetenciaResponse;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.UploadResponse;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.ValorCalculadoResponse;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.VariavelRequest;
@@ -41,11 +49,15 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.annotation.Transactional;
 
 // O cálculo é chamado de forma síncrona: em teste a transação não comita, então o evento AFTER_COMMIT não dispara.
@@ -74,9 +86,19 @@ class ProcessamentoFolhaServiceTest {
     private UploadRepository uploadRepository;
 
     @Autowired
+    private ConfiguracaoFolhaContratoService configuracaoFolhaContratoService;
+
+    @Autowired
+    private FolhaPagamentoRepository folhaPagamentoRepository;
+
+    @Autowired
     private EntityManager entityManager;
 
     private ContratoTrabalho contrato;
+
+    private Colaborador colaborador;
+
+    private Long idEntradaSalarioBase;
 
     private Departamento departamento;
 
@@ -91,7 +113,9 @@ class ProcessamentoFolhaServiceTest {
         fluxoCalculoRepository.saveAndFlush(fluxo);
         competenciaService.criar(FLUXO, new CompetenciaRequest(ANO, MES, TIPO));
 
-        Colaborador colaborador = estruturaColaborador();
+        colaborador = estruturaColaborador();
+        // Usuário logado = este colaborador, pela convenção de username da admissão.
+        autenticarComo(ColaboradorAutenticadoResolver.PREFIXO_USERNAME + colaborador.getId());
         contrato = contrato(colaborador, "MAT-0001", StatusContrato.ATIVO);
         contrato(colaborador, "MAT-0002", StatusContrato.ATIVO);
 
@@ -104,12 +128,14 @@ class ProcessamentoFolhaServiceTest {
         motorService.criar(FLUXO, new VariavelRequest("INSS", TipoVariavel.CALCULO, TipoRubrica.DESCONTO, false,
                 "#BRUTO * 0.1"));
 
-        EntradaContratual entradaContratual = new EntradaContratual();
-        entradaContratual.setContrato(contrato);
-        entradaContratual.setVariavel(entityManager.find(Variavel.class, salarioBase.id()));
-        entradaContratual.setValor(new BigDecimal("3000.00"));
-        entityManager.persist(entradaContratual);
+        idEntradaSalarioBase = configuracaoFolhaContratoService.adicionarEntrada("MAT-0001",
+                new EntradaContratualRequest(salarioBase.id(), new BigDecimal("3000.00"))).id();
         entityManager.flush();
+    }
+
+    @AfterEach
+    void limparAutenticacao() {
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -135,13 +161,79 @@ class ProcessamentoFolhaServiceTest {
         assertThat(depois.totalBrutoCalculado()).isEqualByComparingTo("3050.00");
         assertThat(depois.totalContratosCalculados()).isEqualTo(1);
 
-        FolhaPagamentoResponse folha = service.listarFolhas(upload.id()).getFirst();
+        FolhaPagamentoResponse folha = service.listarFolhas(FLUXO, ANO, MES, TIPO, upload.id()).getFirst();
         assertThat(folha.proventos()).extracting(ValorCalculadoResponse::variavel).containsExactly("BRUTO");
         assertThat(folha.totalDescontos()).isEqualByComparingTo("305.00");
         assertThat(folha.salarioLiquido()).isEqualByComparingTo("2745.00");
         // Entrada opcional ausente entra como 0 e é guardada junto com os demais valores não rubrica.
         assertThat(folha.valoresNaoRubrica()).extracting(ValorCalculadoResponse::variavel)
                 .containsExactlyInAnyOrder("SALARIO_BASE", "HORAS_EXTRAS", "FALTAS");
+
+        // Só o valor CONTRATUAL aponta para a linha de EntradaContratual de onde veio.
+        List<ValorCalculado> valores = folhaPagamentoRepository.findAllComValoresByUploadId(upload.id())
+                .getFirst().getValoresCalculados();
+        assertThat(valores).filteredOn(valor -> valor.getVariavel().getNome().equals("SALARIO_BASE"))
+                .singleElement()
+                .satisfies(valor -> assertThat(valor.getEntradaContratual().getId()).isEqualTo(idEntradaSalarioBase));
+        assertThat(valores).filteredOn(valor -> !valor.getVariavel().getNome().equals("SALARIO_BASE"))
+                .allSatisfy(valor -> assertThat(valor.getEntradaContratual()).isNull());
+    }
+
+    @Test
+    void readsRemuneracaoFromTheContractAndPaysContractsOnVacationOrLeave() {
+        motorService.criar(FLUXO, new VariavelRequest(Variavel.NOME_REMUNERACAO, TipoVariavel.CONTRATUAL,
+                null, false, null));
+        motorService.criar(FLUXO, new VariavelRequest("SALARIO", TipoVariavel.CALCULO, TipoRubrica.PROVENTO,
+                false, "#REMUNERACAO * 1"));
+        ContratoTrabalho emFerias = contrato(colaborador, "MAT-0003", StatusContrato.FERIAS);
+        emFerias.setRemuneracaoAtual(new BigDecimal("4200.00"));
+        contrato(colaborador, "MAT-0004", StatusContrato.AFASTADO);
+        contrato(colaborador, "MAT-0005", StatusContrato.EM_ADMISSAO);
+        entityManager.flush();
+
+        UploadResponse emAdmissao = registrar(item("MAT-0005", Map.of("HORAS_EXTRAS", BigDecimal.ZERO)));
+        assertThat(emAdmissao.status()).isEqualTo(StatusUpload.FALHO);
+        assertThat(emAdmissao.mensagemFalha()).contains("MAT-0005", "EM_ADMISSAO");
+
+        UploadResponse upload = registrar(item("MAT-0003", Map.of("HORAS_EXTRAS", BigDecimal.ZERO)));
+        // Férias e afastamento contam como contratos que deveriam estar no upload; em admissão, não.
+        assertThat(upload.contratosAusentes()).containsExactly("MAT-0001", "MAT-0002", "MAT-0004");
+
+        service.calcularUpload(upload.id());
+        entityManager.flush();
+        entityManager.clear();
+
+        FolhaPagamentoResponse folha = service.listarFolhas(FLUXO, ANO, MES, TIPO, upload.id()).getFirst();
+        assertThat(folha.proventos()).singleElement()
+                .satisfies(valor -> {
+                    assertThat(valor.variavel()).isEqualTo("SALARIO");
+                    assertThat(valor.valor()).isEqualByComparingTo("4200.00");
+                });
+        // Sem EntradaContratual: o valor veio do contrato, então não há linha de origem.
+        assertThat(folhaPagamentoRepository.findAllComValoresByUploadId(upload.id()).getFirst().getValoresCalculados())
+                .filteredOn(valor -> valor.getVariavel().ehRemuneracao())
+                .singleElement()
+                .satisfies(valor -> assertThat(valor.getEntradaContratual()).isNull());
+    }
+
+    @Test
+    void editingAContractualValueAlreadyUsedInAPayrollCreatesANewRow() {
+        UploadResponse upload = registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", new BigDecimal("5"))));
+        service.calcularUpload(upload.id());
+        entityManager.flush();
+
+        Long idNova = configuracaoFolhaContratoService.alterarValorEntrada("MAT-0001", idEntradaSalarioBase,
+                new ValorEntradaContratualRequest(new BigDecimal("3200.00"))).id();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(idNova).isNotEqualTo(idEntradaSalarioBase);
+        assertThat(entityManager.find(EntradaContratual.class, idEntradaSalarioBase).getHoraExclusao()).isNotNull();
+        // A folha já calculada continua apontando para a linha antiga, com o valor antigo.
+        assertThat(service.listarFolhas(FLUXO, ANO, MES, TIPO, upload.id()).getFirst().valoresNaoRubrica())
+                .filteredOn(valor -> valor.variavel().equals("SALARIO_BASE"))
+                .singleElement()
+                .satisfies(valor -> assertThat(valor.valor()).isEqualByComparingTo("3000.00"));
     }
 
     @Test
@@ -157,19 +249,33 @@ class ProcessamentoFolhaServiceTest {
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(service.listarFolhas(primeiro.id()).getFirst().descontos())
+        assertThat(service.listarFolhas(FLUXO, ANO, MES, TIPO, primeiro.id()).getFirst().descontos())
                 .extracting(ValorCalculadoResponse::variavel).containsExactly("INSS");
-        assertThat(service.listarFolhas(segundo.id()).getFirst().descontos()).isEmpty();
+        assertThat(service.listarFolhas(FLUXO, ANO, MES, TIPO, segundo.id()).getFirst().descontos()).isEmpty();
     }
 
     @Test
-    @WithMockUser(username = "rh.maria")
-    void recordsTheUploaderFromTheAuthenticatedUser() {
+    void recordsTheLoggedInColaboradorAsTheUploader() {
         UploadResponse upload = registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE)));
 
-        assertThat(upload.responsavel()).isEqualTo("rh.maria");
-        assertThat(uploadRepository.findById(upload.id()).orElseThrow().getIdentificadorResponsavel())
-                .isEqualTo("rh.maria");
+        assertThat(upload.idColaboradorResponsavel()).isEqualTo(colaborador.getId());
+        assertThat(upload.nomeResponsavel()).isEqualTo("Maria de Souza");
+    }
+
+    @Test
+    void refusesUploadsFromUsersThatAreNotColaboradores() {
+        long antes = uploadRepository.count();
+        autenticarComo("admin.rh");
+
+        assertThatThrownBy(() -> registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE))))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(uploadRepository.count()).isEqualTo(antes);
+    }
+
+    private static void autenticarComo(String username) {
+        SecurityContext contexto = SecurityContextHolder.createEmptyContext();
+        contexto.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(username, null, List.of()));
+        SecurityContextHolder.setContext(contexto);
     }
 
     @Test
@@ -194,6 +300,20 @@ class ProcessamentoFolhaServiceTest {
                 .isInstanceOf(RegraFolhaPagamentoException.class)
                 .hasMessageContaining("NAO_EXISTE");
         assertThat(uploadRepository.count()).isEqualTo(antes);
+    }
+
+    @Test
+    void rejectsNegativeValuesAndValuesWithMoreThanTwoDecimalPlaces() {
+        long antes = uploadRepository.count();
+
+        assertThatThrownBy(() -> registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", new BigDecimal("-1")))))
+                .isInstanceOf(RegraFolhaPagamentoException.class);
+        assertThatThrownBy(() -> registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", new BigDecimal("1.005")))))
+                .isInstanceOf(RegraFolhaPagamentoException.class);
+        // Zeros à direita não contam como casas extras.
+        assertThat(registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", new BigDecimal("1.500")))).status())
+                .isEqualTo(StatusUpload.CALCULANDO);
+        assertThat(uploadRepository.count()).isEqualTo(antes + 1);
     }
 
     @Test
@@ -225,6 +345,203 @@ class ProcessamentoFolhaServiceTest {
         assertThat(competenciaService.publicar(FLUXO, ANO, MES, TIPO).status()).isEqualTo(StatusCompetencia.PUBLICADA);
         assertThatThrownBy(() -> competenciaService.reabrir(FLUXO, ANO, MES, TIPO))
                 .isInstanceOf(ConflitoFolhaPagamentoException.class);
+    }
+
+    @Test
+    void colaboradorSeesOnlyTheSelectedUploadOfPublishedCompetencias() {
+        UploadResponse upload = registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", new BigDecimal("5"))));
+        service.calcularUpload(upload.id());
+        entityManager.flush();
+
+        // CALCULADA ainda não é visível para o colaborador.
+        assertThat(service.listarMinhasCompetencias()).isEmpty();
+        assertThatThrownBy(() -> service.buscarMinhasFolhas(ANO, MES))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+
+        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA);
+        assertThat(competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.PUBLICADA).status())
+                .isEqualTo(StatusCompetencia.PUBLICADA);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(service.listarMinhasCompetencias()).containsExactly(new MinhaCompetenciaResponse(ANO, MES));
+        assertThat(service.buscarMinhasFolhas(ANO, MES)).singleElement()
+                .satisfies(folha -> assertThat(folha.salarioLiquido()).isEqualByComparingTo("2745.00"));
+
+        // Outro colaborador não vê folhas que não são dele.
+        Colaborador outro = new Colaborador(
+                "João da Silva", "52998224725", LocalDate.of(1990, 3, 10), Sexo.MASCULINO, EstadoCivil.CASADO,
+                "01001000", "Praça da Sé", "200", null, "Sé", "São Paulo", "SP");
+        entityManager.persist(outro);
+        autenticarComo(ColaboradorAutenticadoResolver.PREFIXO_USERNAME + outro.getId());
+        assertThat(service.listarMinhasCompetencias()).isEmpty();
+
+        // PUBLICADA -> FECHADA é despublicar; voltar a ABERTA à mão é recusado.
+        assertThat(competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA).status())
+                .isEqualTo(StatusCompetencia.FECHADA);
+        assertThatThrownBy(() -> competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.ABERTA))
+                .isInstanceOf(ConflitoFolhaPagamentoException.class);
+    }
+
+    @Test
+    void uploadReadsAreScopedToTheCompetenciaInThePath() {
+        UploadResponse upload = registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", new BigDecimal("5"))));
+        service.calcularUpload(upload.id());
+        competenciaService.criar(FLUXO, new CompetenciaRequest(ANO, Mes.NOVEMBRO, null));
+        entityManager.flush();
+
+        assertThat(service.buscarUpload(FLUXO, ANO, MES, TIPO, upload.id()).upload().id()).isEqualTo(upload.id());
+        assertThat(service.buscarFolha(FLUXO, ANO, MES, TIPO, upload.id(), "MAT-0001").matricula())
+                .isEqualTo("MAT-0001");
+        assertThatThrownBy(() -> service.buscarFolha(FLUXO, ANO, MES, TIPO, upload.id(), "MAT-0002"))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        assertThatThrownBy(() -> service.listarFolhas(FLUXO, ANO, Mes.NOVEMBRO, TIPO, upload.id()))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+
+        // Competência com upload não pode ser excluída; fluxo inexistente é 404.
+        assertThatThrownBy(() -> competenciaService.excluir(FLUXO, ANO, MES, TIPO))
+                .isInstanceOf(ConflitoFolhaPagamentoException.class);
+        assertThatThrownBy(() -> competenciaService.excluir("NAO_EXISTE", ANO, Mes.NOVEMBRO, TIPO))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+        competenciaService.excluir(FLUXO, ANO, Mes.NOVEMBRO, TIPO);
+    }
+
+    @Test
+    void contractualCalculationsRunOnlyForContractsWhereTheyAreEnabled() {
+        VariavelResponse insalubridade = motorService.criar(FLUXO, new VariavelRequest("INSALUBRIDADE",
+                TipoVariavel.CALCULO_CONTRATUAL, TipoRubrica.PROVENTO, false, "1518 * 0.2"));
+        configuracaoFolhaContratoService.adicionarAssociacao("MAT-0001",
+                new AssociacaoCalculoContratualRequest(insalubridade.id()));
+        UploadResponse upload = registrar(
+                item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ZERO)),
+                item("MAT-0002", Map.of("HORAS_EXTRAS", BigDecimal.ZERO)));
+        service.calcularUpload(upload.id());
+        entityManager.flush();
+        entityManager.clear();
+
+        Map<String, FolhaPagamentoResponse> folhas = service.listarFolhas(FLUXO, ANO, MES, TIPO, upload.id()).stream()
+                .collect(java.util.stream.Collectors.toMap(FolhaPagamentoResponse::matricula, folha -> folha));
+        assertThat(folhas.get("MAT-0001").proventos())
+                .filteredOn(valor -> valor.variavel().equals("INSALUBRIDADE"))
+                .singleElement()
+                .satisfies(valor -> assertThat(valor.valor()).isEqualByComparingTo("303.60"));
+        assertThat(folhas.get("MAT-0002").proventos()).extracting(ValorCalculadoResponse::variavel)
+                .doesNotContain("INSALUBRIDADE");
+    }
+
+    @Test
+    void savesAsFailedAnUploadThatSendsAValueForANonInputVariable() {
+        UploadResponse upload = registrar(item("MAT-0001",
+                Map.of("HORAS_EXTRAS", BigDecimal.ONE, "SALARIO_BASE", new BigDecimal("9999.00"))));
+
+        assertThat(upload.status()).isEqualTo(StatusUpload.FALHO);
+        assertThat(upload.mensagemFalha()).contains("Só variáveis ENTRADA", "SALARIO_BASE");
+    }
+
+    @Test
+    void rejectsARepeatedMatriculaWithoutSavingTheUpload() {
+        long antes = uploadRepository.count();
+
+        assertThatThrownBy(() -> registrar(
+                item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE)),
+                item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.TEN))))
+                .isInstanceOf(RegraFolhaPagamentoException.class)
+                .hasMessageContaining("repetidas");
+        assertThat(uploadRepository.count()).isEqualTo(antes);
+    }
+
+    @Test
+    void aDisabledFlowRefusesNewCompetenciasAndUploads() {
+        fluxoCalculoRepository.findById(FLUXO).orElseThrow().setFlagHabilitado(false);
+        entityManager.flush();
+
+        assertThatThrownBy(() -> registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE))))
+                .isInstanceOf(ConflitoFolhaPagamentoException.class)
+                .hasMessageContaining("desabilitado");
+        assertThatThrownBy(() -> competenciaService.criar(FLUXO, new CompetenciaRequest(ANO, Mes.NOVEMBRO, null)))
+                .isInstanceOf(ConflitoFolhaPagamentoException.class);
+    }
+
+    @Test
+    void manualSelectionRefusesFailedUploadsUploadsOfOtherCompetenciasAndRunningCalculations() {
+        UploadResponse falho = registrar(item("MAT-0001", Map.of("FALTAS", BigDecimal.ONE)));
+        assertThat(falho.status()).isEqualTo(StatusUpload.FALHO);
+        assertThatThrownBy(() -> competenciaService.selecionarUpload(FLUXO, ANO, MES, TIPO, falho.id()))
+                .isInstanceOf(ConflitoFolhaPagamentoException.class);
+
+        competenciaService.criar(FLUXO, new CompetenciaRequest(ANO, Mes.NOVEMBRO, null));
+        UploadResponse outroMes = service.registrarUpload(FLUXO, ANO, Mes.NOVEMBRO, TIPO,
+                List.of(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE))));
+        service.calcularUpload(outroMes.id());
+        assertThatThrownBy(() -> competenciaService.selecionarUpload(FLUXO, ANO, MES, TIPO, outroMes.id()))
+                .isInstanceOf(ConflitoFolhaPagamentoException.class);
+
+        UploadResponse calculado = registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE)));
+        service.calcularUpload(calculado.id());
+        registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.TEN)));
+        assertThatThrownBy(() -> competenciaService.selecionarUpload(FLUXO, ANO, MES, TIPO, calculado.id()))
+                .isInstanceOf(ConflitoFolhaPagamentoException.class)
+                .hasMessageContaining("em cálculo");
+    }
+
+    @Test
+    void reopeningAClosedCompetenciaAcceptsUploadsAgain() {
+        UploadResponse upload = registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE)));
+        service.calcularUpload(upload.id());
+        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA);
+        assertThatThrownBy(() -> registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE))))
+                .isInstanceOf(ConflitoFolhaPagamentoException.class);
+
+        assertThat(competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.CALCULADA).status())
+                .isEqualTo(StatusCompetencia.CALCULADA);
+        assertThat(registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE))).status())
+                .isEqualTo(StatusUpload.CALCULANDO);
+    }
+
+    @Test
+    void creatingACompetenciaOpensItInEveryEnabledFlowAndDeletingRemovesThemAll() {
+        FluxoCalculo plr = new FluxoCalculo();
+        plr.setNome("PLR");
+        fluxoCalculoRepository.save(plr);
+        FluxoCalculo desabilitado = new FluxoCalculo();
+        desabilitado.setNome("ADIANTAMENTO");
+        desabilitado.setFlagHabilitado(false);
+        fluxoCalculoRepository.save(desabilitado);
+        entityManager.flush();
+
+        competenciaService.criar(FLUXO, new CompetenciaRequest(ANO, Mes.NOVEMBRO, null));
+        assertThat(competenciaService.buscar("PLR", ANO, Mes.NOVEMBRO, TIPO).status())
+                .isEqualTo(StatusCompetencia.ABERTA);
+        assertThatThrownBy(() -> competenciaService.buscar("ADIANTAMENTO", ANO, Mes.NOVEMBRO, TIPO))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+
+        competenciaService.excluir("PLR", ANO, Mes.NOVEMBRO, TIPO);
+        assertThatThrownBy(() -> competenciaService.buscar(FLUXO, ANO, Mes.NOVEMBRO, TIPO))
+                .isInstanceOf(RecursoNaoEncontradoException.class);
+    }
+
+    @Test
+    void aVariableInUseCannotChangeTypeWithinItsGroup() {
+        Long idSalarioBase = motorService.listar(FLUXO, TipoVariavel.CONTRATUAL).getFirst().id();
+
+        assertThatThrownBy(() -> motorService.atualizar(FLUXO, idSalarioBase,
+                new VariavelRequest("SALARIO_BASE", TipoVariavel.ENTRADA, null, false, null)))
+                .isInstanceOf(ConflitoFolhaPagamentoException.class);
+    }
+
+    @Test
+    void aColaboradorWithTwoContractsSeesOnePayslipPerContract() {
+        UploadResponse upload = registrar(
+                item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE)),
+                item("MAT-0002", Map.of("HORAS_EXTRAS", BigDecimal.ONE)));
+        service.calcularUpload(upload.id());
+        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA);
+        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.PUBLICADA);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(service.buscarMinhasFolhas(ANO, MES)).extracting(FolhaPagamentoResponse::matricula)
+                .containsExactly("MAT-0001", "MAT-0002");
     }
 
     private UploadResponse registrar(EntradaColaboradorRequest... itens) {

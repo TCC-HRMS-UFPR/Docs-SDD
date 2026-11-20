@@ -2,20 +2,24 @@ package br.ufpr.hrms.modulo.folha_pagamento.service;
 
 import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
 import br.ufpr.hrms.modulo.auditoria.service.AuditoriaService;
+import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
 import br.ufpr.hrms.modulo.colaboradores.model.ContratoTrabalho;
 import br.ufpr.hrms.modulo.colaboradores.model.StatusContrato;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.EntradaColaboradorRequest;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.EntradaColaboradorResponse;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.FolhaPagamentoResponse;
+import br.ufpr.hrms.modulo.folha_pagamento.DTO.MinhaCompetenciaResponse;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.UploadDetalheResponse;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.UploadResponse;
 import br.ufpr.hrms.modulo.folha_pagamento.exception.ConflitoFolhaPagamentoException;
 import br.ufpr.hrms.modulo.folha_pagamento.exception.RegraFolhaPagamentoException;
 import br.ufpr.hrms.modulo.folha_pagamento.model.Entrada;
 import br.ufpr.hrms.modulo.folha_pagamento.model.EntradaColaborador;
+import br.ufpr.hrms.modulo.folha_pagamento.model.EntradaContratual;
 import br.ufpr.hrms.modulo.folha_pagamento.model.FluxoCalculo;
 import br.ufpr.hrms.modulo.folha_pagamento.model.FolhaPagamento;
 import br.ufpr.hrms.modulo.folha_pagamento.model.Mes;
+import br.ufpr.hrms.modulo.folha_pagamento.model.StatusCompetencia;
 import br.ufpr.hrms.modulo.folha_pagamento.model.StatusCompetenciaFluxoCalculo;
 import br.ufpr.hrms.modulo.folha_pagamento.model.StatusUpload;
 import br.ufpr.hrms.modulo.folha_pagamento.model.TipoCompetencia;
@@ -27,10 +31,8 @@ import br.ufpr.hrms.modulo.folha_pagamento.motor.EntradasCalculo;
 import br.ufpr.hrms.modulo.folha_pagamento.motor.GrafoCalculo;
 import br.ufpr.hrms.modulo.folha_pagamento.motor.NoCalculo;
 import br.ufpr.hrms.modulo.folha_pagamento.motor.ResultadoCalculo;
-import br.ufpr.hrms.modulo.folha_pagamento.repository.AssociacaoCalculoContratualRepository;
 import br.ufpr.hrms.modulo.folha_pagamento.repository.ContratoFolhaRepository;
 import br.ufpr.hrms.modulo.folha_pagamento.repository.EntradaColaboradorRepository;
-import br.ufpr.hrms.modulo.folha_pagamento.repository.EntradaContratualRepository;
 import br.ufpr.hrms.modulo.folha_pagamento.repository.FluxoCalculoRepository;
 import br.ufpr.hrms.modulo.folha_pagamento.repository.FolhaPagamentoRepository;
 import br.ufpr.hrms.modulo.folha_pagamento.repository.UploadRepository;
@@ -64,12 +66,11 @@ public class ProcessamentoFolhaService {
     private final VariavelRepository variavelRepository;
     private final UploadRepository uploadRepository;
     private final EntradaColaboradorRepository entradaColaboradorRepository;
-    private final EntradaContratualRepository entradaContratualRepository;
-    private final AssociacaoCalculoContratualRepository associacaoRepository;
     private final FolhaPagamentoRepository folhaPagamentoRepository;
     private final ContratoFolhaRepository contratoFolhaRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final AuditoriaService auditoriaService;
+    private final ColaboradorAutenticadoResolver colaboradorAutenticadoResolver;
 
     public ProcessamentoFolhaService(
             CompetenciaService competenciaService,
@@ -78,12 +79,11 @@ public class ProcessamentoFolhaService {
             VariavelRepository variavelRepository,
             UploadRepository uploadRepository,
             EntradaColaboradorRepository entradaColaboradorRepository,
-            EntradaContratualRepository entradaContratualRepository,
-            AssociacaoCalculoContratualRepository associacaoRepository,
             FolhaPagamentoRepository folhaPagamentoRepository,
             ContratoFolhaRepository contratoFolhaRepository,
             ApplicationEventPublisher eventPublisher,
-            AuditoriaService auditoriaService
+            AuditoriaService auditoriaService,
+            ColaboradorAutenticadoResolver colaboradorAutenticadoResolver
     ) {
         this.competenciaService = competenciaService;
         this.motorService = motorService;
@@ -91,12 +91,11 @@ public class ProcessamentoFolhaService {
         this.variavelRepository = variavelRepository;
         this.uploadRepository = uploadRepository;
         this.entradaColaboradorRepository = entradaColaboradorRepository;
-        this.entradaContratualRepository = entradaContratualRepository;
-        this.associacaoRepository = associacaoRepository;
         this.folhaPagamentoRepository = folhaPagamentoRepository;
         this.contratoFolhaRepository = contratoFolhaRepository;
         this.eventPublisher = eventPublisher;
         this.auditoriaService = auditoriaService;
+        this.colaboradorAutenticadoResolver = colaboradorAutenticadoResolver;
     }
 
     // Três níveis de erro:
@@ -108,6 +107,8 @@ public class ProcessamentoFolhaService {
     public UploadResponse registrarUpload(
             String nomeFluxo, Integer ano, Mes mes, TipoCompetencia tipo, List<EntradaColaboradorRequest> itens
     ) {
+        // Primeiro: quem não é colaborador não envia upload (403).
+        Colaborador colaboradorAutenticado = colaboradorAutenticadoResolver.colaboradorAutenticado();
         FluxoCalculo fluxo = fluxoCalculoRepository.findById(nomeFluxo)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Fluxo de cálculo"));
         if (!Boolean.TRUE.equals(fluxo.getFlagHabilitado())) {
@@ -125,12 +126,13 @@ public class ProcessamentoFolhaService {
             throw new RegraFolhaPagamentoException("O upload não tem colaboradores.");
         }
 
+        validarFormatoValores(itens);
         Map<String, ContratoTrabalho> contratos = resolverContratos(itens);
         Map<String, Variavel> variaveis = resolverVariaveis(nomeFluxo, itens);
 
         Upload upload = new Upload();
         upload.setHorario(OffsetDateTime.now(FUSO));
-        upload.setIdentificadorResponsavel(auditoriaService.identificadorAtorAtual());
+        upload.setColaboradorResponsavel(colaboradorAutenticado);
         upload.setStatusCompetenciaFluxoCalculo(status);
         for (EntradaColaboradorRequest item : itens) {
             EntradaColaborador entradaColaborador = new EntradaColaborador();
@@ -151,7 +153,7 @@ public class ProcessamentoFolhaService {
 
         List<String> problemas = validarConteudo(nomeFluxo, itens, contratos, variaveis);
         if (problemas.isEmpty()) {
-            eventPublisher.publishEvent(new UploadRegistradoEvent(upload.getId(), upload.getIdentificadorResponsavel()));
+            eventPublisher.publishEvent(new UploadRegistradoEvent(upload.getId()));
         } else {
             upload.falhar(String.join(" ", problemas));
             competenciaService.registrarFalha(upload);
@@ -177,10 +179,19 @@ public class ProcessamentoFolhaService {
                 .collect(Collectors.toSet());
 
         for (EntradaColaborador entradaColaborador : entradaColaboradorRepository.findAllComEntradasByUploadId(idUpload)) {
-            ResultadoCalculo resultado = grafo.calcular(entradasDoContrato(entradaColaborador, entradasOpcionais));
+            ContratoTrabalho contrato = entradaColaborador.getContrato();
+            // Configuração lida do próprio contrato; por nome para casar com os nós do grafo.
+            Map<String, EntradaContratual> contratuais = new HashMap<>();
+            contrato.getEntradasContratuaisAtivas()
+                    .forEach(entrada -> contratuais.put(entrada.getVariavel().getNome(), entrada));
+
+            ResultadoCalculo resultado = grafo.calcular(
+                    entradasDoContrato(entradaColaborador, contrato, contratuais, entradasOpcionais));
             FolhaPagamento folha = new FolhaPagamento(entradaColaborador);
-            resultado.valores().forEach((variavel, valor) ->
-                    folha.adicionarValorCalculado(new ValorCalculado(variavel, valor)));
+            // CONTRATUAL guarda a linha de onde o valor veio; nas demais o vínculo fica nulo.
+            resultado.valores().forEach((variavel, valor) -> folha.adicionarValorCalculado(new ValorCalculado(
+                    variavel, valor,
+                    variavel.getTipo() == TipoVariavel.CONTRATUAL ? contratuais.get(variavel.getNome()) : null)));
             folhaPagamentoRepository.save(folha);
         }
         upload.concluirCalculo();
@@ -210,9 +221,10 @@ public class ProcessamentoFolhaService {
     }
 
     @Transactional(readOnly = true)
-    public UploadDetalheResponse buscarUpload(Long idUpload) {
-        Upload upload = uploadRepository.findById(idUpload)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Upload"));
+    public UploadDetalheResponse buscarUpload(
+            String nomeFluxo, Integer ano, Mes mes, TipoCompetencia tipo, Long idUpload
+    ) {
+        Upload upload = uploadDaCompetencia(nomeFluxo, ano, mes, tipo, idUpload);
         List<EntradaColaboradorResponse> entradas = entradaColaboradorRepository
                 .findAllComEntradasByUploadId(idUpload).stream()
                 .map(EntradaColaboradorResponse::de)
@@ -222,14 +234,81 @@ public class ProcessamentoFolhaService {
     }
 
     @Transactional(readOnly = true)
-    public List<FolhaPagamentoResponse> listarFolhas(Long idUpload) {
-        if (!uploadRepository.existsById(idUpload)) {
-            throw new RecursoNaoEncontradoException("Upload");
+    public List<FolhaPagamentoResponse> listarFolhas(
+            String nomeFluxo, Integer ano, Mes mes, TipoCompetencia tipo, Long idUpload
+    ) {
+        uploadDaCompetencia(nomeFluxo, ano, mes, tipo, idUpload);
+        return paraResposta(folhaPagamentoRepository.findAllComValoresByUploadId(idUpload));
+    }
+
+    @Transactional(readOnly = true)
+    public FolhaPagamentoResponse buscarFolha(
+            String nomeFluxo, Integer ano, Mes mes, TipoCompetencia tipo, Long idUpload, String matricula
+    ) {
+        return listarFolhas(nomeFluxo, ano, mes, tipo, idUpload).stream()
+                .filter(folha -> folha.matricula().equals(matricula))
+                .findFirst()
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Folha da matrícula " + matricula));
+    }
+
+    // --- Folhas do próprio usuário: só do upload selecionado de competência PUBLICADA ---
+
+    @Transactional(readOnly = true)
+    public List<MinhaCompetenciaResponse> listarMinhasCompetencias() {
+        Colaborador colaborador = colaboradorAutenticadoResolver.colaboradorAutenticado();
+        return folhaPagamentoRepository.findCompetenciasPublicadas(
+                        FluxoCalculo.FOLHA_PAGAMENTO, StatusCompetencia.PUBLICADA, colaborador.getId()).stream()
+                .map(competencia -> new MinhaCompetenciaResponse(competencia.getAno(), competencia.getMes()))
+                .sorted(Comparator.comparing(MinhaCompetenciaResponse::ano)
+                        .thenComparing(MinhaCompetenciaResponse::mes).reversed())
+                .toList();
+    }
+
+    // Um item por contrato do colaborador; 404 se a competência não está publicada para ele.
+    @Transactional(readOnly = true)
+    public List<FolhaPagamentoResponse> buscarMinhasFolhas(Integer ano, Mes mes) {
+        Colaborador colaborador = colaboradorAutenticadoResolver.colaboradorAutenticado();
+        List<FolhaPagamento> folhas = folhaPagamentoRepository.findAllPublicadasDoColaborador(
+                FluxoCalculo.FOLHA_PAGAMENTO, StatusCompetencia.PUBLICADA, ano, mes, TipoCompetencia.ORDINARIA,
+                colaborador.getId());
+        if (folhas.isEmpty()) {
+            throw new RecursoNaoEncontradoException("Folha publicada da competência");
         }
-        return folhaPagamentoRepository.findAllComValoresByUploadId(idUpload).stream()
+        return paraResposta(folhas);
+    }
+
+    // O upload precisa ser da competência e do fluxo do caminho; senão, 404.
+    private Upload uploadDaCompetencia(
+            String nomeFluxo, Integer ano, Mes mes, TipoCompetencia tipo, Long idUpload
+    ) {
+        StatusCompetenciaFluxoCalculo status = competenciaService.buscarStatus(nomeFluxo, ano, mes, tipo);
+        return uploadRepository.findById(idUpload)
+                .filter(upload -> upload.getStatusCompetenciaFluxoCalculo().getId().equals(status.getId()))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Upload"));
+    }
+
+    private static List<FolhaPagamentoResponse> paraResposta(List<FolhaPagamento> folhas) {
+        return folhas.stream()
                 .map(FolhaPagamentoResponse::de)
                 .sorted(Comparator.comparing(FolhaPagamentoResponse::matricula))
                 .toList();
+    }
+
+    // Repete a validação do DTO para chamadas fora do controller: valor não negativo e com até 2 casas
+    // (a coluna guarda 2 casas; mais que isso seria arredondado em silêncio).
+    private void validarFormatoValores(List<EntradaColaboradorRequest> itens) {
+        List<String> invalidos = new ArrayList<>();
+        for (EntradaColaboradorRequest item : itens) {
+            item.entradas().forEach((nome, valor) -> {
+                if (valor == null || valor.signum() < 0 || valor.stripTrailingZeros().scale() > 2) {
+                    invalidos.add(item.matricula() + "/" + nome);
+                }
+            });
+        }
+        if (!invalidos.isEmpty()) {
+            throw new RegraFolhaPagamentoException("Valores ausentes, negativos ou com mais de 2 casas decimais: "
+                    + String.join(", ", invalidos) + ".");
+        }
     }
 
     private Map<String, ContratoTrabalho> resolverContratos(List<EntradaColaboradorRequest> itens) {
@@ -283,8 +362,9 @@ public class ProcessamentoFolhaService {
         Set<String> naoEntrada = new java.util.TreeSet<>();
         for (EntradaColaboradorRequest item : itens) {
             ContratoTrabalho contrato = contratos.get(item.matricula());
-            if (contrato.getStatus() != StatusContrato.ATIVO) {
-                problemas.add("O contrato " + item.matricula() + " não está ativo.");
+            if (!StatusContrato.COM_FOLHA.contains(contrato.getStatus())) {
+                problemas.add("O contrato " + item.matricula() + " não recebe folha (situação "
+                        + contrato.getStatus() + ").");
             }
             item.entradas().keySet().stream()
                     .filter(nome -> variaveis.get(nome).getTipo() != TipoVariavel.ENTRADA)
@@ -305,25 +385,30 @@ public class ProcessamentoFolhaService {
     }
 
     private List<String> contratosAtivosAusentes(Set<String> matriculasNoUpload) {
-        return contratoFolhaRepository.findMatriculasPorStatus(StatusContrato.ATIVO).stream()
+        return contratoFolhaRepository.findMatriculasPorStatus(StatusContrato.COM_FOLHA).stream()
                 .filter(matricula -> !matriculasNoUpload.contains(matricula))
                 .toList();
     }
 
-    private EntradasCalculo entradasDoContrato(EntradaColaborador entradaColaborador, Set<String> entradasOpcionais) {
+    private EntradasCalculo entradasDoContrato(
+            EntradaColaborador entradaColaborador,
+            ContratoTrabalho contrato,
+            Map<String, EntradaContratual> contratuais,
+            Set<String> entradasOpcionais
+    ) {
         Map<String, BigDecimal> entradas = new HashMap<>();
         // Entrada opcional ausente vale 0; obrigatória ausente já foi barrada no upload.
         entradasOpcionais.forEach(nome -> entradas.put(nome, BigDecimal.ZERO));
         entradaColaborador.getEntradas()
                 .forEach(entrada -> entradas.put(entrada.getVariavel().getNome(), entrada.getValor()));
 
-        Long idContrato = entradaColaborador.getContrato().getId();
-        Map<String, BigDecimal> contratuais = new HashMap<>();
-        entradaContratualRepository.findAllByContratoIdAndHoraExclusaoIsNull(idContrato)
-                .forEach(entrada -> contratuais.put(entrada.getVariavel().getNome(), entrada.getValor()));
-        Set<String> habilitados = associacaoRepository.findAllByContratoIdAndHoraExclusaoIsNull(idContrato).stream()
+        Map<String, BigDecimal> valoresContratuais = new HashMap<>();
+        contratuais.forEach((nome, entrada) -> valoresContratuais.put(nome, entrada.getValor()));
+        // Só é usada se o fluxo tiver a variável REMUNERACAO; nunca falta (coluna obrigatória).
+        valoresContratuais.put(Variavel.NOME_REMUNERACAO, contrato.getRemuneracaoAtual());
+        Set<String> habilitados = contrato.getAssociacoesCalculoContratualAtivas().stream()
                 .map(associacao -> associacao.getCalculo().getNome())
                 .collect(Collectors.toSet());
-        return new EntradasCalculo(entradas, contratuais, habilitados);
+        return new EntradasCalculo(entradas, valoresContratuais, habilitados);
     }
 }

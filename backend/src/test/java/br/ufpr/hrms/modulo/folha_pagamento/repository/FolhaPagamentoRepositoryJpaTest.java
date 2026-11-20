@@ -98,11 +98,10 @@ class FolhaPagamentoRepositoryJpaTest {
     }
 
     @Test
-    void allowsOrdinaryAndThirteenthSalaryInTheSameMonthButRejectsDuplicates() {
+    void rejectsADuplicateCompetencia() {
         competenciaRepository.saveAndFlush(competencia(TipoCompetencia.ORDINARIA));
-        competenciaRepository.saveAndFlush(competencia(TipoCompetencia.DECIMO_TERCEIRO));
 
-        assertThat(competenciaRepository.findByAnoAndMesAndTipo(2026, Mes.DEZEMBRO, TipoCompetencia.DECIMO_TERCEIRO))
+        assertThat(competenciaRepository.findByAnoAndMesAndTipo(2026, Mes.DEZEMBRO, TipoCompetencia.ORDINARIA))
                 .isPresent();
         assertThat(competenciaRepository.existsByAnoAndMesAndTipo(2026, Mes.DEZEMBRO, TipoCompetencia.ORDINARIA))
                 .isTrue();
@@ -352,7 +351,7 @@ class FolhaPagamentoRepositoryJpaTest {
 
     private Upload upload(StatusCompetenciaFluxoCalculo status, int hora, Variavel... variaveis) {
         Upload upload = new Upload();
-        upload.setIdentificadorResponsavel("rh.teste");
+        upload.setColaboradorResponsavel(contrato.getColaborador());
         upload.setStatusCompetenciaFluxoCalculo(status);
         upload.setHorario(OffsetDateTime.of(2026, 12, 5, hora, 0, 0, 0, ZoneOffset.ofHours(-3)));
         EntradaColaborador entradaColaborador = new EntradaColaborador();

@@ -15,6 +15,9 @@ public interface ContratoTrabalhoRepository extends JpaRepository<ContratoTrabal
 
     Optional<ContratoTrabalho> findFirstByColaboradorIdAndStatusOrderByIdDesc(Long colaboradorId, StatusContrato status);
 
+    Optional<ContratoTrabalho> findFirstByColaboradorIdAndStatusInOrderByIdDesc(
+            Long colaboradorId, java.util.Collection<StatusContrato> status);
+
     @Query("""
             select contrato
             from ContratoTrabalho contrato

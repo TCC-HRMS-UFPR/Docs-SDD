@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.ufpr.hrms.modulo.folha_pagamento.model.Calculo;
+import br.ufpr.hrms.modulo.folha_pagamento.model.TipoRubrica;
 import br.ufpr.hrms.modulo.folha_pagamento.model.TipoVariavel;
 import br.ufpr.hrms.modulo.folha_pagamento.model.Variavel;
 import java.math.BigDecimal;
@@ -61,6 +62,26 @@ class GrafoCalculoTest {
         assertThat(porNome(resultado).get("TOTAL_ADICIONAIS")).isEqualByComparingTo("201");
         assertThat(resultado.pulados()).extracting(Variavel::getNome)
                 .containsExactlyInAnyOrder("ADICIONAL_FIXO", "FIXO_DOBRADO", "PERICULOSIDADE");
+    }
+
+    @Test
+    void roundsRubricasToCentsBeforeDependentsUseThem() {
+        Calculo inss = calculo("INSS", "#BASE * 0.075");
+        inss.setTipoRubrica(TipoRubrica.DESCONTO);
+        GrafoCalculo grafo = GrafoCalculo.construir(List.of(
+                variavel("BASE", TipoVariavel.ENTRADA),
+                inss,
+                // Não rubrica: mantém 10 casas.
+                calculo("FATOR", "#BASE / 3"),
+                calculo("BASE_IRRF", "#BASE - #INSS")));
+
+        Map<String, BigDecimal> valores = porNome(grafo.calcular(new EntradasCalculo(
+                Map.of("BASE", new BigDecimal("1000.07")), Map.of(), Set.of())));
+
+        // 1000.07 * 0.075 = 75.00525 -> 75.01 (rubrica); a base do IRRF usa o valor em centavos.
+        assertThat(valores.get("INSS")).isEqualByComparingTo("75.01");
+        assertThat(valores.get("BASE_IRRF")).isEqualByComparingTo("925.06");
+        assertThat(valores.get("FATOR")).isEqualByComparingTo("333.3566666667");
     }
 
     @Test

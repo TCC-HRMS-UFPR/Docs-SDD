@@ -20,6 +20,10 @@ public interface EntradaContratualRepository extends JpaRepository<EntradaContra
 
     boolean existsByVariavelIdAndHoraExclusaoIsNull(Long variavelId);
 
+    // Linha já usada em alguma folha calculada: editar o valor exige uma nova linha.
+    @Query("select count(valor) > 0 from ValorCalculado valor where valor.entradaContratual.id = :entradaContratualId")
+    boolean foiUsadaEmCalculo(@Param("entradaContratualId") Long entradaContratualId);
+
     // Exclusão lógica em cascata a partir da variável; flush antes para não perder alterações pendentes.
     @Modifying(flushAutomatically = true)
     @Query("""

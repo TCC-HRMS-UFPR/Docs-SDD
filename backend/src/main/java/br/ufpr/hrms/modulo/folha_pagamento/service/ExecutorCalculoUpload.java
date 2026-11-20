@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -46,16 +47,22 @@ public class ExecutorCalculoUpload {
     }
 
     // Só depois do commit: a thread do cálculo precisa enxergar o upload gravado.
+    // Roda na thread da requisição: o contexto de segurança (token de quem enviou) segue para o cálculo,
+    // e a auditoria registra o mesmo ator do envio.
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void aoRegistrarUpload(UploadRegistradoEvent evento) {
-        agendar(evento.idUpload(), evento.identificadorResponsavel());
+        executor.execute(new DelegatingSecurityContextRunnable(() -> processar(evento.idUpload())));
     }
 
-    // Retomada automática dos uploads interrompidos por um reinício.
+    // Retomada automática dos uploads interrompidos por um reinício. Sem token, o ator da auditoria é o
+    // username do colaborador responsável ("colaborador-{id}"); getId() do proxy não exige transação.
     @EventListener(ApplicationReadyEvent.class)
     public void retomarPendentes() {
-        uploadRepository.findAllByStatusOrderByHorario(StatusUpload.CALCULANDO)
-                .forEach(upload -> agendar(upload.getId(), upload.getIdentificadorResponsavel()));
+        uploadRepository.findAllByStatusOrderByHorario(StatusUpload.CALCULANDO).forEach(upload -> {
+            String ator = ColaboradorAutenticadoResolver.PREFIXO_USERNAME + upload.getColaboradorResponsavel().getId();
+            Long idUpload = upload.getId();
+            executor.execute(() -> processarComoAtor(idUpload, ator));
+        });
     }
 
     @PreDestroy
@@ -63,17 +70,19 @@ public class ExecutorCalculoUpload {
         executor.shutdownNow();
     }
 
-    private void agendar(Long idUpload, String identificadorResponsavel) {
-        executor.execute(() -> processar(idUpload, identificadorResponsavel));
+    // Autenticação sem permissões: só identifica o ator da auditoria, não autoriza nada.
+    private void processarComoAtor(Long idUpload, String ator) {
+        SecurityContext contexto = SecurityContextHolder.createEmptyContext();
+        contexto.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(ator, null, List.of()));
+        SecurityContextHolder.setContext(contexto);
+        try {
+            processar(idUpload);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
-    void processar(Long idUpload, String identificadorResponsavel) {
-        // Ator da auditoria = quem enviou o upload, gravado nele; serve também à retomada, que não tem token.
-        // Autenticação sem permissões: só identifica o ator, não autoriza nada.
-        SecurityContext contexto = SecurityContextHolder.createEmptyContext();
-        contexto.setAuthentication(
-                UsernamePasswordAuthenticationToken.authenticated(identificadorResponsavel, null, List.of()));
-        SecurityContextHolder.setContext(contexto);
+    void processar(Long idUpload) {
         try {
             processamentoFolhaService.calcularUpload(idUpload);
         } catch (MotorCalculoException | RegraFolhaPagamentoException | ConflitoFolhaPagamentoException excecao) {
@@ -81,8 +90,6 @@ public class ExecutorCalculoUpload {
         } catch (RuntimeException excecao) {
             LOGGER.error("Erro inesperado ao calcular o upload {}", idUpload, excecao);
             registrarFalha(idUpload, "Erro inesperado no cálculo (" + excecao.getClass().getSimpleName() + ").");
-        } finally {
-            SecurityContextHolder.clearContext();
         }
     }
 

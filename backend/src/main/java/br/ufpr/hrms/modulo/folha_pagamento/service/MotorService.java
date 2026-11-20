@@ -2,6 +2,7 @@ package br.ufpr.hrms.modulo.folha_pagamento.service;
 
 import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
 import br.ufpr.hrms.modulo.auditoria.service.AuditoriaService;
+import br.ufpr.hrms.modulo.folha_pagamento.DTO.FluxoCalculoResponse;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.VariavelRequest;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.VariavelResponse;
 import br.ufpr.hrms.modulo.folha_pagamento.exception.ConflitoFolhaPagamentoException;
@@ -56,10 +57,31 @@ public class MotorService {
         this.auditoriaService = auditoriaService;
     }
 
+    // Fluxos são criados no setup; a API só os lê.
+    @Transactional(readOnly = true)
+    public List<FluxoCalculoResponse> listarFluxos() {
+        return fluxoCalculoRepository.findAll().stream()
+                .map(FluxoCalculoResponse::de)
+                .sorted(Comparator.comparing(FluxoCalculoResponse::nome))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public FluxoCalculoResponse consultarFluxo(String nomeFluxo) {
+        return FluxoCalculoResponse.de(buscarFluxo(nomeFluxo));
+    }
+
     @Transactional(readOnly = true)
     public List<VariavelResponse> listar(String nomeFluxo) {
+        return listar(nomeFluxo, null);
+    }
+
+    // tipo null = todos os tipos.
+    @Transactional(readOnly = true)
+    public List<VariavelResponse> listar(String nomeFluxo, TipoVariavel tipo) {
         buscarFluxo(nomeFluxo);
         return variavelRepository.findAtivasPorFluxo(nomeFluxo).stream()
+                .filter(variavel -> tipo == null || variavel.getTipo() == tipo)
                 .sorted(Comparator.comparing(Variavel::getNome))
                 .map(VariavelResponse::de)
                 .toList();
@@ -107,6 +129,11 @@ public class MotorService {
         }
         String nomeAntigo = existente.getNome();
         boolean renomeia = !nomeAntigo.equals(request.nome());
+        // Renomear para REMUNERACAO faria entradas contratuais existentes serem ignoradas.
+        if (renomeia && (existente.ehRemuneracao() || Variavel.NOME_REMUNERACAO.equals(request.nome()))) {
+            throw new RegraFolhaPagamentoException(Variavel.NOME_REMUNERACAO
+                    + " é reservada: não pode ser renomeada nem dada a outra variável por renomeação.");
+        }
         if (renomeia && variavelRepository.existsAtivaComNome(nomeFluxo, request.nome())) {
             throw new ConflitoFolhaPagamentoException("Já existe uma variável " + request.nome() + " no fluxo.");
         }
@@ -128,6 +155,9 @@ public class MotorService {
     @Transactional
     public void excluir(String nomeFluxo, Long id) {
         Variavel existente = buscarVariavel(nomeFluxo, id);
+        if (existente.ehRemuneracao()) {
+            throw new RegraFolhaPagamentoException(Variavel.NOME_REMUNERACAO + " é reservada e não pode ser excluída.");
+        }
         GrafoCalculo grafo = GrafoCalculo.construir(variavelRepository.findAtivasPorFluxo(nomeFluxo));
         Set<NoCalculo> dependentes = grafo.getDependentesDiretos(existente.getNome());
         if (!dependentes.isEmpty()) {
@@ -165,6 +195,9 @@ public class MotorService {
         if (!Variavel.PADRAO_NOME.matcher(request.nome()).matches()) {
             throw new RegraFolhaPagamentoException("O nome " + request.nome()
                     + " deve estar em MAIUSCULAS_COM_UNDERLINE e começar por letra.");
+        }
+        if (Variavel.NOME_REMUNERACAO.equals(request.nome()) && request.tipo() != TipoVariavel.CONTRATUAL) {
+            throw new RegraFolhaPagamentoException(Variavel.NOME_REMUNERACAO + " é reservada e deve ser CONTRATUAL.");
         }
         boolean temExpressao = request.expressao() != null && !request.expressao().isBlank();
         if (ehTipoCalculado(request.tipo()) && !temExpressao) {

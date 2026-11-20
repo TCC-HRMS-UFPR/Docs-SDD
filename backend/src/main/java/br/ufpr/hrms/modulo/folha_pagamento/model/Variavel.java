@@ -32,6 +32,10 @@ public class Variavel {
     // Nomes são referenciados como #NOME nas expressões SpEL (validado no service).
     public static final Pattern PADRAO_NOME = Pattern.compile("^[A-Z][A-Z0-9_]*$");
 
+    // CONTRATUAL reservada: o valor vem de ContratoTrabalho.remuneracaoAtual, nunca de EntradaContratual.
+    // Não pode ser excluída nem renomeada (o contrato já guarda o histórico e a regra de quem altera).
+    public static final String NOME_REMUNERACAO = "REMUNERACAO";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -64,6 +68,10 @@ public class Variavel {
 
     public void excluir(OffsetDateTime hora) {
         horaExclusao = hora;
+    }
+
+    public boolean ehRemuneracao() {
+        return NOME_REMUNERACAO.equals(nome);
     }
 
     public boolean ehRubrica() {

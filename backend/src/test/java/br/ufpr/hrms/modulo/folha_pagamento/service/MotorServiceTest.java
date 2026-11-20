@@ -147,6 +147,32 @@ class MotorServiceTest {
     }
 
     @Test
+    void protectsTheReservedRemuneracaoVariable() {
+        assertThatThrownBy(() -> service.criar(FLUXO, entrada(Variavel.NOME_REMUNERACAO, false)))
+                .isInstanceOf(RegraFolhaPagamentoException.class);
+        VariavelResponse remuneracao = service.criar(FLUXO,
+                naoCalculada(Variavel.NOME_REMUNERACAO, TipoVariavel.CONTRATUAL));
+        VariavelResponse adicional = service.criar(FLUXO, naoCalculada("ADICIONAL", TipoVariavel.CONTRATUAL));
+
+        assertThatThrownBy(() -> service.atualizar(FLUXO, remuneracao.id(),
+                naoCalculada("SALARIO", TipoVariavel.CONTRATUAL)))
+                .isInstanceOf(RegraFolhaPagamentoException.class);
+        assertThatThrownBy(() -> service.atualizar(FLUXO, adicional.id(),
+                naoCalculada(Variavel.NOME_REMUNERACAO, TipoVariavel.CONTRATUAL)))
+                .isInstanceOf(RegraFolhaPagamentoException.class);
+        assertThatThrownBy(() -> service.excluir(FLUXO, remuneracao.id()))
+                .isInstanceOf(RegraFolhaPagamentoException.class);
+    }
+
+    @Test
+    void aVariableWithoutLinksChangesTypeWithinItsGroup() {
+        VariavelResponse adicional = service.criar(FLUXO, naoCalculada("ADICIONAL", TipoVariavel.CONTRATUAL));
+
+        assertThat(service.atualizar(FLUXO, adicional.id(), naoCalculada("ADICIONAL", TipoVariavel.ENTRADA)).tipo())
+                .isEqualTo(TipoVariavel.ENTRADA);
+    }
+
+    @Test
     void togglesMandatoryOnlyForInputs() {
         VariavelResponse faltas = service.criar(FLUXO, entrada("FALTAS", false));
         VariavelResponse salario = service.criar(FLUXO, naoCalculada("SALARIO_BASE", TipoVariavel.CONTRATUAL));
