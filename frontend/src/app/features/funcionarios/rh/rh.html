@@ -553,8 +553,7 @@
       <section class="rounded-xl border border-slate-200 bg-white p-5">
         <h3 class="mb-1 text-lg font-semibold text-slate-800">Alteração contratual</h3>
         <p class="mb-5 text-sm text-slate-500">
-          A alteração cria uma nova vigência; a anterior e suas rubricas são preservadas no
-          histórico.
+          A alteração cria uma nova vigência; a anterior é preservada no histórico.
           @if (!podeAlterarDadosContratuaisPrivilegiados) {
             Cargo, departamento e remuneração são alterados apenas pelo Gestor de RH.
           }
@@ -629,16 +628,6 @@
                 optionLabel="label"
                 optionValue="value"
             /></label>
-            <label class="md:col-span-2"
-              ><span class="mb-1 block text-sm font-medium">Rubricas</span
-              ><p-multiselect
-                class="w-full"
-                formControlName="rubricaIds"
-                [options]="rubricas()"
-                optionLabel="descricao"
-                optionValue="id"
-                placeholder="Selecione, se aplicável"
-            /></label>
             @if (contratoForm.invalid && contratoForm.touched) {
               <p-message severity="error"
                 >Informe campos contratuais válidos, datas reais e remuneração positiva com até duas
@@ -673,6 +662,15 @@
         </form>
       </section>
 
+      <app-configuracao-folha-contrato [colaboradorId]="dados.id" />
+
+      <app-holerites-colaborador
+        [matricula]="dados.contrato.matricula"
+        [nome]="dados.nomeCompleto"
+        [cargo]="dados.contrato.cargo"
+        [departamento]="dados.contrato.departamento"
+      />
+
       <section class="rounded-xl border border-slate-200 bg-white p-5">
         <h3 class="mb-4 text-lg font-semibold text-slate-800">Histórico contratual</h3>
         @if (historicoContratual().length === 0) {
@@ -687,7 +685,6 @@
                   <th class="p-2">Cargo / departamento</th>
                   <th class="p-2">Jornada</th>
                   <th class="p-2">Remuneração</th>
-                  <th class="p-2">Rubricas</th>
                 </tr>
               </thead>
               <tbody>
@@ -705,7 +702,6 @@
                     </td>
                     <td class="p-2">{{ item.jornadaTrabalho }}</td>
                     <td class="p-2">{{ formatarMoeda(item.remuneracaoAtual) }}</td>
-                    <td class="p-2">{{ rubricasDoHistorico(item) }}</td>
                   </tr>
                 }
               </tbody>

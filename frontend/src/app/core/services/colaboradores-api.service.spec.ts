@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { ColaboradoresApiService } from './colaboradores-api.service';
+import colaboradorGravado from '../../../testing/api/colaborador-detalhe.json';
 
 describe('ColaboradoresApiService', () => {
   let service: ColaboradoresApiService;
@@ -48,7 +49,6 @@ describe('ColaboradoresApiService', () => {
         dataTerminoPrevista: null,
         remuneracaoAtual: 4200,
         clausulaAssecuratoria: false,
-        rubricaIds: [11],
         dataVigencia: '2026-11-01',
         motivo: 'PROMOCAO',
       })
@@ -106,5 +106,14 @@ describe('ColaboradoresApiService', () => {
     const inativacao = httpTesting.expectOne('/api/colaboradores/7/dependentes/22');
     expect(inativacao.request.method).toBe('DELETE');
     inativacao.flush(null);
+  });
+
+  it('lê o colaborador ativo no formato gravado pelo backend, com o contrato sem rubricas', () => {
+    service.buscarAtivo(3).subscribe((colaborador) => {
+      expect(colaborador.contrato.matricula).toBe('MAT-00000003');
+      expect(colaborador.contrato.remuneracaoAtual).toBe(8500);
+      expect(Object.keys(colaborador.contrato)).not.toContain('rubricas');
+    });
+    httpTesting.expectOne('/api/colaboradores/3').flush(colaboradorGravado);
   });
 });
