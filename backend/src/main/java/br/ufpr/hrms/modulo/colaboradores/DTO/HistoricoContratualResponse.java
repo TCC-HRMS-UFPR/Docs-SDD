@@ -4,7 +4,6 @@ import br.ufpr.hrms.modulo.colaboradores.model.MotivoAlteracaoContratual;
 import br.ufpr.hrms.modulo.colaboradores.model.TipoContrato;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
 
 public record HistoricoContratualResponse(
         Long id,
@@ -20,7 +19,6 @@ public record HistoricoContratualResponse(
         Long departamentoId,
         String departamento,
         Long jornadaTrabalhoId,
-        String jornadaTrabalho,
-        List<RubricaContratoAtivoResponse> rubricas
+        String jornadaTrabalho
 ) {
 }

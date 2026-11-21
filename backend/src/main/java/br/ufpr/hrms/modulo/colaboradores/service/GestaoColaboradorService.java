@@ -14,7 +14,6 @@ import br.ufpr.hrms.modulo.colaboradores.DTO.DependenteColaboradorRequest;
 import br.ufpr.hrms.modulo.colaboradores.DTO.DependenteColaboradorResponse;
 import br.ufpr.hrms.modulo.colaboradores.DTO.HistoricoCadastralColaboradorResponse;
 import br.ufpr.hrms.modulo.colaboradores.DTO.HistoricoContratualResponse;
-import br.ufpr.hrms.modulo.colaboradores.DTO.RubricaContratoAtivoResponse;
 import br.ufpr.hrms.modulo.colaboradores.exception.AlteracaoContratualInvalidaException;
 import br.ufpr.hrms.modulo.colaboradores.exception.DependenteInvalidoException;
 import br.ufpr.hrms.modulo.colaboradores.model.AlteracaoContratual;
@@ -38,21 +37,14 @@ import br.ufpr.hrms.modulo.colaboradores.repository.DepartamentoRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.DependenteRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.HistoricoCadastralColaboradorRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.JornadaTrabalhoRepository;
-import br.ufpr.hrms.modulo.folha_de_pagamento.model.ContratoRubrica;
-import br.ufpr.hrms.modulo.folha_de_pagamento.model.Rubrica;
-import br.ufpr.hrms.modulo.folha_de_pagamento.repository.ContratoRubricaRepository;
-import br.ufpr.hrms.modulo.folha_de_pagamento.repository.RubricaRepository;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -73,8 +65,6 @@ public class GestaoColaboradorService {
     private final CargoRepository cargoRepository;
     private final DepartamentoRepository departamentoRepository;
     private final JornadaTrabalhoRepository jornadaTrabalhoRepository;
-    private final RubricaRepository rubricaRepository;
-    private final ContratoRubricaRepository contratoRubricaRepository;
     private final AlteracaoContratualRepository alteracaoContratualRepository;
     private final HistoricoCadastralColaboradorRepository historicoCadastralRepository;
     private final DependenteRepository dependenteRepository;
@@ -88,8 +78,6 @@ public class GestaoColaboradorService {
             CargoRepository cargoRepository,
             DepartamentoRepository departamentoRepository,
             JornadaTrabalhoRepository jornadaTrabalhoRepository,
-            RubricaRepository rubricaRepository,
-            ContratoRubricaRepository contratoRubricaRepository,
             AlteracaoContratualRepository alteracaoContratualRepository,
             HistoricoCadastralColaboradorRepository historicoCadastralRepository,
             DependenteRepository dependenteRepository,
@@ -101,8 +89,6 @@ public class GestaoColaboradorService {
         this.cargoRepository = cargoRepository;
         this.departamentoRepository = departamentoRepository;
         this.jornadaTrabalhoRepository = jornadaTrabalhoRepository;
-        this.rubricaRepository = rubricaRepository;
-        this.contratoRubricaRepository = contratoRubricaRepository;
         this.alteracaoContratualRepository = alteracaoContratualRepository;
         this.historicoCadastralRepository = historicoCadastralRepository;
         this.dependenteRepository = dependenteRepository;
@@ -195,10 +181,7 @@ public class GestaoColaboradorService {
         JornadaTrabalho jornada = buscarJornadaAtiva(request.jornadaTrabalhoId());
         validarDatas(request.dataVigencia(), request.dataTerminoPrevista(), contrato);
         validarRemuneracao(cargo, request.remuneracaoAtual());
-        List<Rubrica> rubricas = buscarRubricasAtivas(request.rubricaIds());
-        List<ContratoRubrica> rubricasVigentes = contratoRubricaRepository
-                .findAllByContratoIdAndFimVigenciaIsNull(contrato.getId());
-        if (!houveAlteracaoContratual(contrato, cargo, departamento, jornada, rubricas, rubricasVigentes, request)) {
+        if (!houveAlteracaoContratual(contrato, cargo, departamento, jornada, request)) {
             throw new AlteracaoContratualInvalidaException("Informe ao menos uma alteração contratual efetiva.");
         }
 
@@ -215,7 +198,6 @@ public class GestaoColaboradorService {
 
         LocalDate fimDaVigenciaAnterior = request.dataVigencia().minusDays(1);
         vigenciaAtual.setDataFim(fimDaVigenciaAnterior);
-        rubricasVigentes.forEach(rubrica -> rubrica.setFimVigencia(fimDaVigenciaAnterior));
         contrato.atualizarContratoAtivo(
                 request.tipoContrato(),
                 request.dataTerminoPrevista(),
@@ -227,7 +209,6 @@ public class GestaoColaboradorService {
         );
         contratoTrabalhoRepository.save(contrato);
         alteracaoContratualRepository.save(vigenciaAtual);
-        contratoRubricaRepository.saveAll(rubricasVigentes);
 
         AlteracaoContratual novaVigencia = new AlteracaoContratual();
         novaVigencia.setContrato(contrato);
@@ -241,9 +222,6 @@ public class GestaoColaboradorService {
         novaVigencia.setClausulaAssecuratoria(request.clausulaAssecuratoria());
         novaVigencia.setMotivo(request.motivo());
         alteracaoContratualRepository.save(novaVigencia);
-        contratoRubricaRepository.saveAll(rubricas.stream()
-                .map(rubrica -> novaContratoRubrica(contrato, rubrica, request.dataVigencia()))
-                .toList());
         auditoriaService.registrar("CONTRATO_COLABORADOR_ATUALIZADO", "CONTRATO_TRABALHO", contrato.getId());
         return paraDetalhe(colaborador, contrato);
     }
@@ -266,9 +244,8 @@ public class GestaoColaboradorService {
     public List<HistoricoContratualResponse> historicoContratual(Long colaboradorId) {
         buscarColaboradorAtivo(colaboradorId, false);
         ContratoTrabalho contrato = contratoAtivo(colaboradorId);
-        List<ContratoRubrica> rubricas = contratoRubricaRepository.findAllByContratoId(contrato.getId());
         return alteracaoContratualRepository.findAllByContratoIdOrderByDataInicioDesc(contrato.getId()).stream()
-                .map(alteracao -> paraHistoricoContratual(alteracao, rubricas))
+                .map(this::paraHistoricoContratual)
                 .toList();
     }
 
@@ -452,20 +429,11 @@ public class GestaoColaboradorService {
                 contrato.getDepartamento().getId(),
                 contrato.getDepartamento().getNomeDepartamento(),
                 contrato.getJornadaTrabalho().getId(),
-                contrato.getJornadaTrabalho().getDescricao(),
-                rubricasAtivasDoContrato(contrato.getId())
+                contrato.getJornadaTrabalho().getDescricao()
         );
     }
 
-    private HistoricoContratualResponse paraHistoricoContratual(
-            AlteracaoContratual alteracao,
-            List<ContratoRubrica> rubricasDoContrato
-    ) {
-        List<RubricaContratoAtivoResponse> rubricas = rubricasDoContrato.stream()
-                .filter(rubrica -> estaVigenteNaData(rubrica, alteracao.getDataInicio()))
-                .map(this::paraRubricaResponse)
-                .sorted(Comparator.comparing(RubricaContratoAtivoResponse::descricao))
-                .toList();
+    private HistoricoContratualResponse paraHistoricoContratual(AlteracaoContratual alteracao) {
         return new HistoricoContratualResponse(
                 alteracao.getId(),
                 alteracao.getDataInicio(),
@@ -480,28 +448,8 @@ public class GestaoColaboradorService {
                 alteracao.getDepartamento().getId(),
                 alteracao.getDepartamento().getNomeDepartamento(),
                 alteracao.getJornadaTrabalho().getId(),
-                alteracao.getJornadaTrabalho().getDescricao(),
-                rubricas
+                alteracao.getJornadaTrabalho().getDescricao()
         );
-    }
-
-    private List<RubricaContratoAtivoResponse> rubricasAtivasDoContrato(Long contratoId) {
-        return contratoRubricaRepository.findAllByContratoIdAndFimVigenciaIsNull(contratoId).stream()
-                .map(this::paraRubricaResponse)
-                .sorted(Comparator.comparing(RubricaContratoAtivoResponse::descricao))
-                .toList();
-    }
-
-    private RubricaContratoAtivoResponse paraRubricaResponse(ContratoRubrica contratoRubrica) {
-        return new RubricaContratoAtivoResponse(
-                contratoRubrica.getRubrica().getId(),
-                contratoRubrica.getRubrica().getDescricao()
-        );
-    }
-
-    private boolean estaVigenteNaData(ContratoRubrica rubrica, LocalDate data) {
-        return !rubrica.getInicioVigencia().isAfter(data)
-                && (rubrica.getFimVigencia() == null || !rubrica.getFimVigencia().isBefore(data));
     }
 
     private Cargo buscarCargoAtivo(Long cargoId) {
@@ -519,21 +467,6 @@ public class GestaoColaboradorService {
             throw new AlteracaoContratualInvalidaException("A jornada de trabalho informada está inativa.");
         }
         return jornada;
-    }
-
-    private List<Rubrica> buscarRubricasAtivas(List<Long> rubricaIds) {
-        Set<Long> idsUnicos = new LinkedHashSet<>(rubricaIds);
-        if (idsUnicos.size() != rubricaIds.size()) {
-            throw new AlteracaoContratualInvalidaException("A lista de rubricas contém itens duplicados.");
-        }
-        List<Rubrica> rubricas = rubricaRepository.findAllById(idsUnicos);
-        if (rubricas.size() != idsUnicos.size()) {
-            throw new RecursoNaoEncontradoException("Rubrica");
-        }
-        if (rubricas.stream().anyMatch(rubrica -> !Boolean.TRUE.equals(rubrica.getAtivo()))) {
-            throw new AlteracaoContratualInvalidaException("A lista de rubricas contém item inativo.");
-        }
-        return rubricas;
     }
 
     private void validarDatas(LocalDate dataVigencia, LocalDate dataTerminoPrevista, ContratoTrabalho contrato) {
@@ -560,31 +493,15 @@ public class GestaoColaboradorService {
             Cargo cargo,
             Departamento departamento,
             JornadaTrabalho jornada,
-            List<Rubrica> novasRubricas,
-            List<ContratoRubrica> rubricasVigentes,
             AtualizarContratoColaboradorRequest request
     ) {
-        Set<Long> rubricasAtuais = rubricasVigentes.stream()
-                .map(contratoRubrica -> contratoRubrica.getRubrica().getId())
-                .collect(java.util.stream.Collectors.toSet());
-        Set<Long> rubricasRecebidas = novasRubricas.stream().map(Rubrica::getId)
-                .collect(java.util.stream.Collectors.toSet());
         return !contrato.getCargo().getId().equals(cargo.getId())
                 || !contrato.getDepartamento().getId().equals(departamento.getId())
                 || !contrato.getJornadaTrabalho().getId().equals(jornada.getId())
                 || contrato.getTipoContrato() != request.tipoContrato()
                 || !java.util.Objects.equals(contrato.getDataTerminoPrevista(), request.dataTerminoPrevista())
                 || contrato.getRemuneracaoAtual().compareTo(request.remuneracaoAtual()) != 0
-                || !java.util.Objects.equals(contrato.getClausulaAssecuratoria(), request.clausulaAssecuratoria())
-                || !rubricasAtuais.equals(rubricasRecebidas);
-    }
-
-    private ContratoRubrica novaContratoRubrica(ContratoTrabalho contrato, Rubrica rubrica, LocalDate inicioVigencia) {
-        ContratoRubrica contratoRubrica = new ContratoRubrica();
-        contratoRubrica.setContrato(contrato);
-        contratoRubrica.setRubrica(rubrica);
-        contratoRubrica.setInicioVigencia(inicioVigencia);
-        return contratoRubrica;
+                || !java.util.Objects.equals(contrato.getClausulaAssecuratoria(), request.clausulaAssecuratoria());
     }
 
     private DadosPessoaisSnapshot snapshot(Colaborador colaborador) {

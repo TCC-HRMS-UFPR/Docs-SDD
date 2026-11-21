@@ -17,6 +17,9 @@ import br.ufpr.hrms.modulo.colaboradores.exception.AlteracaoContratualInvalidaEx
 import br.ufpr.hrms.modulo.colaboradores.exception.DependenteInvalidoException;
 import br.ufpr.hrms.modulo.documentos.exception.ArmazenamentoDocumentosIndisponivelException;
 import br.ufpr.hrms.modulo.documentos.exception.DocumentoAdmissaoInvalidoException;
+import br.ufpr.hrms.modulo.folha_pagamento.exception.ConflitoFolhaPagamentoException;
+import br.ufpr.hrms.modulo.folha_pagamento.exception.RegraFolhaPagamentoException;
+import br.ufpr.hrms.modulo.folha_pagamento.motor.MotorCalculoException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -153,6 +156,21 @@ public class ApiExceptionHandler {
     @ExceptionHandler(EntregaPrimeiroAcessoException.class)
     public ResponseEntity<ProblemDetail> handleEntregaPrimeiroAcesso(EntregaPrimeiroAcessoException exception) {
         return problem(HttpStatus.SERVICE_UNAVAILABLE, "Instruções de acesso indisponíveis", exception.getMessage());
+    }
+
+    @ExceptionHandler(ConflitoFolhaPagamentoException.class)
+    public ResponseEntity<ProblemDetail> handleConflitoFolhaPagamento(ConflitoFolhaPagamentoException exception) {
+        return problem(HttpStatus.CONFLICT, "Operação não permitida na folha de pagamento", exception.getMessage());
+    }
+
+    @ExceptionHandler(RegraFolhaPagamentoException.class)
+    public ResponseEntity<ProblemDetail> handleRegraFolhaPagamento(RegraFolhaPagamentoException exception) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Dados da folha de pagamento inválidos", exception.getMessage());
+    }
+
+    @ExceptionHandler(MotorCalculoException.class)
+    public ResponseEntity<ProblemDetail> handleMotorCalculo(MotorCalculoException exception) {
+        return problem(HttpStatus.UNPROCESSABLE_CONTENT, "Configuração de cálculo inválida", exception.getMessage());
     }
 
     @ExceptionHandler(ConstraintViolationException.class)

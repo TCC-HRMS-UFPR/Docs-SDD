@@ -22,8 +22,6 @@ import br.ufpr.hrms.modulo.colaboradores.service.JornadaTrabalhoService;
 import br.ufpr.hrms.modulo.colaboradores.service.GestaoColaboradorService;
 import br.ufpr.hrms.modulo.documentos.controller.DocumentoAdmissaoController;
 import br.ufpr.hrms.modulo.documentos.service.DocumentoAdmissaoService;
-import br.ufpr.hrms.modulo.folha_de_pagamento.controller.RubricaController;
-import br.ufpr.hrms.modulo.folha_de_pagamento.service.RubricaService;
 import br.ufpr.hrms.status.StatusController;
 import java.time.Instant;
 import java.util.Collection;
@@ -50,7 +48,6 @@ import org.springframework.test.web.servlet.MockMvc;
         DepartamentoController.class,
         CargoController.class,
         JornadaTrabalhoController.class,
-        RubricaController.class,
         AdmissaoController.class,
         ColaboradorController.class,
         DocumentoAdmissaoController.class
@@ -79,9 +76,6 @@ class SecurityConfigurationMvcTest {
 
     @MockitoBean
     private JornadaTrabalhoService jornadaTrabalhoService;
-
-    @MockitoBean
-    private RubricaService rubricaService;
 
     @MockitoBean
     private AdmissaoService admissaoService;
@@ -132,8 +126,7 @@ class SecurityConfigurationMvcTest {
                 "/api/estabelecimentos",
                 "/api/departamentos",
                 "/api/cargos",
-                "/api/jornadas-trabalho",
-                "/api/rubricas"
+                "/api/jornadas-trabalho"
         )) {
             mockMvc.perform(get(endpoint).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO_RH"))))
                     .andExpect(status().isOk());
@@ -209,25 +202,6 @@ class SecurityConfigurationMvcTest {
                                 """)
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR_RH"))))
                 .andExpect(status().isCreated());
-    }
-
-    @Test
-    void deniesFuncionarioRhWhenWritingRubricas() throws Exception {
-        mockMvc.perform(post("/api/rubricas")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "descricao":"Vale-transporte",
-                                  "tipo":"DESCONTO",
-                                  "tipoValor":"VALOR_FIXO",
-                                  "valorFixo":100.00,
-                                  "incideInss":false,
-                                  "incideFgts":false,
-                                  "incideIrrf":false
-                                }
-                                """)
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO_RH"))))
-                .andExpect(status().isForbidden());
     }
 
     @Test

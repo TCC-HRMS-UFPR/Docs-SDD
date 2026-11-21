@@ -14,7 +14,6 @@ import br.ufpr.hrms.modulo.admissao.DTO.DependenteAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.DTO.DependenteAdmissaoResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.DependentesAdmissaoResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.DisponibilidadeCpfResponse;
-import br.ufpr.hrms.modulo.admissao.DTO.RubricaContratoAdmissaoResponse;
 import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoCancelavelException;
 import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoEditavelException;
 import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoEfetivavelException;
@@ -46,10 +45,6 @@ import br.ufpr.hrms.modulo.colaboradores.repository.ContratoTrabalhoRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.DepartamentoRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.DependenteRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.JornadaTrabalhoRepository;
-import br.ufpr.hrms.modulo.folha_de_pagamento.model.ContratoRubrica;
-import br.ufpr.hrms.modulo.folha_de_pagamento.model.Rubrica;
-import br.ufpr.hrms.modulo.folha_de_pagamento.repository.ContratoRubricaRepository;
-import br.ufpr.hrms.modulo.folha_de_pagamento.repository.RubricaRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.HashMap;
@@ -81,8 +76,6 @@ public class AdmissaoService {
     private final CargoRepository cargoRepository;
     private final DepartamentoRepository departamentoRepository;
     private final JornadaTrabalhoRepository jornadaTrabalhoRepository;
-    private final RubricaRepository rubricaRepository;
-    private final ContratoRubricaRepository contratoRubricaRepository;
     private final AlteracaoContratualRepository alteracaoContratualRepository;
     private final IdentityProvisioningService identityProvisioningService;
     private final NotificacaoPrimeiroAcesso notificacaoPrimeiroAcesso;
@@ -95,8 +88,6 @@ public class AdmissaoService {
             CargoRepository cargoRepository,
             DepartamentoRepository departamentoRepository,
             JornadaTrabalhoRepository jornadaTrabalhoRepository,
-            RubricaRepository rubricaRepository,
-            ContratoRubricaRepository contratoRubricaRepository,
             AlteracaoContratualRepository alteracaoContratualRepository,
             IdentityProvisioningService identityProvisioningService,
             NotificacaoPrimeiroAcesso notificacaoPrimeiroAcesso,
@@ -108,8 +99,6 @@ public class AdmissaoService {
         this.cargoRepository = cargoRepository;
         this.departamentoRepository = departamentoRepository;
         this.jornadaTrabalhoRepository = jornadaTrabalhoRepository;
-        this.rubricaRepository = rubricaRepository;
-        this.contratoRubricaRepository = contratoRubricaRepository;
         this.alteracaoContratualRepository = alteracaoContratualRepository;
         this.identityProvisioningService = identityProvisioningService;
         this.notificacaoPrimeiroAcesso = notificacaoPrimeiroAcesso;
@@ -239,7 +228,6 @@ public class AdmissaoService {
         validarDatasDoContrato(colaborador.getDataNascimento(), request.dataAdmissao(), request.dataTerminoPrevista());
         validarRemuneracao(cargo, request.remuneracaoAtual());
 
-        List<Rubrica> rubricas = buscarRubricasAtivas(request.rubricaIds());
         ContratoTrabalho contrato = contratoTrabalhoRepository
                 .findFirstByColaboradorIdAndStatusOrderByIdDesc(colaborador.getId(), StatusContrato.EM_ADMISSAO)
                 .orElseGet(ContratoTrabalho::new);
@@ -255,10 +243,6 @@ public class AdmissaoService {
                 jornada
         );
         ContratoTrabalho salvo = contratoTrabalhoRepository.saveAndFlush(contrato);
-        contratoRubricaRepository.deleteByContratoId(salvo.getId());
-        contratoRubricaRepository.saveAll(rubricas.stream()
-                .map(rubrica -> criarContratoRubrica(salvo, rubrica))
-                .toList());
         auditoriaService.registrar("CONTRATO_ADMISSAO_ATUALIZADO", "CONTRATO_TRABALHO", salvo.getId());
         return paraContratoResponse(salvo);
     }
@@ -410,21 +394,6 @@ public class AdmissaoService {
         return jornada;
     }
 
-    private List<Rubrica> buscarRubricasAtivas(List<Long> rubricaIds) {
-        Set<Long> idsUnicos = new LinkedHashSet<>(rubricaIds);
-        if (idsUnicos.size() != rubricaIds.size()) {
-            throw new ContratoAdmissaoInvalidoException("A lista de rubricas contém itens duplicados.");
-        }
-        List<Rubrica> rubricas = rubricaRepository.findAllById(idsUnicos);
-        if (rubricas.size() != idsUnicos.size()) {
-            throw new RecursoNaoEncontradoException("Rubrica");
-        }
-        if (rubricas.stream().anyMatch(rubrica -> !Boolean.TRUE.equals(rubrica.getAtivo()))) {
-            throw new ContratoAdmissaoInvalidoException("A lista de rubricas contém item inativo.");
-        }
-        return rubricas;
-    }
-
     private void validarDatasDoContrato(LocalDate dataNascimento, LocalDate dataAdmissao, LocalDate dataTerminoPrevista) {
         if (!dataAdmissao.isAfter(dataNascimento)) {
             throw new ContratoAdmissaoInvalidoException("A data de admissão deve ser posterior à data de nascimento.");
@@ -454,14 +423,6 @@ public class AdmissaoService {
         }
         validarDatasDoContrato(colaborador.getDataNascimento(), contrato.getDataAdmissao(), contrato.getDataTerminoPrevista());
         validarRemuneracao(contrato.getCargo(), contrato.getRemuneracaoAtual());
-    }
-
-    private ContratoRubrica criarContratoRubrica(ContratoTrabalho contrato, Rubrica rubrica) {
-        ContratoRubrica contratoRubrica = new ContratoRubrica();
-        contratoRubrica.setContrato(contrato);
-        contratoRubrica.setRubrica(rubrica);
-        contratoRubrica.setInicioVigencia(contrato.getDataAdmissao());
-        return contratoRubrica;
     }
 
     private void registrarAlteracaoInicial(ContratoTrabalho contrato) {
@@ -545,16 +506,6 @@ public class AdmissaoService {
     }
 
     private ContratoAdmissaoResponse paraContratoResponse(ContratoTrabalho contrato) {
-        List<RubricaContratoAdmissaoResponse> rubricas = contratoRubricaRepository.findAllByContratoId(contrato.getId()).stream()
-                .map(contratoRubrica -> new RubricaContratoAdmissaoResponse(
-                        contratoRubrica.getId(),
-                        contratoRubrica.getRubrica().getId(),
-                        contratoRubrica.getRubrica().getCodigoESocial(),
-                        contratoRubrica.getRubrica().getDescricao(),
-                        contratoRubrica.getRubrica().getTipo(),
-                        contratoRubrica.getRubrica().getTipoValor()
-                ))
-                .toList();
         return new ContratoAdmissaoResponse(
                 contrato.getId(),
                 contrato.getMatricula(),
@@ -566,8 +517,7 @@ public class AdmissaoService {
                 contrato.getStatus(),
                 contrato.getCargo().getId(),
                 contrato.getDepartamento().getId(),
-                contrato.getJornadaTrabalho().getId(),
-                rubricas
+                contrato.getJornadaTrabalho().getId()
         );
     }
 

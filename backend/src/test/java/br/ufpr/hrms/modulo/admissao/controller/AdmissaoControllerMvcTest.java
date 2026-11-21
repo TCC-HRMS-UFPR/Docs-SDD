@@ -228,8 +228,7 @@ class AdmissaoControllerMvcTest {
                         StatusContrato.EM_ADMISSAO,
                         8L,
                         9L,
-                        10L,
-                        java.util.List.of()
+                        10L
                 ));
 
         mockMvc.perform(put("/api/admissoes/7/contrato")
@@ -300,8 +299,7 @@ class AdmissaoControllerMvcTest {
                   "dataAdmissao": "2026-10-01",
                   "dataTerminoPrevista": null,
                   "remuneracaoAtual": 3500.00,
-                  "clausulaAssecuratoria": false,
-                  "rubricaIds": []
+                  "clausulaAssecuratoria": false
                 }
                 """;
     }

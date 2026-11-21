@@ -12,12 +12,6 @@ import br.ufpr.hrms.modulo.colaboradores.repository.DependenteRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.EmpresaRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.EstabelecimentoRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.JornadaTrabalhoRepository;
-import br.ufpr.hrms.modulo.folha_de_pagamento.model.ContratoRubrica;
-import br.ufpr.hrms.modulo.folha_de_pagamento.model.Rubrica;
-import br.ufpr.hrms.modulo.folha_de_pagamento.model.TipoRubrica;
-import br.ufpr.hrms.modulo.folha_de_pagamento.model.TipoValorRubrica;
-import br.ufpr.hrms.modulo.folha_de_pagamento.repository.ContratoRubricaRepository;
-import br.ufpr.hrms.modulo.folha_de_pagamento.repository.RubricaRepository;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -61,12 +55,6 @@ class ModeloRelacionalJpaTest {
     @Autowired
     private AlteracaoContratualRepository alteracaoRepository;
 
-    @Autowired
-    private RubricaRepository rubricaRepository;
-
-    @Autowired
-    private ContratoRubricaRepository contratoRubricaRepository;
-
     @Test
     void persistsTheStructuralHierarchyAndTheFutureAdmissionRelations() {
         Empresa empresa = empresaRepository.saveAndFlush(empresa());
@@ -86,8 +74,6 @@ class ModeloRelacionalJpaTest {
                 contrato(colaborador, cargo, departamento, jornada));
         Dependente dependente = dependenteRepository.saveAndFlush(dependente(colaborador, "39053344705"));
         AlteracaoContratual alteracao = alteracaoRepository.saveAndFlush(alteracao(contrato, cargo, departamento, jornada));
-        Rubrica rubrica = rubricaRepository.saveAndFlush(rubrica());
-        ContratoRubrica contratoRubrica = contratoRubricaRepository.saveAndFlush(contratoRubrica(contrato, rubrica));
 
         entityManager.clear();
 
@@ -95,8 +81,6 @@ class ModeloRelacionalJpaTest {
         ContratoTrabalho contratoRecuperado = contratoRepository.findById(contrato.getId()).orElseThrow();
         Dependente dependenteRecuperado = dependenteRepository.findById(dependente.getId()).orElseThrow();
         AlteracaoContratual alteracaoRecuperada = alteracaoRepository.findById(alteracao.getId()).orElseThrow();
-        ContratoRubrica contratoRubricaRecuperada = contratoRubricaRepository.findById(contratoRubrica.getId())
-                .orElseThrow();
 
         assertThat(colaboradorRecuperado.getContratos()).anySatisfy(
                 contratoVinculado -> assertThat(contratoVinculado.getId()).isEqualTo(contrato.getId()));
@@ -114,8 +98,6 @@ class ModeloRelacionalJpaTest {
         assertThat(dependenteRecuperado.getColaborador().getId()).isEqualTo(colaborador.getId());
         assertThat(alteracaoRecuperada.getContrato().getId()).isEqualTo(contrato.getId());
         assertThat(alteracaoRecuperada.getCargo().getId()).isEqualTo(cargo.getId());
-        assertThat(contratoRubricaRecuperada.getContrato().getId()).isEqualTo(contrato.getId());
-        assertThat(contratoRubricaRecuperada.getRubrica().getId()).isEqualTo(rubrica.getId());
     }
 
     @Test
@@ -237,28 +219,5 @@ class ModeloRelacionalJpaTest {
         alteracao.setMotivo(MotivoAlteracaoContratual.ADMISSAO);
         alteracao.setContrato(contrato);
         return alteracao;
-    }
-
-    private Rubrica rubrica() {
-        Rubrica rubrica = new Rubrica();
-        rubrica.setCodigoESocial("1000");
-        rubrica.setDescricao("Auxílio teste");
-        rubrica.setTipo(TipoRubrica.PROVENTO);
-        rubrica.setTipoValor(TipoValorRubrica.VALOR_FIXO);
-        rubrica.setValorFixo(new BigDecimal("250.00"));
-        rubrica.setIncideInss(false);
-        rubrica.setIncideFgts(false);
-        rubrica.setIncideIrrf(false);
-        rubrica.setAtivo(true);
-        return rubrica;
-    }
-
-    private ContratoRubrica contratoRubrica(ContratoTrabalho contrato, Rubrica rubrica) {
-        ContratoRubrica contratoRubrica = new ContratoRubrica();
-        contratoRubrica.setContrato(contrato);
-        contratoRubrica.setRubrica(rubrica);
-        contratoRubrica.setInicioVigencia(LocalDate.of(2026, 1, 5));
-        contratoRubrica.setValorAplicado(new BigDecimal("250.00"));
-        return contratoRubrica;
     }
 }

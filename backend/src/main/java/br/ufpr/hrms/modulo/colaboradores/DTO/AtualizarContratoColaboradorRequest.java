@@ -7,7 +7,6 @@ import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
 
 public record AtualizarContratoColaboradorRequest(
         @NotNull(message = "O cargo é obrigatório")
@@ -25,8 +24,6 @@ public record AtualizarContratoColaboradorRequest(
         BigDecimal remuneracaoAtual,
         @NotNull(message = "Informe a cláusula assecuratória")
         Boolean clausulaAssecuratoria,
-        @NotNull(message = "A lista de rubricas é obrigatória")
-        List<@NotNull(message = "A rubrica é obrigatória") Long> rubricaIds,
         @NotNull(message = "A data de vigência é obrigatória")
         LocalDate dataVigencia,
         @NotNull(message = "O motivo da alteração é obrigatório")

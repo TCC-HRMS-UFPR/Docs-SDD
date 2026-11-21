@@ -93,10 +93,24 @@ LDAP_SEED_ROLE_MEMBER_GESTOR_RH=""
 LDAP_SEED_ROLE_MEMBER_ADMIN=""
 
 if is_true "${LDAP_SEED_ON_INIT:-}"; then
-    LDAP_SEED_ROLE_MEMBER_FUNCIONARIO="member: uid=usuario_funcionario,ou=users,${LDAP_BASE_DN}"
-    LDAP_SEED_ROLE_MEMBER_GESTOR="member: uid=usuario_gestor,ou=users,${LDAP_BASE_DN}"
-    LDAP_SEED_ROLE_MEMBER_FUNCIONARIO_RH="member: uid=usuario_funcionario_rh,ou=users,${LDAP_BASE_DN}"
-    LDAP_SEED_ROLE_MEMBER_GESTOR_RH="member: uid=usuario_gestor_rh,ou=users,${LDAP_BASE_DN}"
+    # colaborador-{id}: usuários dos colaboradores de exemplo (ids de backend/src/main/resources/db/demo).
+    # Como na admissão, todo colaborador tem o perfil base FUNCIONARIO; os demais são delegados por cima.
+    LDAP_SEED_ROLE_MEMBER_FUNCIONARIO="member: uid=usuario_funcionario,ou=users,${LDAP_BASE_DN}
+member: uid=colaborador-1,ou=users,${LDAP_BASE_DN}
+member: uid=colaborador-2,ou=users,${LDAP_BASE_DN}
+member: uid=colaborador-3,ou=users,${LDAP_BASE_DN}
+member: uid=colaborador-4,ou=users,${LDAP_BASE_DN}
+member: uid=colaborador-5,ou=users,${LDAP_BASE_DN}
+member: uid=colaborador-6,ou=users,${LDAP_BASE_DN}
+member: uid=colaborador-7,ou=users,${LDAP_BASE_DN}
+member: uid=colaborador-8,ou=users,${LDAP_BASE_DN}"
+    LDAP_SEED_ROLE_MEMBER_GESTOR="member: uid=usuario_gestor,ou=users,${LDAP_BASE_DN}
+member: uid=colaborador-4,ou=users,${LDAP_BASE_DN}
+member: uid=colaborador-6,ou=users,${LDAP_BASE_DN}"
+    LDAP_SEED_ROLE_MEMBER_FUNCIONARIO_RH="member: uid=usuario_funcionario_rh,ou=users,${LDAP_BASE_DN}
+member: uid=colaborador-2,ou=users,${LDAP_BASE_DN}"
+    LDAP_SEED_ROLE_MEMBER_GESTOR_RH="member: uid=usuario_gestor_rh,ou=users,${LDAP_BASE_DN}
+member: uid=colaborador-1,ou=users,${LDAP_BASE_DN}"
     LDAP_SEED_ROLE_MEMBER_ADMIN="member: uid=usuario_admin,ou=users,${LDAP_BASE_DN}"
 fi
 

@@ -4,7 +4,6 @@ import br.ufpr.hrms.modulo.colaboradores.model.StatusContrato;
 import br.ufpr.hrms.modulo.colaboradores.model.TipoContrato;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
 
 public record ContratoAdmissaoResponse(
         Long id,
@@ -17,7 +16,6 @@ public record ContratoAdmissaoResponse(
         StatusContrato status,
         Long cargoId,
         Long departamentoId,
-        Long jornadaTrabalhoId,
-        List<RubricaContratoAdmissaoResponse> rubricas
+        Long jornadaTrabalhoId
 ) {
 }

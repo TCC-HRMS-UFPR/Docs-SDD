@@ -15,7 +15,7 @@ if is_true "${LDAP_SEED_ON_INIT:-}"; then
         || die "falha ao carregar o DIT de teste"
     rm -f "$_seed_ldif"
     unset LDAP_SEED_PASSWORD_HASH _seed_ldif
-    log "DIT de teste carregado: 5 usuarios e associacoes para os 5 papeis em ou=roles"
+    log "DIT de teste carregado: 5 usuarios de papel, 8 colaboradores de exemplo e associacoes em ou=roles"
 else
     log "LDAP_SEED_ON_INIT desligado — DIT de teste nao sera carregado"
 fi
