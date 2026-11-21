@@ -15,12 +15,14 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.ColumnDefault;
 
 @Getter
 @Setter
@@ -65,6 +67,13 @@ public class StatusCompetenciaFluxoCalculo {
     private BigDecimal totalBrutoCalculado;
 
     private Integer totalContratosCalculados;
+
+    // Controle otimista: fechamento, reabertura, publicação, seleção e cálculo concorrentes não se
+    // sobrescrevem; o segundo recebe 409. Padrão 0 no DDL porque o seed "demo" insere sem esta coluna.
+    @Version
+    @ColumnDefault("0")
+    @Column(nullable = false)
+    private long versao;
 
     public StatusCompetenciaFluxoCalculo(Competencia competencia, FluxoCalculo fluxoCalculo) {
         this.competencia = competencia;
