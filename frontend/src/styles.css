@@ -29,3 +29,27 @@ body {
   margin: 0;
   background: var(--color-volsung-canvas);
 }
+
+/* Holerite: "Salvar como PDF" pelo navegador. Só o conteúdo da página vai para a impressão. */
+@media print {
+  app-sidebar,
+  app-assistente-chat,
+  .no-print {
+    display: none !important;
+  }
+
+  .h-screen {
+    height: auto !important;
+  }
+
+  main,
+  main > section {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
+
+  body,
+  :root {
+    background: #fff;
+  }
+}
