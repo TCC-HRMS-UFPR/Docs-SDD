@@ -2,6 +2,7 @@ modulepath /usr/lib/ldap
 moduleload back_mdb
 moduleload pw-sha2
 moduleload ppolicy
+moduleload refint
 
 include     /etc/ldap/schema/core.schema
 include     /etc/ldap/schema/cosine.schema
@@ -92,3 +93,9 @@ index member             eq
 
 overlay ppolicy
 ppolicy_default "cn=volsung-password-policy,ou=services,${LDAP_BASE_DN}"
+
+# Ao apagar um usuário, retira o DN dele dos grupos de perfil; sem isso, uma conta futura com o
+# mesmo uid herdaria os perfis. A conta de bind já é membro fixo de todos os grupos.
+overlay refint
+refint_attributes member
+refint_nothing "${LDAP_KEYCLOAK_BIND_DN}"

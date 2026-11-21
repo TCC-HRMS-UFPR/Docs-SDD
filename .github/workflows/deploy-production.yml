@@ -92,6 +92,12 @@ jobs:
           set -euo pipefail
           compose=(docker compose --project-directory "$DEPLOY_DIRECTORY" --env-file "$DEPLOY_DIRECTORY/.env" -f "$GITHUB_WORKSPACE/docker-compose.production.yml")
           IMAGE_TAG="$IMAGE_TAG" "${compose[@]}" run --rm keycloak-config-cli
+      - name: Alinhar contas de demonstração ao seed
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose --project-directory "$DEPLOY_DIRECTORY" --env-file "$DEPLOY_DIRECTORY/.env" -f "$GITHUB_WORKSPACE/docker-compose.production.yml")
+          IMAGE_TAG="$IMAGE_TAG" "${compose[@]}" run --rm --no-deps keycloak-demo-sync
       - name: Aplicar aplicação sem remover serviços externos ao escopo
         shell: bash
         run: |
