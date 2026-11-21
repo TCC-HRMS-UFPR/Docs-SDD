@@ -28,8 +28,8 @@ class CloudflareAssistenteGatewayTest {
             factory.setReadTimeout(Duration.ofSeconds(1));
             var client = RestClient.builder().baseUrl("http://127.0.0.1:" + servidor.getAddress().getPort()).requestFactory(factory).build();
             var gateway = new CloudflareAssistenteGateway(client, properties());
-            var ctx = AssistenteServiceTest.contexto(null);
-            assertThatThrownBy(() -> gateway.consultar(new AssistenteDtos.Mensagem("Pergunta fictícia", List.of(), ctx), ctx))
+            var ctx = AssistenteServiceTest.catalogo(null);
+            assertThatThrownBy(() -> gateway.consultar(AssistenteServiceTest.pedido("Pergunta fictícia", null), ctx))
                     .hasMessageContaining("504").hasMessageNotContaining("127.0.0.1");
         } finally { servidor.stop(0); }
     }
@@ -43,10 +43,10 @@ class CloudflareAssistenteGatewayTest {
             var server = MockRestServiceServer.bindTo(builder).build();
             server.expect(anything()).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
             var gateway = new CloudflareAssistenteGateway(builder.build(), properties());
-            var ctx = AssistenteServiceTest.contexto(null);
-            gateway.consultar(new AssistenteDtos.Mensagem("marcador-privado-ficticio", List.of(), ctx), ctx);
+            var ctx = AssistenteServiceTest.catalogo(null);
+            gateway.consultar(AssistenteServiceTest.pedido("marcador-privado-ficticio", null), ctx);
             assertThat(appender.list).allSatisfy(event -> assertThat(event.getFormattedMessage())
-                    .doesNotContain("marcador-privado-ficticio", "salario_base", "token-ficticio"));
+                    .doesNotContain("marcador-privado-ficticio", "SALARIO_BASE", "token-ficticio"));
             server.verify();
         } finally { logger.detachAppender(appender); logger.setLevel(nivelAnterior); appender.stop(); }
     }
@@ -64,8 +64,8 @@ class CloudflareAssistenteGatewayTest {
                 .andExpect(jsonPath("$.response_format.json_schema.schema.additionalProperties").value(false))
                 .andRespond(withSuccess("{\"choices\":[]}", MediaType.APPLICATION_JSON));
         var gateway = new CloudflareAssistenteGateway(builder.build(), properties());
-        var ctx = AssistenteServiceTest.contexto(null);
-        gateway.consultar(new AssistenteDtos.Mensagem("Use dados fictícios", List.of(), ctx), ctx);
+        var ctx = AssistenteServiceTest.catalogo(null);
+        gateway.consultar(AssistenteServiceTest.pedido("Use dados fictícios", null), ctx);
         server.verify();
     }
     @Test void rejeitaIncompatibilidadeSemRemoverSchemaNemRepetirChamada() throws Exception {
@@ -74,8 +74,8 @@ class CloudflareAssistenteGatewayTest {
         server.expect(anything()).andRespond(withStatus(HttpStatus.BAD_REQUEST)
                 .body("conteudo-interno-que-nao-deve-vazar"));
         var gateway = new CloudflareAssistenteGateway(builder.build(), properties());
-        var ctx = AssistenteServiceTest.contexto(null);
-        assertThatThrownBy(() -> gateway.consultar(new AssistenteDtos.Mensagem("Use dados fictícios", List.of(), ctx), ctx))
+        var ctx = AssistenteServiceTest.catalogo(null);
+        assertThatThrownBy(() -> gateway.consultar(AssistenteServiceTest.pedido("Use dados fictícios", null), ctx))
                 .hasMessageContaining("502").hasMessageNotContaining("conteudo-interno");
         server.verify();
     }
@@ -84,15 +84,15 @@ class CloudflareAssistenteGatewayTest {
         var server = MockRestServiceServer.bindTo(builder).build();
         server.expect(anything()).andRespond(withSuccess(" ".repeat(65537), MediaType.APPLICATION_JSON));
         var gateway = new CloudflareAssistenteGateway(builder.build(), properties());
-        var ctx = AssistenteServiceTest.contexto(null);
-        assertThatThrownBy(() -> gateway.consultar(new AssistenteDtos.Mensagem("Use dados fictícios", List.of(), ctx), ctx)).hasMessageContaining("502");
+        var ctx = AssistenteServiceTest.catalogo(null);
+        assertThatThrownBy(() -> gateway.consultar(AssistenteServiceTest.pedido("Use dados fictícios", null), ctx)).hasMessageContaining("502");
         server.verify();
     }
     @Test void validaConfiguracaoSemExporValores() {
         assertThatThrownBy(() -> new AssistenteProperties(true, "invalido", "gateway", "segredo-ficticio", "dynamic/teste", null, 1500))
                 .hasMessageNotContaining("segredo-ficticio");
         assertThat(properties().toString()).doesNotContain("token-ficticio");
-        assertThatThrownBy(() -> new AssistenteProperties(false, null, null, null, null, Duration.ofSeconds(61), 1500)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new AssistenteProperties(false, null, null, null, null, Duration.ofSeconds(46), 1500)).isInstanceOf(IllegalArgumentException.class);
     }
     static AssistenteProperties properties() { return new AssistenteProperties(true, "0".repeat(32), "gateway-ficticio", "token-ficticio", "dynamic/teste", Duration.ofSeconds(30), 1500); }
 }

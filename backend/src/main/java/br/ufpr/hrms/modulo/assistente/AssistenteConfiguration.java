@@ -1,6 +1,7 @@
 package br.ufpr.hrms.modulo.assistente;
 
 import java.net.http.HttpClient;
+import java.time.Duration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.*;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -13,9 +14,13 @@ public class AssistenteConfiguration {
     RestClient assistenteRestClient(AssistenteProperties properties) {
         var factory = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.NEVER)
-                .connectTimeout(properties.requestTimeout()).build());
+                .connectTimeout(menor(properties.requestTimeout(), AssistenteProperties.LIMITE_CONEXAO)).build());
         factory.setReadTimeout(properties.requestTimeout());
         return RestClient.builder().baseUrl("https://api.cloudflare.com/client/v4")
                 .requestFactory(factory).build();
+    }
+
+    private static Duration menor(Duration a, Duration b) {
+        return a.compareTo(b) <= 0 ? a : b;
     }
 }
