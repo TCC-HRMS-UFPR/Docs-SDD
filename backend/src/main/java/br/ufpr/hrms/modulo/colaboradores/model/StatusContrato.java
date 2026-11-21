@@ -7,10 +7,9 @@ public enum StatusContrato {
     EM_ADMISSAO,
     ATIVO,
     AFASTADO,
-    FERIAS,
     ENCERRADO,
     CANCELADO;
 
-    // Situações que recebem folha. Férias e afastamento não mudam o cálculo (fora do escopo).
-    public static final Set<StatusContrato> COM_FOLHA = EnumSet.of(ATIVO, FERIAS, AFASTADO);
+    // Situações que recebem folha. AFASTADO é só informativo e não muda o cálculo (limitação registrada).
+    public static final Set<StatusContrato> COM_FOLHA = EnumSet.of(ATIVO, AFASTADO);
 }

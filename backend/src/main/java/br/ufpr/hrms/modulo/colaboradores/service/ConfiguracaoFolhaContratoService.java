@@ -170,8 +170,8 @@ public class ConfiguracaoFolhaContratoService {
         auditoriaService.registrar("EXCLUIR_ASSOCIACAO_CALCULO", "AssociacaoCalculoContratual", idAssociacao);
     }
 
-    // Uso por outros services, na transação deles. REVISAR: chamar no fluxo que encerra o contrato
-    // (status ENCERRADO), que ainda não existe no módulo colaboradores.
+    // Uso por outros services, na transação deles. Nenhum fluxo encerra contratos hoje: o desligamento
+    // ficou fora do escopo do TCC (limitação registrada). Fica pronto para quando esse fluxo existir.
     public void encerrarConfiguracao(ContratoTrabalho contrato) {
         OffsetDateTime agora = OffsetDateTime.now(FUSO);
         contrato.getEntradasContratuaisAtivas().forEach(entrada -> entrada.setHoraExclusao(agora));
