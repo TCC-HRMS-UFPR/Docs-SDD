@@ -1,0 +1,274 @@
+<div class="mx-auto max-w-6xl">
+  <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <a
+        routerLink="/funcionario-rh/folha"
+        class="mb-2 inline-block text-sm text-volsung-primary underline"
+        >← Competências</a
+      >
+      <p class="mb-2 text-sm font-semibold text-volsung-accent">FOLHA DE PAGAMENTO</p>
+      <h1 class="text-3xl font-bold text-volsung-ink">
+        Revisar cálculos
+        @if (referencia) {
+          <span class="text-volsung-muted">· {{ rotuloCompetencia(referencia) }}</span>
+        }
+      </h1>
+      <p class="mt-2 text-volsung-muted">
+        Confira as folhas do upload em uso. Fechar bloqueia novos envios; publicar libera os
+        holerites aos colaboradores.
+      </p>
+    </div>
+    @if (competencia(); as atual) {
+      <p-tag
+        [value]="rotuloStatusCompetencia(atual.status)"
+        [severity]="severidadeCompetencia(atual.status)"
+      />
+    }
+  </header>
+
+  @if (mensagemSucesso()) {
+    <p-message severity="success" styleClass="mb-6 w-full">{{ mensagemSucesso() }}</p-message>
+  }
+  @if (mensagemErro()) {
+    <p-message severity="error" styleClass="mb-6 w-full">{{ mensagemErro() }}</p-message>
+  }
+
+  @if (gestorRh && competencia()) {
+    <section
+      class="mb-8 flex flex-wrap items-center gap-3 rounded-lg border border-volsung-border bg-volsung-surface p-5 shadow-sm"
+      aria-label="Ações da competência"
+    >
+      @switch (status()) {
+        @case ('CALCULADA') {
+          <p-button
+            label="Fechar competência"
+            icon="pi pi-lock"
+            [loading]="processando()"
+            (onClick)="executar('FECHAR')"
+          />
+        }
+        @case ('FECHADA') {
+          <p-button
+            label="Publicar holerites"
+            icon="pi pi-send"
+            [loading]="processando()"
+            (onClick)="executar('PUBLICAR')"
+          />
+          <p-button
+            label="Reabrir"
+            icon="pi pi-lock-open"
+            severity="secondary"
+            [disabled]="processando()"
+            (onClick)="abrirReabertura()"
+          />
+        }
+        @case ('PUBLICADA') {
+          <p-button
+            label="Despublicar"
+            icon="pi pi-eye-slash"
+            severity="secondary"
+            [loading]="processando()"
+            (onClick)="executar('DESPUBLICAR')"
+          />
+        }
+        @default {
+          <span class="text-sm text-volsung-muted"
+            >Sem upload calculado ainda: envie os eventos de jornada para poder fechar.</span
+          >
+        }
+      }
+    </section>
+  }
+
+  <section
+    class="mb-8 rounded-lg border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+    aria-labelledby="titulo-uploads"
+  >
+    <h2 id="titulo-uploads" class="mb-4 text-lg font-bold text-volsung-ink">Uploads</h2>
+    <div class="overflow-x-auto">
+      <p-table
+        [value]="uploads()"
+        [tableStyle]="{ 'min-width': '44rem' }"
+        styleClass="p-datatable-sm"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th scope="col">Upload</th>
+            <th scope="col">Responsável</th>
+            <th scope="col">Status</th>
+            <th scope="col" class="text-right">Ações</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-upload>
+          <tr [class.bg-blue-50]="uploadExibido() === upload.id">
+            <td class="font-semibold">
+              #{{ upload.id }}
+              @if (competencia()?.idUploadUtilizado === upload.id) {
+                <span class="ml-1 text-xs font-normal text-volsung-muted">(em uso)</span>
+              }
+            </td>
+            <td>{{ upload.nomeResponsavel }}</td>
+            <td>
+              <p-tag
+                [value]="rotuloStatusUpload(upload.status)"
+                [severity]="severidadeUpload(upload.status)"
+              />
+            </td>
+            <td class="text-right whitespace-nowrap">
+              @if (upload.status === 'CALCULADO' && uploadExibido() !== upload.id) {
+                <p-button
+                  label="Ver folhas"
+                  severity="secondary"
+                  variant="text"
+                  (onClick)="exibirUpload(upload.id)"
+                />
+              }
+              @if (podeSelecionar(upload)) {
+                <p-button
+                  label="Usar este upload"
+                  severity="secondary"
+                  variant="text"
+                  [disabled]="processando()"
+                  (onClick)="selecionarUpload(upload)"
+                />
+              }
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="4" class="py-6 text-center text-volsung-muted">Nenhum upload enviado.</td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  </section>
+
+  <section
+    class="rounded-lg border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+    aria-labelledby="titulo-folhas"
+  >
+    <h2 id="titulo-folhas" class="mb-1 text-lg font-bold text-volsung-ink">
+      Folhas
+      @if (uploadExibido() !== null) {
+        <span class="text-volsung-muted">do upload #{{ uploadExibido() }}</span>
+      }
+    </h2>
+    @if (folhas().length) {
+      <p class="mb-4 text-sm text-volsung-muted">
+        {{ folhas().length }} contratos · proventos {{ formatarMoeda(totais().proventos) }} ·
+        descontos {{ formatarMoeda(totais().descontos) }} · líquido
+        {{ formatarMoeda(totais().liquido) }}
+      </p>
+    }
+    <div class="overflow-x-auto">
+      <p-table
+        [value]="folhas()"
+        [loading]="carregando()"
+        [tableStyle]="{ 'min-width': '44rem' }"
+        dataKey="matricula"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th scope="col">Matrícula</th>
+            <th scope="col" class="text-right">Proventos</th>
+            <th scope="col" class="text-right">Descontos</th>
+            <th scope="col" class="text-right">Líquido</th>
+            <th scope="col" class="text-right">Detalhe</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-folha>
+          <tr>
+            <td class="font-semibold">{{ folha.matricula }}</td>
+            <td class="text-right">{{ formatarMoeda(folha.totalProventos) }}</td>
+            <td class="text-right">{{ formatarMoeda(folha.totalDescontos) }}</td>
+            <td class="text-right font-semibold">{{ formatarMoeda(folha.salarioLiquido) }}</td>
+            <td class="text-right">
+              <p-button
+                [label]="folhaAberta() === folha.matricula ? 'Ocultar' : 'Ver rubricas'"
+                severity="secondary"
+                variant="text"
+                [ariaExpanded]="folhaAberta() === folha.matricula"
+                (onClick)="alternarFolha(folha.matricula)"
+              />
+            </td>
+          </tr>
+          @if (folhaAberta() === folha.matricula) {
+            <tr>
+              <td colspan="5" class="bg-slate-50">
+                <div class="grid gap-4 p-3 md:grid-cols-2">
+                  @for (grupo of valores(folha); track grupo.titulo) {
+                    <div>
+                      <h3 class="mb-1 text-sm font-semibold text-volsung-ink">
+                        {{ grupo.titulo }}
+                      </h3>
+                      <dl class="text-sm">
+                        @for (item of grupo.itens; track item.variavel) {
+                          <div class="flex justify-between border-b border-slate-200 py-1">
+                            <dt>{{ rotuloVariavel(item.variavel) }}</dt>
+                            <dd>
+                              {{
+                                grupo.titulo === 'Valores intermediários'
+                                  ? item.valor
+                                  : formatarMoeda(item.valor)
+                              }}
+                            </dd>
+                          </div>
+                        }
+                      </dl>
+                    </div>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="5" class="py-8 text-center text-volsung-muted">
+              Nenhuma folha calculada para exibir.
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  </section>
+
+  <p-dialog
+    header="Reabrir competência"
+    [modal]="true"
+    [visible]="dialogoReabertura()"
+    (visibleChange)="dialogoReabertura.set($event)"
+    [style]="{ width: '32rem' }"
+  >
+    <label class="flex flex-col gap-1 text-sm font-medium text-volsung-ink" for="justificativa">
+      Justificativa
+      <textarea
+        id="justificativa"
+        pTextarea
+        rows="4"
+        [formControl]="justificativa"
+        [attr.maxlength]="JUSTIFICATIVA_MAXIMA"
+        aria-describedby="justificativa-ajuda"
+      ></textarea>
+    </label>
+    <p id="justificativa-ajuda" class="mt-1 text-xs text-volsung-muted">
+      Entre {{ JUSTIFICATIVA_MINIMA }} e {{ JUSTIFICATIVA_MAXIMA }} caracteres; fica registrada na
+      auditoria. ({{ justificativa.value.length }}/{{ JUSTIFICATIVA_MAXIMA }})
+    </p>
+    @if (justificativa.invalid && justificativa.touched) {
+      <p-message severity="error" styleClass="mt-3 w-full">
+        Escreva o motivo da reabertura com pelo menos {{ JUSTIFICATIVA_MINIMA }} caracteres.
+      </p-message>
+    }
+    <div class="mt-5 flex justify-end gap-2">
+      <p-button
+        label="Cancelar"
+        severity="secondary"
+        variant="text"
+        (onClick)="dialogoReabertura.set(false)"
+      />
+      <p-button label="Reabrir" [loading]="processando()" (onClick)="confirmarReabertura()" />
+    </div>
+  </p-dialog>
+</div>
