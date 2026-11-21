@@ -3,6 +3,7 @@ package br.ufpr.hrms.modulo.folha_pagamento.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import br.ufpr.hrms.modulo.folha_pagamento.exception.JustificativaInvalidaException;
 import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
 import br.ufpr.hrms.modulo.colaboradores.model.Cargo;
 import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
@@ -46,6 +47,7 @@ import br.ufpr.hrms.modulo.folha_pagamento.repository.FluxoCalculoRepository;
 import br.ufpr.hrms.modulo.folha_pagamento.repository.UploadRepository;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -55,9 +57,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.annotation.Transactional;
 
 // O cálculo é chamado de forma síncrona: em teste a transação não comita, então o evento AFTER_COMMIT não dispara.
@@ -69,6 +72,10 @@ class ProcessamentoFolhaServiceTest {
     private static final int ANO = 2026;
     private static final Mes MES = Mes.DEZEMBRO;
     private static final TipoCompetencia TIPO = TipoCompetencia.ORDINARIA;
+    private static final String JUSTIFICATIVA = "Faltou o adicional noturno do Bruno.";
+
+    @Autowired
+    private br.ufpr.hrms.modulo.auditoria.repository.EventoAuditoriaRepository eventoAuditoriaRepository;
 
     @Autowired
     private ProcessamentoFolhaService service;
@@ -114,8 +121,8 @@ class ProcessamentoFolhaServiceTest {
         competenciaService.criar(FLUXO, new CompetenciaRequest(ANO, MES, TIPO));
 
         colaborador = estruturaColaborador();
-        // Usuário logado = este colaborador, pela convenção de username da admissão.
-        autenticarComo(ColaboradorAutenticadoResolver.PREFIXO_USERNAME + colaborador.getId());
+        // Usuário logado = este colaborador, vinculado à conta pelo "sub" do token.
+        autenticarComo(colaborador);
         contrato = contrato(colaborador, "MAT-0001", StatusContrato.ATIVO);
         contrato(colaborador, "MAT-0002", StatusContrato.ATIVO);
 
@@ -180,14 +187,14 @@ class ProcessamentoFolhaServiceTest {
     }
 
     @Test
-    void readsRemuneracaoFromTheContractAndPaysContractsOnVacationOrLeave() {
+    void readsRemuneracaoFromTheContractAndPaysContractsOnLeave() {
         motorService.criar(FLUXO, new VariavelRequest(Variavel.NOME_REMUNERACAO, TipoVariavel.CONTRATUAL,
                 null, false, null));
         motorService.criar(FLUXO, new VariavelRequest("SALARIO", TipoVariavel.CALCULO, TipoRubrica.PROVENTO,
                 false, "#REMUNERACAO * 1"));
-        ContratoTrabalho emFerias = contrato(colaborador, "MAT-0003", StatusContrato.FERIAS);
-        emFerias.setRemuneracaoAtual(new BigDecimal("4200.00"));
-        contrato(colaborador, "MAT-0004", StatusContrato.AFASTADO);
+        ContratoTrabalho afastado = contrato(colaborador, "MAT-0003", StatusContrato.AFASTADO);
+        afastado.setRemuneracaoAtual(new BigDecimal("4200.00"));
+        contrato(colaborador, "MAT-0004", StatusContrato.ATIVO);
         contrato(colaborador, "MAT-0005", StatusContrato.EM_ADMISSAO);
         entityManager.flush();
 
@@ -196,7 +203,7 @@ class ProcessamentoFolhaServiceTest {
         assertThat(emAdmissao.mensagemFalha()).contains("MAT-0005", "EM_ADMISSAO");
 
         UploadResponse upload = registrar(item("MAT-0003", Map.of("HORAS_EXTRAS", BigDecimal.ZERO)));
-        // Férias e afastamento contam como contratos que deveriam estar no upload; em admissão, não.
+        // Afastados contam como contratos que deveriam estar no upload; em admissão, não.
         assertThat(upload.contratosAusentes()).containsExactly("MAT-0001", "MAT-0002", "MAT-0004");
 
         service.calcularUpload(upload.id());
@@ -265,16 +272,25 @@ class ProcessamentoFolhaServiceTest {
     @Test
     void refusesUploadsFromUsersThatAreNotColaboradores() {
         long antes = uploadRepository.count();
-        autenticarComo("admin.rh");
+        autenticarComToken("sub-sem-colaborador", "admin.rh");
 
         assertThatThrownBy(() -> registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE))))
                 .isInstanceOf(AccessDeniedException.class);
         assertThat(uploadRepository.count()).isEqualTo(antes);
     }
 
-    private static void autenticarComo(String username) {
+    private void autenticarComo(Colaborador colaborador) {
+        String sub = "sub-colaborador-" + colaborador.getId();
+        colaborador.vincularIdentidade(sub);
+        entityManager.flush();
+        autenticarComToken(sub, ColaboradorAutenticadoResolver.PREFIXO_USERNAME + colaborador.getId());
+    }
+
+    private static void autenticarComToken(String sub, String username) {
+        Jwt jwt = new Jwt("token", Instant.now(), Instant.now().plusSeconds(300), Map.of("alg", "RS256"),
+                Map.of("sub", sub, "preferred_username", username));
         SecurityContext contexto = SecurityContextHolder.createEmptyContext();
-        contexto.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(username, null, List.of()));
+        contexto.setAuthentication(new JwtAuthenticationToken(jwt, List.of()));
         SecurityContextHolder.setContext(contexto);
     }
 
@@ -343,7 +359,7 @@ class ProcessamentoFolhaServiceTest {
         assertThatThrownBy(() -> registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE))))
                 .isInstanceOf(ConflitoFolhaPagamentoException.class);
         assertThat(competenciaService.publicar(FLUXO, ANO, MES, TIPO).status()).isEqualTo(StatusCompetencia.PUBLICADA);
-        assertThatThrownBy(() -> competenciaService.reabrir(FLUXO, ANO, MES, TIPO))
+        assertThatThrownBy(() -> competenciaService.reabrir(FLUXO, ANO, MES, TIPO, JUSTIFICATIVA))
                 .isInstanceOf(ConflitoFolhaPagamentoException.class);
     }
 
@@ -358,8 +374,8 @@ class ProcessamentoFolhaServiceTest {
         assertThatThrownBy(() -> service.buscarMinhasFolhas(ANO, MES))
                 .isInstanceOf(RecursoNaoEncontradoException.class);
 
-        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA);
-        assertThat(competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.PUBLICADA).status())
+        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA, null);
+        assertThat(competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.PUBLICADA, null).status())
                 .isEqualTo(StatusCompetencia.PUBLICADA);
         entityManager.flush();
         entityManager.clear();
@@ -373,13 +389,13 @@ class ProcessamentoFolhaServiceTest {
                 "João da Silva", "52998224725", LocalDate.of(1990, 3, 10), Sexo.MASCULINO, EstadoCivil.CASADO,
                 "01001000", "Praça da Sé", "200", null, "Sé", "São Paulo", "SP");
         entityManager.persist(outro);
-        autenticarComo(ColaboradorAutenticadoResolver.PREFIXO_USERNAME + outro.getId());
+        autenticarComo(outro);
         assertThat(service.listarMinhasCompetencias()).isEmpty();
 
         // PUBLICADA -> FECHADA é despublicar; voltar a ABERTA à mão é recusado.
-        assertThat(competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA).status())
+        assertThat(competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA, null).status())
                 .isEqualTo(StatusCompetencia.FECHADA);
-        assertThatThrownBy(() -> competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.ABERTA))
+        assertThatThrownBy(() -> competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.ABERTA, null))
                 .isInstanceOf(ConflitoFolhaPagamentoException.class);
     }
 
@@ -488,14 +504,36 @@ class ProcessamentoFolhaServiceTest {
     void reopeningAClosedCompetenciaAcceptsUploadsAgain() {
         UploadResponse upload = registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE)));
         service.calcularUpload(upload.id());
-        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA);
+        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA, null);
         assertThatThrownBy(() -> registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE))))
                 .isInstanceOf(ConflitoFolhaPagamentoException.class);
 
-        assertThat(competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.CALCULADA).status())
+        assertThat(competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.CALCULADA, JUSTIFICATIVA).status())
                 .isEqualTo(StatusCompetencia.CALCULADA);
         assertThat(registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE))).status())
                 .isEqualTo(StatusUpload.CALCULANDO);
+    }
+
+    @Test
+    void reopeningRequiresAJustificationThatIsRecordedInTheAuditTrail() {
+        UploadResponse upload = registrar(item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE)));
+        service.calcularUpload(upload.id());
+        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA, null);
+
+        for (String invalida : java.util.Arrays.asList(null, "", "   curta demais      ", "x".repeat(501))) {
+            assertThatThrownBy(() -> competenciaService.alterarStatus(
+                    FLUXO, ANO, MES, TIPO, StatusCompetencia.CALCULADA, invalida))
+                    .isInstanceOf(JustificativaInvalidaException.class);
+        }
+        assertThat(competenciaService.buscar(FLUXO, ANO, MES, TIPO).status()).isEqualTo(StatusCompetencia.FECHADA);
+
+        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.CALCULADA, "  " + JUSTIFICATIVA + " ");
+        assertThat(eventoAuditoriaRepository.findAll()).filteredOn(evento -> evento.getAcao().equals("REABRIR_COMPETENCIA"))
+                .singleElement()
+                .satisfies(evento -> {
+                    assertThat(evento.getDetalhe()).isEqualTo(JUSTIFICATIVA);
+                    assertThat(evento.getAtorId()).isEqualTo("sub-colaborador-" + colaborador.getId());
+                });
     }
 
     @Test
@@ -535,8 +573,8 @@ class ProcessamentoFolhaServiceTest {
                 item("MAT-0001", Map.of("HORAS_EXTRAS", BigDecimal.ONE)),
                 item("MAT-0002", Map.of("HORAS_EXTRAS", BigDecimal.ONE)));
         service.calcularUpload(upload.id());
-        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA);
-        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.PUBLICADA);
+        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA, null);
+        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.PUBLICADA, null);
         entityManager.flush();
         entityManager.clear();
 

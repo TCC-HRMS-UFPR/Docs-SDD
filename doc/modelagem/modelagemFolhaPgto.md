@@ -1,257 +1,62 @@
-# Modelagem Inicial do Módulo de Folha de Pagamento
+# Modelagem do Módulo de Folha de Pagamento
 
 ## Objetivo
-Fazer a documentação da modelagem inicial do módulo de folha de pagamento, focando nas classes/responsabilidades/relacionamentos necessários para apoiar a construção do diagrama de classes da sprint.
+
+Descrever as classes do módulo de folha como foram implementadas (`backend/src/main/java/br/ufpr/hrms/modulo/folha_pagamento/model`) e registrar o que mudou em relação à modelagem inicial da sprint. Revisado em 21/11/2026. O diagrama de classes está em `diagramas/classes/rubricas-oficial.drawio`.
 
 ## Requisitos relacionados
+
 - RF022 – Importação de eventos de jornada
-- RF024 – Cadastro de contratos com vinculação de rubricas
+- RF024 – Configuração da folha do contrato
 - RF025 – Processamento de folha mensal
-- RF026 – Cadastro e configuração de rubricas
-- RF029 – Fechar folha de pagamento
+- RF026 – Configuração do motor de cálculo
+- RF029 – Fechar e publicar a folha de pagamento
 - RF030 – Reabrir folha de pagamento
 - RNF002 – Segurança e Privacidade
 - RNF004 – Auditabilidade de Registros
 
-## Cenários considerados
-A modelagem considera os cenários de cálculo de folha para:
-- funcionário mensalista
-- funcionário horista
-- funcionário aprendiz
+## Ideia central
 
--Integrações com férias, rescisão, rubricas, contratos, eventos de jornada, holerites e fechamento de competência.
+A folha não tem regras trabalhistas no código. Tudo o que entra no cálculo é uma **variável** de um fluxo de cálculo, e cada cálculo é uma expressão que cita outras variáveis (`#NOME`). As variáveis formam um grafo acíclico, calculado em ordem topológica para cada contrato. Rubrica é a variável marcada como provento, desconto ou informativo. Os cenários de mensalista, horista, aprendiz e estagiário são configurações desse mesmo motor.
 
-## Fluxo geral do processamento da folha
-1. Selecionar ou abrir uma competência mensal.
-2. Buscar funcionários com contratos ativos na competência.
-3. Importar ou consultar eventos de jornada do período.
-4. Identificar rubricas fixas vinculadas ao contrato.
-5. Identificar rubricas variáveis lançadas na competência.
-6. Calcular proventos.
-7. Calcular descontos.
-8. Compor bases de INSS, FGTS e IRRF.
-9. Aplicar alíquotas e regras de incidência.
-10. Apurar salário líquido.
-11. Gerar memória de cálculo.
-12. Gerar holerite.
-13. Fechar competência.
-14. Publicar holerites no portal do funcionário.
-15. Registrar logs de auditoria em operações críticas.
+## Fluxo do processamento
 
-## Classes principais sugeridas/Simulacoes
+1. O RH abre a competência (mês e ano), que passa a existir em todos os fluxos habilitados.
+2. O RH envia os eventos de jornada (um upload com as entradas de cada matrícula).
+3. O upload é gravado e calculado em segundo plano: para cada contrato, o motor lê as entradas do upload, a remuneração e os valores do contrato e calcula todas as variáveis.
+4. O RH revisa as folhas; o Gestor de RH escolhe o upload que vale, fecha a competência e, depois, publica os holerites.
+5. Uma competência fechada pode ser reaberta com justificativa, registrada na auditoria.
 
-### Competencia
-Representação do período de apuração da folha, identificando por mês e ano.
+## Classes
 
-Atributos Simulação:
-- id
-- mes
-- ano
-- status
-- dataAbertura
-- dataFechamento
+| Classe | Responsabilidade |
+| --- | --- |
+| `FluxoCalculo` | Agrupa as variáveis de um tipo de cálculo. Hoje há só `FOLHA_PAGAMENTO`, criado pelo seed. |
+| `Variavel` | Nó do cálculo, com nome, tipo (`ENTRADA`, `CONTRATUAL`, `CALCULO`, `CALCULO_CONTRATUAL`), tipo de rubrica opcional e obrigatoriedade (só entradas). Exclusão lógica. |
+| `Calculo` | Subclasse de `Variavel` para os tipos calculados; guarda a expressão. |
+| `Competencia` | Mês e ano (tipo `ORDINARIA`). |
+| `StatusCompetenciaFluxoCalculo` | A competência num fluxo: status (ABERTA, CALCULADA, FECHADA, PUBLICADA), upload em uso, totais e versão para controle de concorrência. Concentra as transições. |
+| `Upload` | Um envio de eventos de jornada, com responsável, horário, status (CALCULANDO, CALCULADO, FALHO), motivo da falha e contratos que ficaram de fora. |
+| `EntradaColaborador` e `Entrada` | Linhas do upload: um contrato e os valores das suas entradas. |
+| `EntradaContratual` | Valor de uma variável `CONTRATUAL` num contrato (ex.: dependentes, horas mensais). Mantido pelo módulo de colaboradores. |
+| `AssociacaoCalculoContratual` | Liga um `CALCULO_CONTRATUAL` aos contratos em que ele vale (ex.: vale-transporte). |
+| `FolhaPagamento` | Resultado de um contrato num upload: totais de proventos e descontos e salário líquido. |
+| `ValorCalculado` | Valor de cada variável naquela folha, com a linha de `EntradaContratual` de origem quando houver. |
 
-Métodos Simulação:
-- abrir()
-- fechar()
-- reabrir()
+## O que mudou em relação à modelagem inicial
 
-### FolhaPagamento
-Processamento da folha de pagamento de uma empresa em determinada competência.
-
-Atributos Simulação:
-- id
-- competencia
-- empresa
-- status
-- dataProcessamento
-- totalProventos
-- totalDescontos
-- totalLiquido
-
-Métodos:
-- processar()
-- recalcular()
-- fechar()
-- reabrir()
-- gerarHolerites()
-
-### ItemFolha
-Representa cada verba calculada na folha de um funcionário.
-
-Atributos:
-- id
-- folhaPagamento
-- funcionario
-- contratoTrabalho
-- rubrica
-- referencia
-- quantidade
-- valor
-- tipo
-- baseINSS
-- baseFGTS
-- baseIRRF
-
-Métodos:
-- calcularValor()
-- calcularIncidencias()
-
-### Rubrica
-Representa uma verba de provento ou desconto utilizada no cálculo da folha.
-
-Atributos:
-- id
-- codigo
-- descricao
-- tipo
-- natureza
-- incideINSS
-- incideFGTS
-- incideIRRF
-- formulaCalculo
-- ativa
-
-Métodos:
-- validarFormula()
-- verificarIncidencia()
-
-### ContratoRubrica
-Representa a vinculação de rubricas fixas ou recorrentes ao contrato de trabalho.
-
-Atributos:
-- id
-- contratoTrabalho
-- rubrica
-- valor
-- percentual
-- dataInicio
-- dataFim
-- ativa
-
-### EventoJornada
-Representa eventos importados ou registrados para compor o cálculo da folha.
-
-Atributos:
-- id
-- funcionario
-- competencia
-- tipoEvento
-- quantidade
-- dataReferencia
-- origem
-
-Exemplos de eventos:
-- horas extras
-- faltas
-- atrasos
-- adicional noturno
-- DSR
-
-### Holerite
-Representa o demonstrativo de pagamento gerado para o funcionário.
-
-Atributos:
-- id
-- funcionario
-- competencia
-- folhaPagamento
-- dataGeracao
-- valorBruto
-- valorDescontos
-- valorLiquido
-- arquivoPdf
-
-Métodos:
-- gerarPDF()
-- disponibilizar()
-
-### MemoriaCalculo
-Registra a composição detalhada do cálculo realizado.
-
-Atributos:
-- id
-- folhaPagamento
-- funcionario
-- descricao
-- baseCalculo
-- aliquota
-- valorCalculado
-- dataRegistro
-
-### TabelaINSS
-Representa as faixas e alíquotas utilizadas para cálculo de INSS.
-
-Atributos:
-- id
-- ano
-- faixaInicial
-- faixaFinal
-- aliquota
-- parcelaDeduzir
-
-### TabelaIRRF
-Representa as faixas e alíquotas utilizadas para cálculo de IRRF.
-
-Atributos:
-- id
-- ano
-- faixaInicial
-- faixaFinal
-- aliquota
-- parcelaDeduzir
-
-### ParametroFGTS
-Representa o percentual ou regra utilizada para cálculo do FGTS.
-
-Atributos:
-- id
-- tipoContrato
-- percentual
-- vigenciaInicio
-- vigenciaFim
-
-### HistoricoProcessamentoFolha
-Representa o histórico de execuções, reprocessamentos, fechamento e reabertura da folha.
-
-Atributo:
-- id
-- folhaPagamento
-- competencia
-- usuarioResponsavel
-- acao
-- dataHora
-- observacao
-
-## Relacionamentos principais
-- Empresa 1..* Funcionario
-- Funcionario 1..* ContratoTrabalho
-- ContratoTrabalho 1..* ContratoRubrica
-- Rubrica 1..* ContratoRubrica
-- Competencia 1..* FolhaPagamento
-- FolhaPagamento 1..* ItemFolha
-- ItemFolha *..1 Rubrica
-- Funcionario 1..* EventoJornada
-- Competencia 1..* EventoJornada
-- FolhaPagamento 1..* Holerite
-- Funcionario 1..* Holerite
-- Competencia 1..* Holerite
-- FolhaPagamento 1..* MemoriaCalculo
-- FolhaPagamento 1..* HistoricoProcessamentoFolha
+| Proposta inicial | Como ficou | Motivo |
+| --- | --- | --- |
+| `Rubrica` com código eSocial, tipo de valor e incidências | `Variavel` com `tipoRubrica`; as incidências estão nas fórmulas das bases | Um só conceito para todo o cálculo (D-07, D-25). |
+| `ContratoRubrica` | `EntradaContratual` e `AssociacaoCalculoContratual` | Separar valores do contrato de cálculos habilitados. |
+| `EventoJornada` com colunas fixas | `EntradaColaborador` e `Entrada`, por nome de variável | As entradas são configuráveis. |
+| `ItemFolha`, `MemoriaCalculo` | `ValorCalculado` (rubricas e valores intermediários) | O mesmo registro serve ao holerite e à memória de cálculo. |
+| `Holerite` | Visão da `FolhaPagamento` no frontend, com impressão em PDF pelo navegador | Não há documento gerado no servidor (D-11). |
+| `TabelaINSS`, `TabelaIRRF`, `ParametroFGTS` | Expressões e valores do contrato (`ALIQUOTA_FGTS`), editados na tela do motor | Tabelas ficam no editor do frontend (D-26). |
+| `HistoricoProcessamentoFolha` | Histórico de `Upload` e `EventoAuditoria` | Cada envio já é um registro imutável. |
 
 ## Integrações com outros módulos
 
-### Integração com colaboradores e contratos
-O módulo de folha depende dos dados de funcionário, contrato de trabalho, cargo, jornada, departamento e empresa. Essas informações definem salário-base, modalidade de pagamento, jornada mensal, rubricas fixas e situação contratual.
-
-### Integração com férias
-Valores de férias calculados e quitados podem impactar a competência mensal, especialmente em relação a descontos, adiantamentos, recibos e demonstrativos.
-
-### Integração com rescisão
-A rescisão pode gerar verbas proporcionais e alterar o status do contrato de trabalho. Dependendo da competência, os valores rescisórios devem ser considerados na folha ou em demonstrativo específico.
-
-### Integração com auditoria
-Operações como fechamento, reabertura, reprocessamento e alteração de rubricas devem gerar registros de auditoria, identificando usuário, data, ação e justificativa.
-
-## Observações para o diagrama de classes
-A classe FolhaPagamento deve centralizar o processamento da competência mensal. A classe ItemFolha deve representar cada verba calculada para um funcionário. A classe Rubrica deve armazenar as regras de incidência e parametrização de proventos e descontos. A classe EventoJornada deve alimentar o cálculo com informações variáveis do período. O fechamento e a reabertura da folha devem gerar histórico e logs de auditoria.
+- **Colaboradores e contratos:** a folha lê a remuneração (`REMUNERACAO`) e a configuração do contrato vigente; o módulo de colaboradores mantém `EntradaContratual` e `AssociacaoCalculoContratual`.
+- **Identidade:** o responsável pelo upload e o dono das folhas consultadas são resolvidos pelo `sub` do token.
+- **Auditoria:** criação e exclusão de competência, uploads, cálculos, seleção de upload e transições de status geram eventos; a reabertura guarda a justificativa.

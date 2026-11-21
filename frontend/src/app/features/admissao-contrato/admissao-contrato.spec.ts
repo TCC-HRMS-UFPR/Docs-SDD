@@ -8,6 +8,7 @@ import { of } from 'rxjs';
 
 import { AdmissaoContratoComponent } from './admissao-contrato';
 import { AuthService } from '../../core/services/auth.service';
+import admissaoGravada from '../../../testing/api/admissao-detalhe.json';
 
 describe('AdmissaoContratoComponent', () => {
   let component: AdmissaoContratoComponent;
@@ -76,7 +77,6 @@ describe('AdmissaoContratoComponent', () => {
       dataTerminoPrevista: '',
       remuneracaoAtual: 3500,
       clausulaAssecuratoria: false,
-      rubricaIds: [11],
     });
 
     component.salvar();
@@ -92,16 +92,39 @@ describe('AdmissaoContratoComponent', () => {
       dataTerminoPrevista: null,
       remuneracaoAtual: 3500,
       clausulaAssecuratoria: false,
-      rubricaIds: [11],
     });
     request.flush({ id: 12 });
 
     expect(router.navigate).toHaveBeenCalledWith(['/rh/admissoes', 7, 'revisao']);
   });
+
+  it('preenche um contrato salvo no formato atual da API, sem rubricas', () => {
+    // Resposta gravada pelo backend (ExemplosApiFrontendMvcTest): se o componente voltar a ler um campo que a
+    // API não devolve, como as rubricas removidas no PR #41, este teste falha.
+    carregarFormulario(
+      httpTesting,
+      structuredClone(admissaoGravada) as unknown as ReturnType<typeof admissaoEmAndamento>,
+    );
+
+    expect(component.erro()).toBe('');
+    expect(component.form.getRawValue()).toEqual({
+      cargoId: 8,
+      departamentoId: 9,
+      jornadaTrabalhoId: 10,
+      tipoContrato: 'CLT_PRAZO_INDETERMINADO',
+      dataAdmissao: '2026-10-01',
+      dataTerminoPrevista: '',
+      remuneracaoAtual: 3500,
+      clausulaAssecuratoria: false,
+    });
+  });
 });
 
-function carregarFormulario(httpTesting: HttpTestingController): void {
-  httpTesting.expectOne('/api/admissoes/7').flush(admissaoEmAndamento());
+function carregarFormulario(
+  httpTesting: HttpTestingController,
+  admissao: ReturnType<typeof admissaoEmAndamento> = admissaoEmAndamento(),
+): void {
+  httpTesting.expectOne('/api/admissoes/7').flush(admissao);
   httpTesting.expectOne('/api/cargos').flush([
     {
       id: 8,
@@ -125,19 +148,9 @@ function carregarFormulario(httpTesting: HttpTestingController): void {
   httpTesting
     .expectOne('/api/jornadas-trabalho')
     .flush([{ id: 10, descricao: '44 horas', horasSemanais: 44, horasMensais: 220, ativo: true }]);
-  httpTesting.expectOne('/api/rubricas').flush([
-    {
-      id: 11,
-      codigoESocial: null,
-      descricao: 'Salário-base',
-      tipo: 'PROVENTO',
-      tipoValor: 'VALOR_FIXO',
-      ativo: true,
-    },
-  ]);
 }
 
-function admissaoEmAndamento() {
+function admissaoEmAndamento(contrato: Record<string, unknown> | null = null) {
   return {
     id: 7,
     status: 'ADMISSAO_EM_ANDAMENTO',
@@ -155,6 +168,6 @@ function admissaoEmAndamento() {
     uf: 'SP',
     emailPessoal: 'maria.souza@example.com',
     dependentes: [],
-    contrato: null,
+    contrato,
   };
 }

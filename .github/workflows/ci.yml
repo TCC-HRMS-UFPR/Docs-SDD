@@ -38,10 +38,13 @@ jobs:
             frontend/scripts/verify-csp-compatible-index.sh
             identity/keycloak/scripts/verify-keycloak-theme.sh
             identity/keycloak/scripts/verify-realm.sh
+            identity/keycloak/scripts/sincronizar-usuarios-demo.sh
       - name: Validar configuração de infraestrutura
         run: |
           sh infra/verify-compose.sh
           sh identity/keycloak/scripts/verify-realm.sh
+          bash identity/keycloak/scripts/sincronizar-usuarios-demo.sh verificar \
+            infra/openldap/seed/dit.ldif.template backend/src/main/resources/db/demo/01-colaboradores.sql
 
   secret-scan:
     name: Segurança — segredos e configurações

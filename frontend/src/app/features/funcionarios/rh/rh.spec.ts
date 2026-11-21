@@ -24,7 +24,6 @@ describe('validações do cadastro de colaboradores ativos', () => {
             listarCargos: () => of([]),
             listarDepartamentos: () => of([]),
             listarJornadasTrabalho: () => of([]),
-            listarRubricas: () => of([]),
           },
         },
       ],
@@ -100,6 +99,5 @@ const colaborador: ColaboradorAtivoDetalheResponse = {
     departamento: 'Departamento',
     jornadaTrabalhoId: 10,
     jornadaTrabalho: 'Jornada',
-    rubricas: [],
   },
 };

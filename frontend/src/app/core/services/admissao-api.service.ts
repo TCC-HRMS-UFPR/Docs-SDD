@@ -13,8 +13,7 @@ export type TipoContrato =
 
 export type StatusColaborador = 'ADMISSAO_EM_ANDAMENTO' | 'CANCELADA' | 'ATIVO' | 'DESLIGADO';
 
-export type StatusContrato =
-  'EM_ADMISSAO' | 'ATIVO' | 'AFASTADO' | 'FERIAS' | 'ENCERRADO' | 'CANCELADO';
+export type StatusContrato = 'EM_ADMISSAO' | 'ATIVO' | 'AFASTADO' | 'ENCERRADO' | 'CANCELADO';
 
 export interface CriarAdmissaoRequest {
   nomeCompleto: string;
@@ -83,16 +82,6 @@ export interface AtualizarContratoAdmissaoRequest {
   dataTerminoPrevista: string | null;
   remuneracaoAtual: number;
   clausulaAssecuratoria: boolean;
-  rubricaIds: number[];
-}
-
-export interface RubricaContratoAdmissaoResponse {
-  id: number;
-  rubricaId: number;
-  codigoESocial: string | null;
-  descricao: string;
-  tipo: 'PROVENTO' | 'DESCONTO' | 'INFORMATIVA';
-  tipoValor: 'VALOR_FIXO' | 'PERCENTUAL_SALARIO_BASE' | 'FORMULA_CUSTOMIZADA';
 }
 
 export interface ContratoAdmissaoResponse {
@@ -107,7 +96,6 @@ export interface ContratoAdmissaoResponse {
   cargoId: number;
   departamentoId: number;
   jornadaTrabalhoId: number;
-  rubricas: RubricaContratoAdmissaoResponse[];
 }
 
 export interface AdmissaoDetalheResponse extends CriarAdmissaoRequest {
@@ -171,15 +159,6 @@ export interface JornadaTrabalhoAdmissao {
   descricao: string;
   horasSemanais: number;
   horasMensais: number;
-  ativo: boolean;
-}
-
-export interface RubricaAdmissao {
-  id: number;
-  codigoESocial: string | null;
-  descricao: string;
-  tipo: 'PROVENTO' | 'DESCONTO' | 'INFORMATIVA';
-  tipoValor: 'VALOR_FIXO' | 'PERCENTUAL_SALARIO_BASE' | 'FORMULA_CUSTOMIZADA';
   ativo: boolean;
 }
 
@@ -261,9 +240,5 @@ export class AdmissaoApiService {
 
   listarJornadasTrabalho(): Observable<JornadaTrabalhoAdmissao[]> {
     return this.http.get<JornadaTrabalhoAdmissao[]>('/api/jornadas-trabalho');
-  }
-
-  listarRubricas(): Observable<RubricaAdmissao[]> {
-    return this.http.get<RubricaAdmissao[]>('/api/rubricas');
   }
 }

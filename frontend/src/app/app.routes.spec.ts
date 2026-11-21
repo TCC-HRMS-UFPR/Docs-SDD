@@ -18,12 +18,10 @@ import { DepartamentosComponent } from './features/rh-admin/departamentos/depart
 import { EmpresaComponent } from './features/rh-admin/empresa/empresa';
 import { EstabelecimentosComponent } from './features/rh-admin/estabelecimentos/estabelecimentos';
 import { CargosComponent } from './features/rh-admin/cargos/cargos';
-import { FolhaPagamentoComponent } from './features/rh/folha-pagamento/folha-pagamento';
-import { JornadaCompetenciaComponent } from './features/rh/folha-pagamento/jornada-competencia';
-import { RevisaoFolhaComponent } from './features/rh/folha-pagamento/revisao-folha';
-import { MotorFolhaComponent } from './features/rh/folha-pagamento/motor-folha';
-import { EntradasCompetenciaComponent } from './features/rh/folha-pagamento/entradas-competencia';
-import { RubricasComponent } from './features/rh-admin/rubricas/rubricas';
+import { CompetenciasFolhaComponent } from './features/folha/competencias-folha';
+import { EventosJornadaComponent } from './features/folha/eventos-jornada';
+import { RevisaoCompetenciaComponent } from './features/folha/revisao-competencia';
+import { MotorCalculoComponent } from './features/folha/motor/motor-calculo';
 import { JornadaComponent } from './features/rh/jornada/jornada';
 
 describe('rotas de admissão', () => {
@@ -120,12 +118,10 @@ describe('rotas do Gestor de RH', () => {
       (route) => route.path === 'estabelecimentos',
     );
 
-    expect(await rotasAdministrativas?.find((r) => r.path === 'rubricas')?.loadComponent?.()).toBe(
-      RubricasComponent,
-    );
+    expect(rotasAdministrativas?.some((r) => r.path === 'rubricas')).toBe(false);
     expect(
       await rotasAdministrativas?.find((r) => r.path === 'motor-folha')?.loadComponent?.(),
-    ).toBe(MotorFolhaComponent);
+    ).toBe(MotorCalculoComponent);
     expect(await rotaEmpresa?.loadComponent?.()).toBe(EmpresaComponent);
     expect(await rotaCargos?.loadComponent?.()).toBe(CargosComponent);
     expect(await rotaJornadas?.loadComponent?.()).toBe(JornadaComponent);
@@ -148,22 +144,20 @@ describe('rotas da folha de pagamento', () => {
     return painel?.children?.find((route) => route.path === 'funcionario-rh')?.children;
   }
 
-  it('registra competências, jornada e revisão na área de RH', async () => {
+  it('registra competências, eventos de jornada e revisão na área de RH', async () => {
     const rotas = rotasFolha();
-    const competencias = rotas?.find((route) => route.path === 'folha');
-    const jornada = rotas?.find(
-      (route) => route.path === 'folha/competencias/:competenciaId/jornada',
-    );
-    const revisao = rotas?.find(
-      (route) => route.path === 'folha/competencias/:competenciaId/revisao',
-    );
+    const carregar = (caminho: string) =>
+      rotas?.find((route) => route.path === caminho)?.loadComponent?.();
 
-    expect(await competencias?.loadComponent?.()).toBe(FolhaPagamentoComponent);
-    const entradas = rotas?.find((r) => r.path === 'folha/competencias/:competenciaId/entradas');
-    expect(await entradas?.loadComponent?.()).toBe(EntradasCompetenciaComponent);
-    expect(entradas?.canDeactivate).toHaveLength(1);
-    expect(jornada?.canDeactivate).toHaveLength(1);
-    expect(await jornada?.loadComponent?.()).toBe(JornadaCompetenciaComponent);
-    expect(await revisao?.loadComponent?.()).toBe(RevisaoFolhaComponent);
+    expect(rotas?.map((route) => route.path)).toEqual([
+      'folha',
+      'folha/competencias/:anoMes/eventos-jornada',
+      'folha/competencias/:anoMes/revisao',
+    ]);
+    expect(await carregar('folha')).toBe(CompetenciasFolhaComponent);
+    expect(await carregar('folha/competencias/:anoMes/eventos-jornada')).toBe(
+      EventosJornadaComponent,
+    );
+    expect(await carregar('folha/competencias/:anoMes/revisao')).toBe(RevisaoCompetenciaComponent);
   });
 });

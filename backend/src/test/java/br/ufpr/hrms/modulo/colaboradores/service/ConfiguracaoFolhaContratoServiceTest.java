@@ -166,7 +166,7 @@ class ConfiguracaoFolhaContratoServiceTest {
     void theApiReachesTheContractThatReceivesPayrollThroughTheColaboradorId() {
         assertThat(service.matriculaDoContratoVigente(contrato.getColaborador().getId())).isEqualTo(MATRICULA);
 
-        contrato.setStatus(StatusContrato.FERIAS);
+        contrato.setStatus(StatusContrato.AFASTADO);
         entityManager.flush();
         assertThat(service.matriculaDoContratoVigente(contrato.getColaborador().getId())).isEqualTo(MATRICULA);
 

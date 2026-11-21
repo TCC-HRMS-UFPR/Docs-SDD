@@ -35,11 +35,22 @@ public class EventoAuditoria {
     @Column(name = "entidade_id", nullable = false)
     private Long entidadeId;
 
+    // Texto livre do ator quando a operação exige motivo (ex.: justificativa da reabertura da folha).
+    @Column(length = 500)
+    private String detalhe;
+
     public EventoAuditoria(Instant ocorridoEm, String atorId, String acao, String entidade, Long entidadeId) {
         this.ocorridoEm = ocorridoEm;
         this.atorId = atorId;
         this.acao = acao;
         this.entidade = entidade;
         this.entidadeId = entidadeId;
+    }
+
+    public EventoAuditoria(
+            Instant ocorridoEm, String atorId, String acao, String entidade, Long entidadeId, String detalhe
+    ) {
+        this(ocorridoEm, atorId, acao, entidade, entidadeId);
+        this.detalhe = detalhe;
     }
 }

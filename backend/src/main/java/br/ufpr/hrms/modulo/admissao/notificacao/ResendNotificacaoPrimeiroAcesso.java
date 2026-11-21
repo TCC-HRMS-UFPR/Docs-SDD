@@ -39,7 +39,7 @@ public class ResendNotificacaoPrimeiroAcesso implements NotificacaoPrimeiroAcess
                     .html(EmailPrimeiroAcessoTemplate.html(nomeColaborador, emailPessoal, senhaTemporaria, properties.getApplicationUrl()))
                     .build());
         } catch (ResendException | RuntimeException exception) {
-            // Nunca registrar destinatário, conteúdo ou senha temporária.
+            // O log não leva destinatário, conteúdo nem a senha temporária.
             LOGGER.warn("Não foi possível entregar a instrução de primeiro acesso ({})", exception.getClass().getSimpleName());
             throw new EntregaPrimeiroAcessoException("Não foi possível enviar as instruções de acesso. A admissão não foi efetivada.", exception);
         }

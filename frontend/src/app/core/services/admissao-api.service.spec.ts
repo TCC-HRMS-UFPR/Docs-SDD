@@ -141,7 +141,6 @@ describe('AdmissaoApiService', () => {
         dataTerminoPrevista: null,
         remuneracaoAtual: 3500,
         clausulaAssecuratoria: false,
-        rubricaIds: [],
       })
       .subscribe((response) => expect(response.id).toBe(12));
 
@@ -159,7 +158,6 @@ describe('AdmissaoApiService', () => {
       cargoId: 8,
       departamentoId: 9,
       jornadaTrabalhoId: 10,
-      rubricas: [],
     });
 
     service.efetivar(7).subscribe((response) => {
@@ -206,18 +204,12 @@ describe('AdmissaoApiService', () => {
     download.flush(new Blob(['%PDF-1.7'], { type: 'application/pdf' }));
   });
 
-  it('consulta os quatro catálogos necessários à montagem do contrato', () => {
+  it('consulta os três catálogos necessários à montagem do contrato', () => {
     service.listarCargos().subscribe();
     service.listarDepartamentos().subscribe();
     service.listarJornadasTrabalho().subscribe();
-    service.listarRubricas().subscribe();
 
-    for (const endpoint of [
-      '/api/cargos',
-      '/api/departamentos',
-      '/api/jornadas-trabalho',
-      '/api/rubricas',
-    ]) {
+    for (const endpoint of ['/api/cargos', '/api/departamentos', '/api/jornadas-trabalho']) {
       const httpRequest = httpTesting.expectOne(endpoint);
       expect(httpRequest.request.method).toBe('GET');
       httpRequest.flush([]);

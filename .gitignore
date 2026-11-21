@@ -20,6 +20,12 @@ tmp/
 temp/
 *.local
 
+# Python (backend/scripts/demo)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
 # Docker
 docker-compose.override.yml
 compose.override.yml

@@ -9,6 +9,7 @@ import br.ufpr.hrms.modulo.admissao.exception.AdmissaoNaoEfetivavelException;
 import br.ufpr.hrms.modulo.admissao.exception.ContratoAdmissaoInvalidoException;
 import br.ufpr.hrms.modulo.admissao.exception.CpfJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.exception.DependentesDuplicadosException;
+import br.ufpr.hrms.modulo.admissao.exception.ContaAcessoJaExisteException;
 import br.ufpr.hrms.modulo.admissao.exception.EmailPessoalJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.exception.ProvisionamentoIdentidadeException;
 import br.ufpr.hrms.modulo.admissao.notificacao.EntregaPrimeiroAcessoException;
@@ -18,8 +19,10 @@ import br.ufpr.hrms.modulo.colaboradores.exception.DependenteInvalidoException;
 import br.ufpr.hrms.modulo.documentos.exception.ArmazenamentoDocumentosIndisponivelException;
 import br.ufpr.hrms.modulo.documentos.exception.DocumentoAdmissaoInvalidoException;
 import br.ufpr.hrms.modulo.folha_pagamento.exception.ConflitoFolhaPagamentoException;
+import br.ufpr.hrms.modulo.folha_pagamento.exception.JustificativaInvalidaException;
 import br.ufpr.hrms.modulo.folha_pagamento.exception.RegraFolhaPagamentoException;
 import br.ufpr.hrms.modulo.folha_pagamento.motor.MotorCalculoException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -77,6 +80,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(EmailPessoalJaCadastradoException.class)
     public ResponseEntity<ProblemDetail> handleEmailPessoalJaCadastrado(EmailPessoalJaCadastradoException exception) {
         return problem(HttpStatus.CONFLICT, "E-mail pessoal já cadastrado", exception.getMessage());
+    }
+
+    @ExceptionHandler(ContaAcessoJaExisteException.class)
+    public ResponseEntity<ProblemDetail> handleContaAcessoJaExiste(ContaAcessoJaExisteException exception) {
+        return problem(HttpStatus.CONFLICT, "Conta de acesso já existe", exception.getMessage());
     }
 
     @ExceptionHandler(FaixaSalarialInvalidaException.class)
@@ -161,6 +169,18 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ConflitoFolhaPagamentoException.class)
     public ResponseEntity<ProblemDetail> handleConflitoFolhaPagamento(ConflitoFolhaPagamentoException exception) {
         return problem(HttpStatus.CONFLICT, "Operação não permitida na folha de pagamento", exception.getMessage());
+    }
+
+    // Duas operações alteraram a mesma competência ao mesmo tempo (@Version); a segunda é recusada.
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ProblemDetail> handleConcorrencia(OptimisticLockingFailureException exception) {
+        return problem(HttpStatus.CONFLICT, "Alteração concorrente",
+                "O registro foi alterado por outra operação. Recarregue a página e tente de novo.");
+    }
+
+    @ExceptionHandler(JustificativaInvalidaException.class)
+    public ResponseEntity<ProblemDetail> handleJustificativaInvalida(JustificativaInvalidaException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "Justificativa inválida", exception.getMessage());
     }
 
     @ExceptionHandler(RegraFolhaPagamentoException.class)

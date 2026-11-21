@@ -1,10 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import Keycloak from 'keycloak-js';
 import { ContextoAssistente } from './assistente.models';
-import type {
-  FluxoMotor,
-  RubricaFolha,
-} from '../../features/rh/folha-pagamento/motor-folha.models';
 
 @Injectable({ providedIn: 'root' })
 export class AssistenteContextoService {
@@ -35,44 +31,6 @@ export class AssistenteContextoService {
     );
   }
   private geral(): ContextoAssistente {
-    return {
-      origem: 'SERVIDOR',
-      contratoId: null,
-      variavelAlvo: null,
-      variaveis: [],
-      rubricas: [],
-    };
+    return { contratoId: null, variavelAlvo: null };
   }
-}
-
-/** Projeção explícita: nomes de pessoas, matrícula, CPF e documentos não fazem parte do DTO. */
-export function contextoMotor(
-  fluxo: FluxoMotor | null,
-  rubricas: RubricaFolha[],
-  valores: Record<string, number | null | undefined> = {},
-  variavelAlvo: string | null = null,
-): ContextoAssistente {
-  return {
-    origem: 'DEMONSTRACAO',
-    contratoId: null,
-    variavelAlvo,
-    variaveis: (fluxo?.variaveis ?? [])
-      .filter((v) => v.habilitada)
-      .map((v) => ({
-        id: v.id,
-        tipo: v.tipo,
-        expressao: v.expressao,
-        valor: valores[v.id] ?? null,
-      })),
-    rubricas: rubricas
-      .filter((r) => r.habilitada)
-      .map((r) => ({
-        id: r.id,
-        descricao: r.descricao,
-        tipo: r.tipo,
-        tipoValor: r.tipoValor,
-        expressao: r.formula,
-        valor: r.valor,
-      })),
-  };
 }

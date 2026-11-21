@@ -1,9 +1,4 @@
-/**
- * O runner Vitest executa em Node, no qual o `localStorage` global pode ficar
- * desativado. Os serviços legados usam a API global do navegador; este
- * armazenamento em memória implementa o mesmo contrato sem compartilhar
- * estado entre processos de teste nem depender de flags da versão do Node.
- */
+// No Node do Vitest o localStorage global pode não existir; este substituto em memória cobre os testes.
 class TestLocalStorage implements Storage {
   private readonly values = new Map<string, string>();
 

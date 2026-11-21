@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Mantém a compensação R2 recuperável mesmo depois de reinício da aplicação. */
+/** Registra no banco os objetos a apagar do R2, para a limpeza sobreviver a um reinício. */
 @Service
 public class CompensacaoDocumentoService {
 

@@ -124,6 +124,26 @@ services:
     networks:
       - identity
 
+  # Alinha as contas colaborador-{id} ao seed "demo". Só lista mudanças até DEMO_SYNC_MODE=aplicar.
+  keycloak-demo-sync:
+    image: volsung-keycloak:local
+    pull_policy: never
+    restart: "no"
+    entrypoint: ["/bin/bash", "/scripts/sincronizar-usuarios-demo.sh"]
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080/auth
+      KEYCLOAK_USER: ${KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME:?KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME precisa estar definido}
+      KC_CLI_PASSWORD: ${KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD:?KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD precisa estar definido}
+      DEMO_SYNC_MODE: ${DEMO_SYNC_MODE:-simular}
+      DEMO_SEED_PASSWORD: ${LDAP_SEED_PASSWORD:-}
+    volumes:
+      - ./identity/keycloak/scripts/sincronizar-usuarios-demo.sh:/scripts/sincronizar-usuarios-demo.sh:ro
+    depends_on:
+      keycloak-config-cli:
+        condition: service_completed_successfully
+    networks:
+      - identity
+
   backend:
     build:
       context: ./backend
@@ -167,6 +187,8 @@ services:
       postgres:
         condition: service_healthy
       keycloak-config-cli:
+        condition: service_completed_successfully
+      keycloak-demo-sync:
         condition: service_completed_successfully
     networks:
       - application

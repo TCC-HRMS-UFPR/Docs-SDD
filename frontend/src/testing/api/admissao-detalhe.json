@@ -1,0 +1,33 @@
+{
+  "id" : 7,
+  "status" : "ADMISSAO_EM_ANDAMENTO",
+  "nomeCompleto" : "Maria de Souza",
+  "cpf" : "11144477735",
+  "dataNascimento" : "1995-06-15",
+  "sexo" : "FEMININO",
+  "estadoCivil" : "SOLTEIRO",
+  "rg" : null,
+  "emailPessoal" : "maria.souza@example.com",
+  "telefone" : null,
+  "cep" : "01001000",
+  "logradouro" : "Praça da Sé",
+  "numero" : "100",
+  "complemento" : null,
+  "bairro" : "Sé",
+  "cidade" : "São Paulo",
+  "uf" : "SP",
+  "dependentes" : [ ],
+  "contrato" : {
+    "id" : 12,
+    "matricula" : null,
+    "tipoContrato" : "CLT_PRAZO_INDETERMINADO",
+    "dataAdmissao" : "2026-10-01",
+    "dataTerminoPrevista" : null,
+    "remuneracaoAtual" : 3500.0,
+    "clausulaAssecuratoria" : false,
+    "status" : "EM_ADMISSAO",
+    "cargoId" : 8,
+    "departamentoId" : 9,
+    "jornadaTrabalhoId" : 10
+  }
+}

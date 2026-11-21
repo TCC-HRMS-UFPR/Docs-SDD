@@ -1,0 +1,161 @@
+<section
+  class="rounded-xl border border-slate-200 bg-white p-5"
+  aria-labelledby="titulo-config-folha"
+>
+  <h3 id="titulo-config-folha" class="mb-1 text-lg font-semibold text-slate-800">
+    Configuração da folha
+    @if (configuracao(); as atual) {
+      <span class="text-sm font-normal text-slate-500">· {{ atual.matricula }}</span>
+    }
+  </h3>
+  <p class="mb-4 text-sm text-slate-500">
+    Valores do contrato usados pelo motor de cálculo. A remuneração vem do próprio contrato.
+  </p>
+
+  @if (mensagemSucesso()) {
+    <p-message severity="success" styleClass="mb-4 w-full">{{ mensagemSucesso() }}</p-message>
+  }
+  @if (mensagemErro()) {
+    <p-message severity="error" styleClass="mb-4 w-full">{{ mensagemErro() }}</p-message>
+  }
+
+  @if (carregando() && !configuracao()) {
+    <p class="text-sm text-slate-500">Carregando…</p>
+  } @else if (configuracao()) {
+    @if (semValor().length) {
+      <div class="mb-5 rounded-lg border border-amber-300 bg-amber-50 p-4" role="status">
+        <p class="mb-3 text-sm font-semibold text-amber-900">
+          ⚠ {{ semValor().length }}
+          {{ semValor().length === 1 ? 'valor sem preenchimento' : 'valores sem preenchimento' }}: o
+          motor pula o cálculo de cada um e de tudo o que depende dele.
+        </p>
+        <ul class="flex flex-col gap-2">
+          @for (variavel of semValor(); track variavel.id) {
+            <li class="flex flex-wrap items-center gap-2 text-sm">
+              <span class="min-w-48 font-medium">{{ rotuloVariavel(variavel.nome) }}</span>
+              <p-inputnumber
+                [inputId]="'nova-' + variavel.id"
+                [(ngModel)]="rascunho['v' + variavel.id]"
+                [min]="0"
+                [minFractionDigits]="0"
+                [maxFractionDigits]="2"
+                locale="pt-BR"
+                [ariaLabel]="'Valor de ' + rotuloVariavel(variavel.nome)"
+              />
+              <p-button
+                label="Incluir"
+                size="small"
+                [disabled]="salvando()"
+                (onClick)="adicionar(variavel, rascunho['v' + variavel.id])"
+              />
+              <p-button
+                label="Preencher com 0"
+                size="small"
+                severity="secondary"
+                variant="text"
+                [disabled]="salvando()"
+                (onClick)="adicionar(variavel, 0)"
+              />
+            </li>
+          }
+        </ul>
+      </div>
+    }
+
+    <div class="overflow-x-auto">
+      <table class="mb-6 w-full min-w-xl text-left text-sm">
+        <caption class="sr-only">
+          Valores do contrato
+        </caption>
+        <thead class="border-b text-slate-500">
+          <tr>
+            <th scope="col" class="p-2">Valor do contrato</th>
+            <th scope="col" class="p-2">Valor</th>
+            <th scope="col" class="p-2 text-right">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (entrada of entradas(); track entrada.id) {
+            <tr class="border-b last:border-0">
+              <td class="p-2">{{ rotuloVariavel(entrada.nomeVariavel) }}</td>
+              <td class="p-2">
+                <p-inputnumber
+                  [inputId]="'entrada-' + entrada.id"
+                  [ngModel]="rascunho['e' + entrada.id] ?? entrada.valor"
+                  (ngModelChange)="rascunho['e' + entrada.id] = $event"
+                  [min]="0"
+                  [minFractionDigits]="0"
+                  [maxFractionDigits]="2"
+                  locale="pt-BR"
+                  [ariaLabel]="'Valor de ' + rotuloVariavel(entrada.nomeVariavel)"
+                />
+              </td>
+              <td class="p-2 text-right whitespace-nowrap">
+                <p-button
+                  label="Salvar"
+                  size="small"
+                  severity="secondary"
+                  [disabled]="
+                    salvando() || (rascunho['e' + entrada.id] ?? entrada.valor) === entrada.valor
+                  "
+                  (onClick)="alterar(entrada.id, entrada.nomeVariavel, rascunho['e' + entrada.id])"
+                />
+                <p-button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  variant="text"
+                  [ariaLabel]="'Remover ' + rotuloVariavel(entrada.nomeVariavel)"
+                  [disabled]="salvando()"
+                  (onClick)="remover(entrada.id, entrada.nomeVariavel)"
+                />
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3" class="p-2 text-slate-500">Nenhum valor cadastrado.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <h4 class="mb-2 font-semibold text-slate-800">Cálculos específicos do contrato</h4>
+    <ul class="mb-3 flex flex-col gap-1 text-sm">
+      @for (associacao of configuracao()!.associacoesCalculo; track associacao.id) {
+        <li class="flex items-center justify-between border-b border-slate-100 py-1">
+          {{ rotuloVariavel(associacao.nomeCalculo) }}
+          <p-button
+            icon="pi pi-trash"
+            severity="danger"
+            variant="text"
+            [ariaLabel]="'Remover cálculo ' + rotuloVariavel(associacao.nomeCalculo)"
+            [disabled]="salvando()"
+            (onClick)="removerAssociacao(associacao.id, associacao.nomeCalculo)"
+          />
+        </li>
+      } @empty {
+        <li class="text-slate-500">Nenhum cálculo específico associado.</li>
+      }
+    </ul>
+    @if (calculosDisponiveis().length) {
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="sr-only" for="calculo-contratual">Cálculo a associar</label>
+        <p-select
+          inputId="calculo-contratual"
+          [options]="calculosDisponiveis()"
+          optionLabel="label"
+          optionValue="value"
+          [(ngModel)]="calculoSelecionado"
+          placeholder="Selecione um cálculo"
+          styleClass="min-w-64"
+        />
+        <p-button
+          label="Associar"
+          size="small"
+          [disabled]="salvando() || calculoSelecionado === null"
+          (onClick)="associar()"
+        />
+      </div>
+    }
+  }
+</section>

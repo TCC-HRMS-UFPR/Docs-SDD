@@ -250,6 +250,42 @@ else
     fi
 fi
 
+# Usuarios apagados antes do overlay refint deixaram o DN nos grupos de perfil; uma conta futura com
+# o mesmo uid herdaria esses perfis. Com o slapd parado, remove apenas os valores "member" de
+# ou=users cujo usuario nao existe mais. Valores fora desse formato nao sao tocados.
+users_state="${LDAP_RUN_DIR}/users-state.txt"
+groups_state="${LDAP_RUN_DIR}/groups-state.ldif"
+dangling_ldif="${LDAP_RUN_DIR}/dangling-members.ldif"
+as_ldap slapcat -f "$LDAP_CONF" -b "$LDAP_BASE_DN" -o ldif_wrap=no -a '(objectClass=inetOrgPerson)' \
+    | sed -n 's/^dn: //p' > "$users_state" \
+    || die "falha ao consultar os usuarios"
+as_ldap slapcat -f "$LDAP_CONF" -b "$LDAP_BASE_DN" -o ldif_wrap=no -a '(objectClass=groupOfNames)' \
+    > "$groups_state" \
+    || die "falha ao consultar os grupos de perfil"
+: > "$dangling_ldif"
+group_dn=""
+while IFS= read -r line; do
+    case "$line" in
+        "dn: "*)
+            group_dn="${line#dn: }"
+            ;;
+        "member: uid="*",ou=users,${LDAP_BASE_DN}")
+            member_dn="${line#member: }"
+            if ! grep -qixF "$member_dn" "$users_state"; then
+                printf 'dn: %s\nchangetype: modify\ndelete: member\nmember: %s\n-\n\n' \
+                    "$group_dn" "$member_dn" >> "$dangling_ldif"
+                log "removendo de ${group_dn%%,*} a referencia a ${member_dn%%,*}, que nao existe mais"
+            fi
+            ;;
+    esac
+done < "$groups_state"
+if [ -s "$dangling_ldif" ]; then
+    own_for_slapd "$dangling_ldif"
+    as_ldap slapmodify -f "$LDAP_CONF" -b "$LDAP_BASE_DN" -l "$dangling_ldif" \
+        || die "falha ao remover referencias a usuarios inexistentes"
+fi
+rm -f "$users_state" "$groups_state" "$dangling_ldif"
+
 # O histórico pertence ao diretório que armazena os hashes; reconciliar somente a
 # entrada de política ausente, com slapd parado, sem alterar políticas existentes.
 policy_state="${LDAP_RUN_DIR}/password-policy-state.ldif"

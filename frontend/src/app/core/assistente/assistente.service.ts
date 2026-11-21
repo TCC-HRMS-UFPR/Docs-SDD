@@ -5,7 +5,6 @@ import { KEYCLOAK_EVENT_SIGNAL } from 'keycloak-angular';
 import { Subscription } from 'rxjs';
 import { AssistenteContextoService } from './assistente-contexto.service';
 import { RespostaAssistente, TurnoAssistente } from './assistente.models';
-import { analisarExpressao, validarExpressoes } from './expressao-aritmetica';
 
 @Injectable({ providedIn: 'root' })
 export class AssistenteService {
@@ -54,12 +53,6 @@ export class AssistenteService {
       return false;
     }
     const contexto = this.contexto.atual();
-    try {
-      validarExpressoes(contexto.variaveis);
-    } catch (e) {
-      this.erro.set(e instanceof Error ? e.message : 'Verifique as expressões do catálogo.');
-      return false;
-    }
     const corpo = {
       mensagem: mensagem.trim(),
       contexto,
@@ -68,9 +61,7 @@ export class AssistenteService {
         .map(({ papel, conteudo }) => ({ papel, conteudo })),
     };
     if (new TextEncoder().encode(JSON.stringify(corpo)).length > 65536) {
-      this.erro.set(
-        'Mensagem, histórico e catálogo excedem 64 KiB. Limpe a conversa ou reduza a seleção.',
-      );
+      this.erro.set('Mensagem e histórico excedem 64 KiB. Limpe a conversa.');
       return false;
     }
     this.erro.set('');
@@ -85,44 +76,32 @@ export class AssistenteService {
         next: (resposta) => {
           this.conferirSessao();
           if (revisao !== this.revisao()) return;
-          // Consome apenas o DTO; não extrai fórmulas da mensagem em texto livre.
-          try {
-            if (resposta.tipo === 'EXPRESSAO') {
-              const deps = analisarExpressao(
-                resposta.expressao ?? '',
-                new Set(contexto.variaveis.map((v) => v.id)),
-              ).dependencias;
-              if (
-                JSON.stringify([...deps].sort()) !== JSON.stringify([...resposta.variaveis].sort())
-              )
-                throw new Error();
-            }
-            this.historico.update((h) =>
-              [...h, { papel: 'assistant' as const, conteudo: resposta.mensagem, resposta }].slice(
-                -24,
-              ),
-            );
-          } catch {
-            this.erro.set('Resposta inválida do assistente. Tente novamente.');
-          }
+          // A expressão já foi conferida pelo motor no servidor; nada é extraído do texto livre.
+          this.historico.update((h) =>
+            [...h, { papel: 'assistant' as const, conteudo: resposta.mensagem, resposta }].slice(
+              -24,
+            ),
+          );
           this.carregando.set(false);
         },
         error: (error: HttpErrorResponse) => {
           this.conferirSessao();
           if (revisao !== this.revisao()) return;
           const mensagens: Record<number, string> = {
-            400: 'Revise o catálogo e remova dados pessoais da mensagem.',
+            400: 'Remova dados pessoais da mensagem e tente de novo.',
             401: 'Autentique-se novamente.',
             403: 'Assistente disponível apenas para RH.',
             404: 'O contrato selecionado não está disponível ou não está ativo.',
             413: 'Mensagem e contexto excedem o limite.',
-            429: 'Limite de consultas atingido. Aguarde um minuto.',
             502: 'A rota não entregou uma resposta estruturada válida. Tente novamente mais tarde.',
             503: 'Assistente desabilitado ou indisponível neste ambiente.',
             504: 'Tempo de resposta excedido. Tente novamente.',
           };
+          // No 429 o backend diz se é a consulta anterior em andamento ou o limite por minuto.
+          const detalhe = error.status === 429 ? textoDoProblema(error) : null;
           this.erro.set(
-            mensagens[error.status] ??
+            detalhe ??
+              mensagens[error.status] ??
               'Não foi possível consultar o assistente. Verifique sua conexão.',
           );
           this.carregando.set(false);
@@ -130,4 +109,11 @@ export class AssistenteService {
       });
     return true;
   }
+}
+
+function textoDoProblema(error: HttpErrorResponse): string {
+  const detalhe = (error.error as { detail?: unknown } | null)?.detail;
+  return typeof detalhe === 'string' && detalhe.length <= 300
+    ? detalhe
+    : 'Limite de consultas atingido. Aguarde um minuto.';
 }

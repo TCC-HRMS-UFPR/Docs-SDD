@@ -100,7 +100,6 @@ function carregarRevisao(httpTesting: HttpTestingController): void {
       cargoId: 8,
       departamentoId: 9,
       jornadaTrabalhoId: 10,
-      rubricas: [],
     },
   });
   httpTesting.expectOne('/api/cargos').flush([]);

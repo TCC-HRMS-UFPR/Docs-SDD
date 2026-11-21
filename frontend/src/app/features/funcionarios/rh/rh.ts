@@ -1,3 +1,5 @@
+import { HoleritesColaboradorComponent } from '../../folha/holerites-colaborador';
+import { ConfiguracaoFolhaContratoComponent } from '../../folha/configuracao-folha-contrato';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -20,7 +22,6 @@ import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputMaskModule } from 'primeng/inputmask';
 import { MessageModule } from 'primeng/message';
-import { MultiSelectModule } from 'primeng/multiselect';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { SelectModule } from 'primeng/select';
 import { DialogModule } from 'primeng/dialog';
@@ -32,7 +33,6 @@ import {
   EstadoCivil,
   JornadaTrabalhoAdmissao,
   GrauParentesco,
-  RubricaAdmissao,
   Sexo,
   TipoContrato,
 } from '../../../core/services/admissao-api.service';
@@ -77,11 +77,12 @@ interface Opcao<T extends string> {
     InputNumberModule,
     InputMaskModule,
     MessageModule,
-    MultiSelectModule,
     ProgressSpinnerModule,
     SelectModule,
     DialogModule,
     ColaboradorAvatarComponent,
+    ConfiguracaoFolhaContratoComponent,
+    HoleritesColaboradorComponent,
   ],
   templateUrl: './rh.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -137,7 +138,6 @@ export class FuncionariosRhComponent {
       decimalValidator(2),
     ]),
     clausulaAssecuratoria: this.formBuilder.control(false),
-    rubricaIds: this.formBuilder.control<number[]>([]),
     dataVigencia: this.formBuilder.control(this.dataAtual(), [
       Validators.required,
       dateValidator(),
@@ -203,7 +203,6 @@ export class FuncionariosRhComponent {
   readonly cargos = signal<CargoAdmissao[]>([]);
   readonly departamentos = signal<DepartamentoAdmissao[]>([]);
   readonly jornadas = signal<JornadaTrabalhoAdmissao[]>([]);
-  readonly rubricas = signal<RubricaAdmissao[]>([]);
   readonly podeAlterarDadosContratuaisPrivilegiados = this.authService.hasAnyRole('GESTOR_RH');
 
   constructor() {
@@ -214,13 +213,7 @@ export class FuncionariosRhComponent {
       assistente.registrar(
         this,
         `contrato-oficial:${carregando ? 'carregando' : (contratoId ?? '')}`,
-        () => ({
-          origem: 'SERVIDOR',
-          contratoId,
-          variavelAlvo: null,
-          variaveis: [],
-          rubricas: [],
-        }),
+        () => ({ contratoId, variavelAlvo: null }),
       );
     });
     this.destroyRef.onDestroy(() => assistente.liberar(this));
@@ -660,10 +653,6 @@ export class FuncionariosRhComponent {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
   }
 
-  rubricasDoHistorico(item: HistoricoContratualResponse): string {
-    return item.rubricas.map((rubrica) => rubrica.descricao).join(', ') || '—';
-  }
-
   formatarSnapshot(snapshot: string): string {
     try {
       return JSON.stringify(JSON.parse(snapshot), null, 2);
@@ -677,15 +666,13 @@ export class FuncionariosRhComponent {
       cargos: this.admissaoApi.listarCargos(),
       departamentos: this.admissaoApi.listarDepartamentos(),
       jornadas: this.admissaoApi.listarJornadasTrabalho(),
-      rubricas: this.admissaoApi.listarRubricas(),
     })
       .pipe(take(1))
       .subscribe({
-        next: ({ cargos, departamentos, jornadas, rubricas }) => {
+        next: ({ cargos, departamentos, jornadas }) => {
           this.cargos.set(cargos.filter((cargo) => cargo.ativo));
           this.departamentos.set(departamentos);
           this.jornadas.set(jornadas.filter((jornada) => jornada.ativo));
-          this.rubricas.set(rubricas.filter((rubrica) => rubrica.ativo));
         },
         error: () =>
           this.erro.set('Não foi possível carregar os catálogos para edição contratual.'),
@@ -716,7 +703,6 @@ export class FuncionariosRhComponent {
       dataTerminoPrevista: colaborador.contrato.dataTerminoPrevista ?? '',
       remuneracaoAtual: colaborador.contrato.remuneracaoAtual,
       clausulaAssecuratoria: colaborador.contrato.clausulaAssecuratoria,
-      rubricaIds: colaborador.contrato.rubricas.map((rubrica) => rubrica.rubricaId),
       dataVigencia: this.dataAtual(),
       motivo: '',
     });

@@ -11,10 +11,7 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
 
-/**
- * Adapta o cliente S3 compatível ao Cloudflare R2 quando o fluxo de documentos
- * estiver explicitamente ativado no ambiente.
- */
+// Cliente S3 apontado para o Cloudflare R2; só é criado com volsung.documentos.r2.enabled=true.
 @Configuration
 @EnableConfigurationProperties(R2StorageProperties.class)
 @ConditionalOnProperty(prefix = "volsung.documentos.r2", name = "enabled", havingValue = "true")

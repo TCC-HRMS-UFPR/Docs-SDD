@@ -1,23 +1,7 @@
-export interface VariavelAssistente {
-  id: string;
-  tipo: 'CONTRATUAL' | 'ENTRADA' | 'CALCULO';
-  expressao: string;
-  valor: number | null;
-}
+/** O navegador só indica o contrato e a variável em edição; o catálogo do motor é lido no servidor. */
 export interface ContextoAssistente {
-  origem: 'DEMONSTRACAO' | 'RASCUNHO' | 'SERVIDOR';
   contratoId: number | null;
   variavelAlvo: string | null;
-  variaveis: VariavelAssistente[];
-  rubricas: {
-    id: string;
-    descricao: string;
-    tipo: string;
-    tipoValor: string;
-    expressao: string;
-    valor: number | null;
-    valorAplicado?: number | null;
-  }[];
 }
 export interface RespostaAssistente {
   tipo: 'EXPLICACAO' | 'EXPRESSAO' | 'PENDENCIA' | 'RECUSA';
@@ -26,7 +10,6 @@ export interface RespostaAssistente {
   variaveis: string[];
   avisos: string[];
   pendencias: string[];
-  spel: string | null;
 }
 export interface TurnoAssistente {
   papel: 'user' | 'assistant';

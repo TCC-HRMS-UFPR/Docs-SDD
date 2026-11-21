@@ -1,12 +1,82 @@
-<section>
+<div class="mx-auto max-w-6xl">
   <header class="mb-8">
-    <h1 class="text-2xl font-bold text-slate-800">Auditoria e logs</h1>
-    <p class="text-slate-500 mt-1">Trilha de auditoria das operações críticas.</p>
+    <p class="mb-2 text-sm font-semibold text-volsung-accent">GESTÃO DE RH</p>
+    <h1 class="text-3xl font-bold text-volsung-ink">Trilha de auditoria</h1>
+    <p class="mt-2 text-volsung-muted">
+      Operações registradas pelo sistema, da mais recente para a mais antiga.
+    </p>
   </header>
 
-  <div
-    class="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500"
-  >
-    Não há informações para exibir no momento.
-  </div>
-</section>
+  @if (mensagemErro()) {
+    <p-message severity="error" styleClass="mb-6 w-full">{{ mensagemErro() }}</p-message>
+  }
+
+  <section class="rounded-lg border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7">
+    <div class="overflow-x-auto">
+      <p-table
+        [value]="pagina()?.itens ?? []"
+        [loading]="carregando()"
+        [tableStyle]="{ 'min-width': '56rem' }"
+        styleClass="p-datatable-sm"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th scope="col">Quando</th>
+            <th scope="col">Quem</th>
+            <th scope="col">Operação</th>
+            <th scope="col">Registro</th>
+            <th scope="col">Justificativa</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-evento>
+          <tr>
+            <td class="whitespace-nowrap">{{ formatarInstante(evento.ocorridoEm) }}</td>
+            <td>
+              @if (evento.nomeAtor) {
+                {{ evento.nomeAtor }}
+              } @else {
+                <span class="text-volsung-muted">{{ evento.atorId }}</span>
+              }
+            </td>
+            <td>{{ rotuloAcao(evento.acao) }}</td>
+            <td class="text-sm text-volsung-muted">
+              {{ evento.entidade }} #{{ evento.entidadeId }}
+            </td>
+            <td class="text-sm">{{ evento.detalhe ?? '' }}</td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="5" class="py-8 text-center text-volsung-muted">
+              Nenhum evento registrado.
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+
+    @if (pagina(); as atual) {
+      @if (atual.totalPaginas > 1) {
+        <nav class="mt-4 flex items-center justify-end gap-3" aria-label="Paginação da auditoria">
+          <p-button
+            label="Anterior"
+            severity="secondary"
+            variant="text"
+            [disabled]="atual.pagina === 0 || carregando()"
+            (onClick)="carregar(atual.pagina - 1)"
+          />
+          <span class="text-sm text-volsung-muted"
+            >Página {{ atual.pagina + 1 }} de {{ atual.totalPaginas }}</span
+          >
+          <p-button
+            label="Próxima"
+            severity="secondary"
+            variant="text"
+            [disabled]="atual.pagina + 1 >= atual.totalPaginas || carregando()"
+            (onClick)="carregar(atual.pagina + 1)"
+          />
+        </nav>
+      }
+    }
+  </section>
+</div>

@@ -1,0 +1,250 @@
+<div class="mx-auto max-w-6xl">
+  <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <a
+        routerLink="/funcionario-rh/folha"
+        class="mb-2 inline-block text-sm text-volsung-primary underline"
+        >← Competências</a
+      >
+      <p class="mb-2 text-sm font-semibold text-volsung-accent">FOLHA DE PAGAMENTO</p>
+      <h1 class="text-3xl font-bold text-volsung-ink">
+        Eventos de jornada
+        @if (referencia) {
+          <span class="text-volsung-muted">· {{ rotuloCompetencia(referencia) }}</span>
+        }
+      </h1>
+      <p class="mt-2 text-volsung-muted">
+        Um arquivo CSV por envio: uma linha por matrícula e uma coluna por entrada do motor.
+      </p>
+    </div>
+    @if (competencia(); as atual) {
+      <p-tag
+        [value]="rotuloStatusCompetencia(atual.status)"
+        [severity]="severidadeCompetencia(atual.status)"
+      />
+    }
+  </header>
+
+  @if (mensagemErro()) {
+    <p-message severity="error" styleClass="mb-6 w-full">{{ mensagemErro() }}</p-message>
+  }
+
+  @if (competencia(); as atual) {
+    @if (aceitaUploads()) {
+      <section
+        class="mb-8 rounded-lg border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+        aria-labelledby="titulo-carga"
+      >
+        <h2 id="titulo-carga" class="mb-2 text-lg font-bold text-volsung-ink">Carregar arquivo</h2>
+        <p class="mb-4 text-sm text-volsung-muted">
+          Colunas aceitas:
+          <strong>matricula</strong>
+          @for (variavel of entradas(); track variavel.id) {
+            · <strong>{{ variavel.nome }}</strong
+            >{{ variavel.flagObrigatoria ? ' (obrigatória)' : '' }}
+          }
+          . Use <code>;</code> como separador e vírgula ou ponto nos decimais. Entrada opcional
+          vazia vale 0.
+        </p>
+        <div class="flex flex-wrap items-center gap-3">
+          <p-button
+            label="Baixar modelo"
+            icon="pi pi-download"
+            severity="secondary"
+            (onClick)="baixarModelo()"
+          />
+          <label
+            class="cursor-pointer rounded-md border border-volsung-primary px-4 py-2 text-sm font-semibold text-volsung-primary"
+            for="arquivo-eventos"
+          >
+            Selecionar CSV
+          </label>
+          <input
+            id="arquivo-eventos"
+            class="sr-only"
+            type="file"
+            accept=".csv,text/csv"
+            (change)="selecionarArquivo($event)"
+          />
+          @if (nomeArquivo()) {
+            <span class="text-sm text-volsung-ink">{{ nomeArquivo() }}</span>
+          }
+        </div>
+
+        @if (importacao(); as resultado) {
+          @if (resultado.erros.length) {
+            <div class="mt-5" role="alert">
+              <p-message severity="error" styleClass="mb-3 w-full">
+                O arquivo não foi enviado. Corrija {{ resultado.erros.length }}
+                {{ resultado.erros.length === 1 ? 'problema' : 'problemas' }} e selecione de novo.
+              </p-message>
+              <ul class="list-inside list-disc text-sm text-volsung-ink">
+                @for (erro of resultado.erros; track $index) {
+                  <li>Linha {{ erro.linha }}: {{ erro.mensagem }}</li>
+                }
+              </ul>
+            </div>
+          } @else {
+            <div class="mt-5">
+              <p class="mb-3 text-sm text-volsung-ink">
+                Prévia: {{ resultado.linhas.length }}
+                {{ resultado.linhas.length === 1 ? 'matrícula' : 'matrículas' }}.
+              </p>
+              <div class="max-h-96 overflow-auto">
+                <p-table [value]="resultado.linhas" styleClass="p-datatable-sm">
+                  <ng-template pTemplate="header">
+                    <tr>
+                      <th scope="col">Linha</th>
+                      <th scope="col">Matrícula</th>
+                      @for (coluna of resultado.colunas; track coluna) {
+                        <th scope="col">{{ coluna }}</th>
+                      }
+                    </tr>
+                  </ng-template>
+                  <ng-template pTemplate="body" let-linha>
+                    <tr>
+                      <td>{{ linha.linha }}</td>
+                      <td class="font-semibold">{{ linha.matricula }}</td>
+                      @for (coluna of resultado.colunas; track coluna) {
+                        <td>{{ valorPrevia(linha.valores, coluna) }}</td>
+                      }
+                    </tr>
+                  </ng-template>
+                </p-table>
+              </div>
+              <div class="mt-4 flex justify-end gap-2">
+                <p-button
+                  label="Descartar"
+                  severity="secondary"
+                  variant="text"
+                  (onClick)="descartarArquivo()"
+                />
+                <p-button
+                  label="Enviar e calcular"
+                  icon="pi pi-send"
+                  [loading]="enviando()"
+                  [disabled]="acompanhando() !== null"
+                  (onClick)="enviar()"
+                />
+              </div>
+            </div>
+          }
+        }
+      </section>
+    } @else {
+      <p-message severity="info" styleClass="mb-6 w-full">
+        A competência está {{ rotuloStatusCompetencia(atual.status).toLowerCase() }} e não aceita
+        novos envios. Os uploads abaixo ficam disponíveis para consulta.
+      </p-message>
+    }
+  }
+
+  @if (acompanhando(); as upload) {
+    <p-message severity="info" styleClass="mb-6 w-full" aria-live="polite">
+      Calculando o upload {{ upload.id }}… a página atualiza sozinha quando terminar.
+    </p-message>
+  }
+
+  <section
+    class="rounded-lg border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+    aria-labelledby="titulo-historico"
+  >
+    <h2 id="titulo-historico" class="mb-4 text-lg font-bold text-volsung-ink">
+      Envios da competência
+    </h2>
+    <div class="overflow-x-auto">
+      <p-table [value]="uploads()" [loading]="carregando()" [tableStyle]="{ 'min-width': '52rem' }">
+        <ng-template pTemplate="header">
+          <tr>
+            <th scope="col">Upload</th>
+            <th scope="col">Enviado em</th>
+            <th scope="col">Responsável</th>
+            <th scope="col">Status</th>
+            <th scope="col">Observações</th>
+            <th scope="col" class="text-right">Entradas</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-upload>
+          <tr>
+            <td class="font-semibold">
+              #{{ upload.id }}
+              @if (competencia()?.idUploadUtilizado === upload.id) {
+                <span class="ml-1 text-xs font-normal text-volsung-muted">(em uso)</span>
+              }
+            </td>
+            <td>{{ formatarHorario(upload.horario) }}</td>
+            <td>{{ upload.nomeResponsavel }}</td>
+            <td>
+              <p-tag
+                [value]="rotuloStatusUpload(upload.status)"
+                [severity]="severidadeUpload(upload.status)"
+              />
+            </td>
+            <td class="text-sm">
+              @if (upload.mensagemFalha) {
+                <span class="text-red-700">{{ upload.mensagemFalha }}</span>
+              }
+              @if (upload.contratosAusentes.length) {
+                <span class="block text-volsung-muted"
+                  >Contratos sem eventos neste envio:
+                  {{ upload.contratosAusentes.join(', ') }}</span
+                >
+              }
+            </td>
+            <td class="text-right">
+              <p-button
+                label="Ver"
+                severity="secondary"
+                variant="text"
+                [ariaLabel]="'Ver entradas do upload ' + upload.id"
+                (onClick)="verDetalhe(upload)"
+              />
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="6" class="py-8 text-center text-volsung-muted">
+              Nenhum envio nesta competência.
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+
+    @if (detalhe(); as aberto) {
+      <div class="mt-6 border-t border-volsung-border pt-5">
+        <div class="mb-3 flex items-center justify-between">
+          <h3 class="font-semibold text-volsung-ink">Entradas do upload #{{ aberto.upload.id }}</h3>
+          <p-button
+            label="Fechar"
+            severity="secondary"
+            variant="text"
+            (onClick)="detalhe.set(null)"
+          />
+        </div>
+        <div class="max-h-96 overflow-auto">
+          <p-table [value]="aberto.entradasColaborador" styleClass="p-datatable-sm">
+            <ng-template pTemplate="header">
+              <tr>
+                <th scope="col">Matrícula</th>
+                @for (coluna of colunasDetalhe(); track coluna) {
+                  <th scope="col">{{ coluna }}</th>
+                }
+              </tr>
+            </ng-template>
+            <ng-template pTemplate="body" let-linha>
+              <tr>
+                <td class="font-semibold">{{ linha.matricula }}</td>
+                @for (coluna of colunasDetalhe(); track coluna) {
+                  <td>{{ valorDetalhe(linha.entradas, coluna) }}</td>
+                }
+              </tr>
+            </ng-template>
+          </p-table>
+        </div>
+        <p class="mt-2 text-xs text-volsung-muted">— = não enviada (o motor considera 0).</p>
+      </div>
+    }
+  </section>
+</div>

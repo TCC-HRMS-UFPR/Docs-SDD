@@ -25,8 +25,7 @@ class AssistenteControllerMvcTest {
     @Autowired MockMvc mvc;
     @MockitoBean AssistenteService service;
     static final String CORPO = """
-        {"mensagem":"Explique o catálogo", "historico":[], "contexto":{"origem":"DEMONSTRACAO",
-        "contratoId":null,"variavelAlvo":null,"variaveis":[],"rubricas":[]}}
+        {"mensagem":"Explique o catálogo", "historico":[], "contexto":{"contratoId":null,"variavelAlvo":null}}
         """;
     @Test void exigeAutenticacaoENegaPerfisNaoRh() throws Exception {
         mvc.perform(post("/api/assistente/mensagens").contentType(MediaType.APPLICATION_JSON).content(CORPO)).andExpect(status().isUnauthorized());
@@ -37,16 +36,20 @@ class AssistenteControllerMvcTest {
     }
     @Test void permiteAmbosPerfisRhComRespostaNaoCacheavel() throws Exception {
         when(service.responder(anyString(), any())).thenReturn(new AssistenteDtos.Resposta(AssistenteDtos.TipoResposta.EXPLICACAO,
-                "Catálogo fictício.", null, java.util.List.of(), java.util.List.of(), java.util.List.of(), null));
+                "Catálogo fictício.", null, java.util.List.of(), java.util.List.of(), java.util.List.of()));
         for (var role : java.util.List.of("FUNCIONARIO_RH", "GESTOR_RH"))
             mvc.perform(post("/api/assistente/mensagens").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_" + role)))
                     .contentType(MediaType.APPLICATION_JSON).content(CORPO)).andExpect(status().isOk())
                     .andExpect(header().string("Cache-Control", "no-store")).andExpect(jsonPath("$.tipo").value("EXPLICACAO"));
     }
     @Test void limitaCorpoInclusiveSemContentLengthEValidaDto() throws Exception {
+        // O catálogo vem do servidor: campos do formato antigo (origem, variaveis, rubricas) são recusados.
         for (var corpo : java.util.List.of("{}", CORPO.replace("Explique o catálogo", "a".repeat(4001)),
-                CORPO.replace("\"DEMONSTRACAO\"", "0"), CORPO.replace("\"historico\":[]", "\"historico\":[null]"),
-                CORPO.replace("\"variaveis\":[]", "\"variaveis\":[{\"id\":\"#evil\",\"tipo\":\"CALCULO\",\"expressao\":\"1\",\"valor\":null}]")))
+                CORPO.replace("\"contratoId\":null", "\"contratoId\":0"),
+                CORPO.replace("\"contratoId\":null", "\"origem\":\"SERVIDOR\",\"contratoId\":null"),
+                CORPO.replace("\"historico\":[]", "\"historico\":[null]"),
+                CORPO.replace("\"variavelAlvo\":null", "\"variavelAlvo\":\"#INSS\""),
+                CORPO.replace("\"variavelAlvo\":null", "\"variavelAlvo\":\"inss\"")))
             mvc.perform(post("/api/assistente/mensagens").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO_RH")))
                     .contentType(MediaType.APPLICATION_JSON).content(corpo)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail").exists());
         mvc.perform(post("/api/assistente/mensagens").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR_RH")))

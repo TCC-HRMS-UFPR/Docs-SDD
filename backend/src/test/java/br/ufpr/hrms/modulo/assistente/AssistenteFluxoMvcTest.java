@@ -1,7 +1,6 @@
 package br.ufpr.hrms.modulo.assistente;
 
 import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -19,7 +18,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** Integra HTTP/JWT, DTO, serviço, limites e validação, com fronteiras externas simuladas. */
+// Controller, serviço e limite reais; o catálogo e o provedor são simulados.
 @WebMvcTest(AssistenteController.class)
 @ImportAutoConfiguration(ServletWebSecurityAutoConfiguration.class)
 @Import({SecurityConfiguration.class, ApiExceptionHandler.class, AssistenteService.class,
@@ -32,23 +31,22 @@ class AssistenteFluxoMvcTest {
     @MockitoBean ContextoAssistenteService contextos;
     @MockitoBean CloudflareAssistenteGateway gateway;
     private String corpo(String mensagem) {
-        return AssistenteJson.MAPPER.writeValueAsString(new AssistenteDtos.Mensagem(
-                mensagem, java.util.List.of(), AssistenteServiceTest.contexto("adicional")));
+        return AssistenteJson.MAPPER.writeValueAsString(AssistenteServiceTest.pedido(mensagem, "ADICIONAL"));
     }
-    @Test void devolveSugestaoSomenteAposValidarSchemaEExpressao() throws Exception {
-        when(contextos.resolver(any())).thenAnswer(inv -> inv.getArgument(0));
+    @Test void devolveASugestaoSoDepoisDaValidacaoDoMotor() throws Exception {
+        when(contextos.resolver(any())).thenReturn(AssistenteServiceTest.catalogo("ADICIONAL"));
         when(gateway.consultar(any(), any())).thenReturn(AssistenteServiceTest.envelope(
-                AssistenteServiceTest.resposta("salario_base * fator"), "stop"));
+                AssistenteServiceTest.resposta("#SALARIO_BASE * #FATOR", "SALARIO_BASE", "FATOR"), "stop"));
         mvc.perform(post("/api/assistente/mensagens").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO_RH")))
                 .contentType(MediaType.APPLICATION_JSON).content(corpo("Sugira uma expressão fictícia")))
                 .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.tipo").value("EXPRESSAO"))
-                .andExpect(jsonPath("$.expressao").value("salario_base * fator"))
-                .andExpect(jsonPath("$.spel").value("(#salario_base * #fator)"))
+                .andExpect(jsonPath("$.expressao").value("#SALARIO_BASE * #FATOR"))
+                .andExpect(jsonPath("$.spel").doesNotExist())
                 .andExpect(jsonPath("$.variaveis.length()").value(2));
     }
     @Test void saidaNaoEstruturadaProduzProblemDetailSemConteudoExterno() throws Exception {
-        when(contextos.resolver(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(contextos.resolver(any())).thenReturn(AssistenteServiceTest.catalogo(null));
         when(gateway.consultar(any(), any())).thenReturn(AssistenteServiceTest.envelope("detalhe-interno-ficticio", "stop"));
         mvc.perform(post("/api/assistente/mensagens").with(jwt().authorities(new SimpleGrantedAuthority("ROLE_GESTOR_RH")))
                 .contentType(MediaType.APPLICATION_JSON).content(corpo("Sugira uma expressão fictícia")))

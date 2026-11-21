@@ -18,11 +18,6 @@ export interface ColaboradorAtivoResumoResponse {
   departamento: string;
 }
 
-export interface RubricaContratoAtivoResponse {
-  rubricaId: number;
-  descricao: string;
-}
-
 export interface ContratoAtivoResponse {
   id: number;
   matricula: string;
@@ -37,7 +32,6 @@ export interface ContratoAtivoResponse {
   departamento: string;
   jornadaTrabalhoId: number;
   jornadaTrabalho: string;
-  rubricas: RubricaContratoAtivoResponse[];
 }
 
 export interface ColaboradorAtivoDetalheResponse {
@@ -99,7 +93,6 @@ export interface AtualizarContratoColaboradorRequest {
   dataTerminoPrevista: string | null;
   remuneracaoAtual: number;
   clausulaAssecuratoria: boolean;
-  rubricaIds: number[];
   dataVigencia: string;
   motivo: MotivoAlteracaoContratual;
 }
@@ -127,7 +120,6 @@ export interface HistoricoContratualResponse {
   departamento: string;
   jornadaTrabalhoId: number;
   jornadaTrabalho: string;
-  rubricas: RubricaContratoAtivoResponse[];
 }
 
 @Injectable({ providedIn: 'root' })

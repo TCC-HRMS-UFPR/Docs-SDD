@@ -2,11 +2,9 @@
 
 ## 1. Introdução
 
-Cálculo completo da folha de pagamento para empregado mensalista, considerando salário mensal fixo, jornada contratual mensal, horas extras, descanso semanal remunerado sobre variáveis, descontos de frequência, encargos incidentes, INSS, IRRF, FGTS e salário líquido.
+Cálculo da folha de um empregado mensalista com as regras da configuração de demonstração do motor (`backend/src/main/resources/db/demo/02-folha-pagamento.sql`): salário mensal, horas extras, repouso semanal remunerado (DSR) sobre as horas extras, desconto de falta, INSS, IRRF com a redução de 2026 e FGTS.
 
-O cálculo segue a ordem de processamento adotada nas demais simulações: apuração da jornada, cálculo dos proventos, cálculo dos reflexos, descontos de frequência, formação das bases de cálculo, INSS, IRRF, FGTS e salário líquido.
-
-Para empregado mensalista, o salário mensal já remunera os dias úteis e os descansos normais do mês. Por isso, o DSR normal não é calculado em rubrica destacada, diferentemente do empregado horista.
+Revisado em 21/11/2026 (D-35): a versão anterior descontava a perda do DSR por falta e calculava o IRRF sem a redução da Lei 15.270/2025. Os valores abaixo são conferidos pelo teste `SimulacoesFolhaDemonstracaoTest.mensalistaComHorasExtrasEFalta`, que lê as fórmulas do seed da demonstração.
 
 ## 2. Caso de Validação 01 - Empregado Mensalista com Horas Extras e Falta
 
@@ -15,329 +13,100 @@ Para empregado mensalista, o salário mensal já remunera os dias úteis e os de
 | Parâmetro | Valor |
 |---|---:|
 | Regime de remuneração | Mensalista |
-| Salário base | R$ 3.500,0000 |
-| Jornada mensal | 220 horas |
-| Dias úteis | 25 |
-| Dias de descanso | 5 |
+| Salário mensal (`REMUNERACAO`) | R$ 3.500,00 |
+| Jornada mensal (`HORAS_MENSAIS`) | 220 horas |
+| Dias úteis (`DIAS_UTEIS`) | 25 |
+| Dias de repouso (`DIAS_REPOUSO`) | 5 |
 | Dependentes para IRRF | 2 |
 | Horas extras 50% | 12 horas |
 | Faltas injustificadas | 1 dia |
-| Semanas afetadas por falta | 1 |
-| Percentual FGTS | 8,0000% |
-| Dedução por dependente usada na simulação | R$ 189,5900 |
-| Desconto simplificado mensal usado na simulação | R$ 607,2000 |
+| FGTS (`ALIQUOTA_FGTS`) | 8% |
 
-### Parâmetros de Tabelas Utilizados
+### Parâmetros de 2026
 
-Os valores abaixo são parâmetros do cenário de validação e devem ser conferidos nas fontes oficiais vigentes antes de uso em folha real.
+| Parâmetro | Valor | Fonte |
+|---|---:|---|
+| Salário mínimo | R$ 1.621,00 | Decreto 12.797/2025 |
+| INSS | 7,5% até 1.621,00; 9% até 2.902,84; 12% até 4.354,27; 14% até 8.475,55 | Portaria Interministerial MPS/MF 13/2026 |
+| IRRF | isento até 2.428,80; 7,5% (−182,16); 15% (−394,16); 22,5% (−675,49); 27,5% (−908,73) | Receita Federal, Tributação de 2026 |
+| Dedução por dependente | R$ 189,59 | Receita Federal |
+| Desconto simplificado | R$ 607,20 | Receita Federal |
+| Redução do IRRF | zera o imposto até R$ 5.000,00 de rendimentos | Lei 15.270/2025 (Receita Federal) |
 
-| Parâmetro | Valor |
-|---|---:|
-| Salário mínimo nacional usado na simulação | R$ 1.621,0000 |
-| Faixa INSS 1 | Até R$ 1.621,0000 - 7,5000% |
-| Faixa INSS 2 | De R$ 1.621,0100 a R$ 2.902,8400 - 9,0000% |
-| Faixa INSS 3 | De R$ 2.902,8500 a R$ 4.354,2700 - 12,0000% |
-| Faixa INSS 4 | De R$ 4.354,2800 a R$ 8.475,5500 - 14,0000% |
-| Faixa IRRF aplicada no cenário | 15,0000% |
-| Parcela a deduzir do IRRF aplicada no cenário | R$ 394,1600 |
+## 3. Desenvolvimento dos Cálculos
 
-Critério aplicado:
+### 3.1 Salário-hora
 
 ```
-Os cálculos abaixo utilizam valores sem arredondamento prematuro.
-O arredondamento para centavos ocorre no fechamento da rubrica.
-```
-
-## 3. Jornada de Trabalho
-
-O valor da hora normal foi obtido pela divisão do salário mensal pela jornada mensal contratada:
-
-```
-Valor da hora normal = Salário base / Jornada mensal
-Valor da hora normal = R$ 3.500,0000 / 220,0000
-Valor da hora normal = R$ 15,9091
+Salário-hora = 3.500,00 / 220 = 15,9090909091
 ```
 
 Base legal: CLT, art. 64.
 
-## 4. Desenvolvimento dos Cálculos
-
-### 4.1 Salário base
-
-Para empregado mensalista, o salário base mensal é lançado integralmente quando não há proporcionalidade por admissão, desligamento ou afastamento no período.
+### 3.2 Salário com a falta
 
 ```
-Salário base = R$ 3.500,0000
+Falta = 3.500,00 × 1 / 30 = 116,6666666667
+Salário = 3.500,00 − 116,6666666667 = 3.383,3333333333 → R$ 3.383,33
 ```
 
-Resultado:
+### 3.3 Horas extras a 50%
 
 ```
-R$ 3.500,0000
+Horas extras = 15,9090909091 × 1,5 × 12 = 286,3636363636 → R$ 286,36
 ```
 
-Base legal: CLT, art. 457.
+Base legal: Constituição Federal, art. 7º, XVI.
 
-### 4.2 Horas extras a 50%
-
-As horas extras a 50% foram calculadas aplicando-se o adicional mínimo constitucional:
+### 3.4 DSR sobre as horas extras
 
 ```
-Horas extras 50% = Valor da hora * 1,5000 * Quantidade de horas
-Horas extras 50% = R$ 15,909090... * 1,5000 * 12,0000
-Horas extras 50% = R$ 286,3636
+DSR = 286,36 × 5 / 25 = 57,272 → R$ 57,27
 ```
 
-Resultado:
+Base legal: Lei 605/1949, art. 7º, "a" (horas extras habituais integram o repouso).
+
+### 3.5 Base do INSS e INSS
 
 ```
-R$ 286,3636
+Base INSS = 3.383,33 + 286,36 + 57,27 = 3.726,96
+INSS = 3.726,96 × 12% − 111,4002 = 335,8350 → R$ 335,84
 ```
 
-Base legal: Constituição Federal, art. 7º, XVI; CLT, art. 59.
+A parcela a deduzir (111,4002) reproduz o cálculo progressivo faixa a faixa: 1.621,00 × 7,5% + (2.902,84 − 1.621,00) × 9% + (3.726,96 − 2.902,84) × 12% = 335,835.
 
-### 4.3 DSR sobre horas extras
-
-O DSR incidente sobre horas extras foi calculado pela divisão do total de horas extras pelos dias úteis, multiplicada pelos dias de descanso:
+### 3.6 IRRF
 
 ```
-DSR sobre horas extras = Total de horas extras / Dias úteis * Dias de descanso
-DSR sobre horas extras = R$ 286,3636 / 25,0000 * 5,0000
-DSR sobre horas extras = R$ 57,2727
+Deduções legais = 335,84 + 2 × 189,59 = 715,02  (maior que o desconto simplificado de 607,20)
+Base IRRF = 3.726,96 − 715,02 = 3.011,94
+Imposto pela tabela = 3.011,94 × 15% − 394,16 = 57,631
+Redução (rendimentos de 3.726,96, até 5.000,00) = 57,631
+IRRF = 0,00
 ```
 
-Resultado:
+### 3.7 FGTS
 
 ```
-R$ 57,2727
+FGTS = 3.726,96 × 8% = 298,1568 → R$ 298,16 (informativo, não desconta do empregado)
 ```
 
-Base legal: Lei nº 605/1949; Súmula TST nº 172.
+## 4. Resumo
 
-### 4.4 Desconto por falta injustificada
+| Rubrica | Proventos | Descontos |
+|---|---:|---:|
+| Salário | 3.383,33 | |
+| Horas extras 50% | 286,36 | |
+| DSR | 57,27 | |
+| INSS | | 335,84 |
+| IRRF | | 0,00 |
+| **Totais** | **3.726,96** | **335,84** |
+| **Salário líquido** | | **R$ 3.391,12** |
 
-O desconto da falta injustificada foi calculado pela divisão do salário mensal por 30 dias:
+FGTS (informativo): R$ 298,16.
 
-```
-Falta injustificada = Salário mensal / 30 * Dias de falta
-Falta injustificada = R$ 3.500,0000 / 30,0000 * 1,0000
-Falta injustificada = R$ 116,6667
-```
+## 5. Observações
 
-Resultado:
-
-```
-R$ 116,6667
-```
-
-Base legal: CLT, art. 457; Lei nº 605/1949.
-
-### 4.5 Perda do Descanso Semanal Remunerado
-
-Considerando uma falta injustificada em uma semana afetada, foi aplicado o desconto de um DSR:
-
-```
-Perda de DSR = Salário mensal / 30 * Semanas afetadas
-Perda de DSR = R$ 3.500,0000 / 30,0000 * 1,0000
-Perda de DSR = R$ 116,6667
-```
-
-Resultado:
-
-```
-R$ 116,6667
-```
-
-Base legal: Lei nº 605/1949.
-
-## 5. Formação das Bases de Cálculo
-
-### 5.1 Total de proventos
-
-```
-Total de proventos =
-R$ 3.500,0000
-+ R$ 286,3636
-+ R$ 57,2727
-```
-
-```
-Total de proventos = R$ 3.843,6364
-```
-
-### 5.2 Total de descontos de frequência
-
-```
-Descontos de frequência =
-R$ 116,6667
-+ R$ 116,6667
-```
-
-```
-Descontos de frequência = R$ 233,3333
-```
-
-### 5.3 Base de INSS
-
-```
-Base INSS = Total de proventos - Descontos de frequência
-Base INSS = R$ 3.843,6364 - R$ 233,3333
-Base INSS = R$ 3.610,3030
-```
-
-### 5.4 Base de FGTS
-
-```
-Base FGTS = Total de proventos - Descontos de frequência
-Base FGTS = R$ 3.843,6364 - R$ 233,3333
-Base FGTS = R$ 3.610,3030
-```
-
-## 6. Encargos Apurados
-
-### 6.1 INSS progressivo
-
-O INSS foi calculado de forma progressiva, sem arredondamento por faixa:
-
-| Faixa | Memória | Valor |
-|---|---|---:|
-| Até R$ 1.621,0000 - 7,5000% | R$ 1.621,0000 * 7,5000% | R$ 121,5750 |
-| De R$ 1.621,0100 a R$ 2.902,8400 - 9,0000% | R$ 1.281,8400 * 9,0000% | R$ 115,3656 |
-| De R$ 2.902,8500 a R$ 4.354,2700 - 12,0000% | R$ 707,4630 * 12,0000% | R$ 84,8956 |
-| De R$ 4.354,2800 até R$ 8.475,5500 - 14,0000% | R$ 0,0000 * 14,0000% | R$ 0,0000 |
-
-```
-Total INSS = R$ 121,5750 + R$ 115,3656 + R$ 84,8956 + R$ 0,0000
-Total INSS = R$ 321,8362
-```
-
-Resultado:
-
-```
-INSS = R$ 321,8362
-```
-
-Base legal: Lei nº 8.212/1991; Emenda Constitucional nº 103/2019.
-
-### 6.2 IRRF
-
-#### Base legal
-
-```
-Dedução por dependentes = R$ 189,5900 * 2,0000
-Dedução por dependentes = R$ 379,1800
-
-Base IRRF legal = Base INSS - INSS - Dedução por dependentes
-Base IRRF legal = R$ 3.610,3030 - R$ 321,8362 - R$ 379,1800
-Base IRRF legal = R$ 2.909,2869
-```
-
-#### Base simplificada
-
-```
-Base IRRF simplificada = Base INSS - Desconto simplificado
-Base IRRF simplificada = R$ 3.610,3030 - R$ 607,2000
-Base IRRF simplificada = R$ 3.003,1030
-```
-
-Como a base legal apresentou menor valor tributável, ela foi utilizada para o cálculo do imposto.
-
-```
-IRRF = Base IRRF utilizada * Alíquota - Parcela a deduzir
-IRRF = R$ 2.909,2869 * 15,0000% - R$ 394,1600
-IRRF = R$ 436,3930 - R$ 394,1600
-IRRF = R$ 42,2330
-```
-
-Resultado:
-
-```
-IRRF = R$ 42,2330
-```
-
-Base legal: Decreto nº 9.580/2018; atos vigentes da Receita Federal.
-
-### 6.3 FGTS
-
-O FGTS corresponde a encargo patronal e não é descontado do empregado:
-
-```
-FGTS = Base FGTS * 8,0000%
-FGTS = R$ 3.610,3030 * 0,0800
-FGTS = R$ 288,8242
-```
-
-Resultado:
-
-```
-FGTS = R$ 288,8242
-```
-
-Base legal: Lei nº 8.036/1990, art. 15.
-
-## 7. Resultado Final
-
-| Descrição | Valor |
-|---|---:|
-| Salário base | R$ 3.500,0000 |
-| Horas extras 50% | R$ 286,3636 |
-| DSR sobre horas extras | R$ 57,2727 |
-| **Total de proventos** | **R$ 3.843,6364** |
-| Falta injustificada | R$ 116,6667 |
-| Perda de DSR | R$ 116,6667 |
-| INSS | R$ 321,8362 |
-| IRRF | R$ 42,2330 |
-| Outros descontos | R$ 0,0000 |
-| **Total de descontos** | **R$ 597,4025** |
-| **Salário líquido** | **R$ 3.246,2338** |
-
-Resultado arredondado em centavos:
-
-| Descrição | Valor |
-|---|---:|
-| Total de proventos | R$ 3.843,64 |
-| Descontos de frequência | R$ 233,34 |
-| INSS | R$ 321,84 |
-| IRRF | R$ 42,23 |
-| Salário líquido | R$ 3.246,23 |
-
-## 8. Bases Informativas
-
-| Base / Encargo | Valor |
-|---|---:|
-| Base de cálculo do INSS | R$ 3.610,3030 |
-| Base de cálculo do FGTS | R$ 3.610,3030 |
-| FGTS do mês | R$ 288,8242 |
-| Base IRRF legal | R$ 2.909,2869 |
-| Base IRRF simplificada | R$ 3.003,1030 |
-| Base IRRF utilizada | R$ 2.909,2869 |
-
-Conferência:
-
-```
-Salário líquido = Total de proventos - Total de descontos
-Salário líquido = R$ 3.843,6364 - R$ 597,4025
-Salário líquido = R$ 3.246,2338
-```
-
-## 9. Observações de Validação
-
-O cálculo final adota o critério de não arredondar valores intermediários. Com isso:
-
-- Horas extras resultam em R$ 286,3636 antes do arredondamento final.
-- DSR sobre horas extras resulta em R$ 57,2727 antes do arredondamento final.
-- INSS progressivo resulta em R$ 321,8362 antes do arredondamento final.
-- O salário líquido arredondado em centavos resulta em R$ 3.246,23.
-- O FGTS do mês é informativo e não compõe os descontos do empregado.
-
-## 10. Fontes oficiais de referência
-
-- CLT: https://www.planalto.gov.br/ccivil_03/decreto-lei/del5452.htm
-- Constituição Federal: https://www.planalto.gov.br/ccivil_03/constituicao/constituicao.htm
-- Lei nº 605/1949: https://www.planalto.gov.br/ccivil_03/leis/l0605.htm
-- Lei nº 8.212/1991: https://www.planalto.gov.br/ccivil_03/leis/l8212cons.htm
-- Lei nº 8.036/1990: https://www.planalto.gov.br/ccivil_03/leis/l8036consol.htm
-- Decreto nº 9.580/2018: https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/decreto/d9580.htm
-- eSocial, documentação técnica: https://www.gov.br/esocial/pt-br/documentacao-tecnica
-- FGTS Digital: https://www.gov.br/trabalho-e-emprego/pt-br/servicos/empregador/fgtsdigital
-- TST, súmulas: https://www.tst.jus.br/sumulas
+- A falta desconta só o dia (1/30 do salário). A perda do repouso da semana (Lei 605/1949, art. 6º) não faz parte da configuração de demonstração.
+- Vale-transporte, insalubridade e auxílios não entram neste caso.
+- O motor arredonda cada rubrica a centavos (HALF_EVEN) antes de usá-la nas bases; os valores intermediários seguem com 10 casas.

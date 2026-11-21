@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import br.ufpr.hrms.modulo.folha_pagamento.exception.JustificativaInvalidaException;
 import br.ufpr.hrms.config.SecurityConfiguration;
 import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.CompetenciaRequest;
@@ -178,7 +179,7 @@ class FolhaPagamentoControllerMvcTest {
                 .andExpect(status().isForbidden());
         verifyNoInteractions(competenciaService);
 
-        when(competenciaService.alterarStatus(FLUXO, 2026, Mes.DEZEMBRO, ORDINARIA, StatusCompetencia.FECHADA))
+        when(competenciaService.alterarStatus(FLUXO, 2026, Mes.DEZEMBRO, ORDINARIA, StatusCompetencia.FECHADA, null))
                 .thenReturn(competencia());
         mockMvc.perform(patch(BASE + "/competencias/2026-12").with(papel("GESTOR_RH"))
                         .contentType(MediaType.APPLICATION_JSON).content(corpo))
@@ -186,6 +187,33 @@ class FolhaPagamentoControllerMvcTest {
         mockMvc.perform(patch(BASE + "/competencias/2026-12").with(papel("GESTOR_RH"))
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
+
+        // Reabertura: a justificativa chega ao serviço; sem ela o serviço recusa com 400.
+        when(competenciaService.alterarStatus(FLUXO, 2026, Mes.DEZEMBRO, ORDINARIA, StatusCompetencia.CALCULADA,
+                "Faltou o adicional noturno do Bruno.")).thenReturn(competencia());
+        mockMvc.perform(patch(BASE + "/competencias/2026-12").with(papel("GESTOR_RH"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CALCULADA\",\"justificativa\":\"Faltou o adicional noturno do Bruno.\"}"))
+                .andExpect(status().isOk());
+        when(competenciaService.alterarStatus(FLUXO, 2026, Mes.DEZEMBRO, ORDINARIA, StatusCompetencia.CALCULADA, null))
+                .thenThrow(new JustificativaInvalidaException("Informe a justificativa da reabertura."));
+        mockMvc.perform(patch(BASE + "/competencias/2026-12").with(papel("GESTOR_RH"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"CALCULADA\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Justificativa inválida"));
+        mockMvc.perform(patch(BASE + "/competencias/2026-12").with(papel("GESTOR_RH"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CALCULADA\",\"justificativa\":\"" + "x".repeat(501) + "\"}"))
+                .andExpect(status().isBadRequest());
+
+        // Alteração concorrente (@Version): 409 sem detalhes internos.
+        when(competenciaService.alterarStatus(FLUXO, 2026, Mes.DEZEMBRO, ORDINARIA, StatusCompetencia.PUBLICADA, null))
+                .thenThrow(new org.springframework.orm.ObjectOptimisticLockingFailureException(
+                        "StatusCompetenciaFluxoCalculo", 1L));
+        mockMvc.perform(patch(BASE + "/competencias/2026-12").with(papel("GESTOR_RH"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"PUBLICADA\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Alteração concorrente"));
     }
 
     @Test

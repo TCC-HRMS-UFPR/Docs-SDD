@@ -1,5 +1,6 @@
 package br.ufpr.hrms.modulo.folha_pagamento.service;
 
+import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
 import br.ufpr.hrms.modulo.folha_pagamento.exception.ConflitoFolhaPagamentoException;
 import br.ufpr.hrms.modulo.folha_pagamento.exception.RegraFolhaPagamentoException;
 import br.ufpr.hrms.modulo.folha_pagamento.model.StatusUpload;
@@ -54,12 +55,15 @@ public class ExecutorCalculoUpload {
         executor.execute(new DelegatingSecurityContextRunnable(() -> processar(evento.idUpload())));
     }
 
-    // Retomada automática dos uploads interrompidos por um reinício. Sem token, o ator da auditoria é o
-    // username do colaborador responsável ("colaborador-{id}"); getId() do proxy não exige transação.
+    // Retomada automática dos uploads interrompidos por um reinício. Sem token, o ator da auditoria é a conta
+    // do responsável (identidadeId = "sub", o mesmo ator do envio); sem conta vinculada, "colaborador-{id}".
     @EventListener(ApplicationReadyEvent.class)
     public void retomarPendentes() {
         uploadRepository.findAllByStatusOrderByHorario(StatusUpload.CALCULANDO).forEach(upload -> {
-            String ator = ColaboradorAutenticadoResolver.PREFIXO_USERNAME + upload.getColaboradorResponsavel().getId();
+            Colaborador responsavel = upload.getColaboradorResponsavel();
+            String ator = responsavel.getIdentidadeId() != null
+                    ? responsavel.getIdentidadeId()
+                    : ColaboradorAutenticadoResolver.PREFIXO_USERNAME + responsavel.getId();
             Long idUpload = upload.getId();
             executor.execute(() -> processarComoAtor(idUpload, ator));
         });

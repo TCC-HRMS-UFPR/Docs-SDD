@@ -9,7 +9,7 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
-/** Adaptador S3 compatível para o bucket privado Cloudflare R2. */
+/** Implementação com o cliente S3 apontado para o R2. */
 public class R2ArmazenamentoDocumento implements ArmazenamentoDocumento {
 
     private final S3Client s3Client;

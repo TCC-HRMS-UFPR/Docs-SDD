@@ -49,14 +49,9 @@ export class AssistenteChatComponent {
     this.gatilho()?.nativeElement.focus();
   }
   origem(): string {
-    const contexto = this.service.contexto.atual();
-    if (contexto.origem === 'SERVIDOR')
-      return contexto.contratoId
-        ? 'Contrato oficial consultado no servidor'
-        : 'Catálogo oficial, sem contrato selecionado';
-    return contexto.origem === 'DEMONSTRACAO'
-      ? 'Demonstração com dados fictícios'
-      : 'Rascunho local, sem valor oficial';
+    return this.service.contexto.atual().contratoId
+      ? 'motor de cálculo e valores do contrato aberto'
+      : 'motor de cálculo, sem contrato selecionado';
   }
   async copiar(expressao: string): Promise<void> {
     try {

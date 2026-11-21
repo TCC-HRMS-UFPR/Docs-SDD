@@ -280,6 +280,7 @@ public class AdmissaoService {
                 emailPessoal
         );
         registrarCompensacaoDaIdentidade(identidade.id());
+        colaborador.vincularIdentidade(identidade.id());
         notificacaoPrimeiroAcesso.enviar(
                 colaborador.getNomeCompleto(),
                 emailPessoal,

@@ -2,49 +2,83 @@ package br.ufpr.hrms.modulo.folha_pagamento.service;
 
 import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
 import br.ufpr.hrms.modulo.colaboradores.repository.ColaboradorRepository;
+import br.ufpr.hrms.modulo.colaboradores.service.VinculoIdentidadeService;
+import java.util.Optional;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.UnexpectedRollbackException;
 
-// Colaborador do usuário logado, pela convenção da admissão: username do Keycloak = "colaborador-{id}"
-// (claim preferred_username do token). Usuários fora dessa convenção não são colaboradores: 403.
+// Colaborador do usuário logado, pelo id da conta no Keycloak (claim "sub") gravado em Colaborador.identidadeId.
+// Conta ainda sem vínculo (as do seed "demo"): o username "colaborador-{id}" só é aceito se esse colaborador
+// estiver ATIVO e sem conta vinculada; o vínculo é gravado nesse primeiro acesso e vale dali em diante.
+// Qualquer outro caso é 403.
 @Component
 public class ColaboradorAutenticadoResolver {
 
     public static final String PREFIXO_USERNAME = "colaborador-";
 
     private final ColaboradorRepository colaboradorRepository;
+    private final VinculoIdentidadeService vinculoIdentidadeService;
 
-    public ColaboradorAutenticadoResolver(ColaboradorRepository colaboradorRepository) {
+    public ColaboradorAutenticadoResolver(
+            ColaboradorRepository colaboradorRepository,
+            VinculoIdentidadeService vinculoIdentidadeService
+    ) {
         this.colaboradorRepository = colaboradorRepository;
+        this.vinculoIdentidadeService = vinculoIdentidadeService;
     }
 
     public Colaborador colaboradorAutenticado() {
-        String username = usernameAutenticado();
-        if (username == null || !username.startsWith(PREFIXO_USERNAME)) {
-            throw new AccessDeniedException("Só colaboradores podem executar esta operação.");
+        Jwt token = tokenAutenticado();
+        String sub = token == null ? null : token.getSubject();
+        if (sub == null || sub.isBlank()) {
+            throw naoColaborador();
         }
-        long id;
-        try {
-            id = Long.parseLong(username.substring(PREFIXO_USERNAME.length()));
-        } catch (NumberFormatException excecao) {
-            throw new AccessDeniedException("Só colaboradores podem executar esta operação.");
+        Optional<Colaborador> vinculado = colaboradorRepository.findByIdentidadeId(sub);
+        if (vinculado.isPresent()) {
+            return vinculado.get();
         }
-        return colaboradorRepository.findById(id)
-                .orElseThrow(() -> new AccessDeniedException("Colaborador do usuário logado não encontrado."));
+        Long id = idPeloUsername(token.getClaimAsString("preferred_username"));
+        if (id == null || !vincular(id, sub)) {
+            throw naoColaborador();
+        }
+        return colaboradorRepository.findByIdentidadeId(sub).orElseThrow(ColaboradorAutenticadoResolver::naoColaborador);
     }
 
-    // Com JWT, o nome padrão do Spring é o "sub" (UUID); o username fica em preferred_username.
-    private String usernameAutenticado() {
-        Authentication autenticacao = SecurityContextHolder.getContext().getAuthentication();
-        if (autenticacao == null || !autenticacao.isAuthenticated()) {
+    private boolean vincular(Long id, String sub) {
+        try {
+            return vinculoIdentidadeService.vincularSeAusente(id, sub);
+        } catch (DataIntegrityViolationException | UnexpectedRollbackException excecao) {
+            // Outro login gravou o mesmo vínculo ao mesmo tempo; a próxima requisição acha pelo "sub".
+            return false;
+        }
+    }
+
+    private static Long idPeloUsername(String username) {
+        if (username == null || !username.startsWith(PREFIXO_USERNAME)) {
             return null;
         }
-        if (autenticacao instanceof JwtAuthenticationToken jwt) {
-            return jwt.getToken().getClaimAsString("preferred_username");
+        try {
+            return Long.parseLong(username.substring(PREFIXO_USERNAME.length()));
+        } catch (NumberFormatException excecao) {
+            return null;
         }
-        return autenticacao.getName();
+    }
+
+    private static Jwt tokenAutenticado() {
+        Authentication autenticacao = SecurityContextHolder.getContext().getAuthentication();
+        if (autenticacao instanceof JwtAuthenticationToken jwt && jwt.isAuthenticated()) {
+            return jwt.getToken();
+        }
+        return null;
+    }
+
+    private static AccessDeniedException naoColaborador() {
+        return new AccessDeniedException("Só colaboradores podem executar esta operação.");
     }
 }

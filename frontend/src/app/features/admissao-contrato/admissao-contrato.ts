@@ -7,7 +7,6 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { MessageModule } from 'primeng/message';
-import { MultiSelectModule } from 'primeng/multiselect';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
 import { SelectModule } from 'primeng/select';
 
@@ -18,7 +17,6 @@ import {
   CargoAdmissao,
   DepartamentoAdmissao,
   JornadaTrabalhoAdmissao,
-  RubricaAdmissao,
   TipoContrato,
 } from '../../core/services/admissao-api.service';
 import { SidebarComponent } from '../../layout/sidebar/sidebar';
@@ -36,7 +34,6 @@ interface Opcao<T extends string> {
     InputTextModule,
     InputNumberModule,
     MessageModule,
-    MultiSelectModule,
     ProgressSpinnerModule,
     SelectModule,
     SidebarComponent,
@@ -70,7 +67,6 @@ export class AdmissaoContratoComponent {
       decimalValidator(2),
     ]),
     clausulaAssecuratoria: this.formBuilder.control(false),
-    rubricaIds: this.formBuilder.control<number[]>([]),
   });
 
   readonly carregando = signal(true);
@@ -80,7 +76,6 @@ export class AdmissaoContratoComponent {
   readonly cargos = signal<CargoAdmissao[]>([]);
   readonly departamentos = signal<DepartamentoAdmissao[]>([]);
   readonly jornadas = signal<JornadaTrabalhoAdmissao[]>([]);
-  readonly rubricas = signal<RubricaAdmissao[]>([]);
 
   constructor() {
     this.carregar();
@@ -92,10 +87,6 @@ export class AdmissaoContratoComponent {
 
   get jornadasAtivas(): JornadaTrabalhoAdmissao[] {
     return this.jornadas().filter((jornada) => jornada.ativo);
-  }
-
-  get rubricasAtivas(): RubricaAdmissao[] {
-    return this.rubricas().filter((rubrica) => rubrica.ativo);
   }
 
   campoInvalido(campo: keyof typeof this.form.controls): boolean {
@@ -183,17 +174,15 @@ export class AdmissaoContratoComponent {
       cargos: this.admissaoApi.listarCargos(),
       departamentos: this.admissaoApi.listarDepartamentos(),
       jornadas: this.admissaoApi.listarJornadasTrabalho(),
-      rubricas: this.admissaoApi.listarRubricas(),
     })
       .pipe(take(1))
       .subscribe({
-        next: ({ admissao, cargos, departamentos, jornadas, rubricas }) => {
+        next: ({ admissao, cargos, departamentos, jornadas }) => {
           this.carregando.set(false);
           this.admissao.set(admissao);
           this.cargos.set(cargos);
           this.departamentos.set(departamentos);
           this.jornadas.set(jornadas);
-          this.rubricas.set(rubricas);
           if (admissao.status !== 'ADMISSAO_EM_ANDAMENTO') {
             this.erro.set('Esta admissão não está disponível para alteração.');
             return;
@@ -223,7 +212,6 @@ export class AdmissaoContratoComponent {
       dataTerminoPrevista: admissao.contrato.dataTerminoPrevista ?? '',
       remuneracaoAtual: admissao.contrato.remuneracaoAtual,
       clausulaAssecuratoria: admissao.contrato.clausulaAssecuratoria,
-      rubricaIds: admissao.contrato.rubricas.map((rubrica) => rubrica.rubricaId),
     });
   }
 
@@ -238,7 +226,6 @@ export class AdmissaoContratoComponent {
       dataTerminoPrevista: value.dataTerminoPrevista || null,
       remuneracaoAtual: value.remuneracaoAtual as number,
       clausulaAssecuratoria: value.clausulaAssecuratoria ?? false,
-      rubricaIds: value.rubricaIds ?? [],
     };
   }
 

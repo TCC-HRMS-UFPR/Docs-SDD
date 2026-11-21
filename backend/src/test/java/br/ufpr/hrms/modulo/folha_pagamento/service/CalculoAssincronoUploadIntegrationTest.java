@@ -1,6 +1,7 @@
 package br.ufpr.hrms.modulo.folha_pagamento.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import br.ufpr.hrms.modulo.auditoria.model.EventoAuditoria;
 import br.ufpr.hrms.modulo.auditoria.repository.EventoAuditoriaRepository;
@@ -37,6 +38,7 @@ import br.ufpr.hrms.modulo.folha_pagamento.repository.UploadRepository;
 import br.ufpr.hrms.modulo.folha_pagamento.repository.VariavelRepository;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -47,14 +49,17 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.transaction.support.TransactionTemplate;
 
 // Sem @Transactional: o cálculo só começa depois do commit, numa thread do ExecutorCalculoUpload.
 // Por isso os dados são gravados de verdade e apagados (TRUNCATE) depois de cada teste.
 @SpringBootTest
 class CalculoAssincronoUploadIntegrationTest {
+
+    private static final String SUB_COLABORADOR = "sub-colaborador-assincrono";
 
     private static final String FLUXO = FluxoCalculo.FOLHA_PAGAMENTO;
     private static final int ANO = 2031;
@@ -84,6 +89,9 @@ class CalculoAssincronoUploadIntegrationTest {
 
     @Autowired
     private EventoAuditoriaRepository eventoAuditoriaRepository;
+
+    @Autowired
+    private br.ufpr.hrms.modulo.folha_pagamento.repository.StatusCompetenciaFluxoCalculoRepository statusRepository;
 
     @Autowired
     private TransactionTemplate transactionTemplate;
@@ -133,7 +141,8 @@ class CalculoAssincronoUploadIntegrationTest {
         // 3000 + (4000 - 4000 / 30 * 3) = 3000 + 3600
         assertThat(competencia.totalBrutoCalculado()).isEqualByComparingTo("6600.00");
         assertThat(competencia.totalContratosCalculados()).isEqualTo(2);
-        assertThat(atoresDe("CALCULAR_UPLOAD", upload.id())).containsExactly("colaborador-" + idColaborador);
+        // Com JWT, o ator é o "sub" da conta (o mesmo das demais auditorias da requisição).
+        assertThat(atoresDe("CALCULAR_UPLOAD", upload.id())).containsExactly(SUB_COLABORADOR);
 
         // Upload calculado é final: chamar o cálculo de novo não grava outra folha.
         service.calcularUpload(upload.id());
@@ -167,7 +176,29 @@ class CalculoAssincronoUploadIntegrationTest {
 
         assertThat(aguardarFimDoCalculo(idUpload)).isEqualTo(StatusUpload.CALCULADO);
         assertThat(competenciaService.buscar(FLUXO, ANO, MES, TIPO).status()).isEqualTo(StatusCompetencia.CALCULADA);
-        assertThat(atoresDe("CALCULAR_UPLOAD", idUpload)).containsExactly("colaborador-" + idColaborador);
+        // Mesmo ator do envio: a conta (identidadeId) do responsável.
+        assertThat(atoresDe("CALCULAR_UPLOAD", idUpload)).containsExactly(SUB_COLABORADOR);
+    }
+
+    // Sem controle de versão, uma gravação feita a partir de uma leitura anterior ao fechamento
+    // regravava a linha inteira e a competência voltava a CALCULADA sem que ninguém a reabrisse.
+    @Test
+    void aStaleWriteAfterTheCompetenciaIsClosedIsRejectedAndTheCompetenciaStaysClosed() {
+        autenticarComo("colaborador-" + idColaborador);
+        UploadResponse upload = service.registrarUpload(FLUXO, ANO, MES, TIPO, List.of(
+                item("MAT-ASY-1", "0"), item("MAT-ASY-2", "0")));
+        assertThat(aguardarFimDoCalculo(upload.id())).isEqualTo(StatusUpload.CALCULADO);
+
+        StatusCompetenciaFluxoCalculo leituraAntiga = competenciaService.buscarStatus(FLUXO, ANO, MES, TIPO);
+        competenciaService.alterarStatus(FLUXO, ANO, MES, TIPO, StatusCompetencia.FECHADA, null);
+        leituraAntiga.setTotalBrutoCalculado(BigDecimal.ONE);
+
+        assertThatThrownBy(() -> transactionTemplate.executeWithoutResult(
+                status -> statusRepository.save(leituraAntiga)))
+                .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+        CompetenciaResponse competencia = competenciaService.buscar(FLUXO, ANO, MES, TIPO);
+        assertThat(competencia.status()).isEqualTo(StatusCompetencia.FECHADA);
+        assertThat(competencia.totalBrutoCalculado()).isEqualByComparingTo("7000.00");
     }
 
     private StatusUpload aguardarFimDoCalculo(Long idUpload) {
@@ -222,9 +253,12 @@ class CalculoAssincronoUploadIntegrationTest {
         return new EntradaColaboradorRequest(matricula, Map.of("FALTAS", new BigDecimal(faltas)));
     }
 
+    // Login por JWT da conta vinculada ao colaborador do teste.
     private static void autenticarComo(String username) {
+        Jwt jwt = new Jwt("token", Instant.now(), Instant.now().plusSeconds(300), Map.of("alg", "RS256"),
+                Map.of("sub", SUB_COLABORADOR, "preferred_username", username));
         var contexto = SecurityContextHolder.createEmptyContext();
-        contexto.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(username, null, List.of()));
+        contexto.setAuthentication(new JwtAuthenticationToken(jwt, List.of()));
         SecurityContextHolder.setContext(contexto);
     }
 
@@ -274,6 +308,7 @@ class CalculoAssincronoUploadIntegrationTest {
         Colaborador colaborador = new Colaborador(
                 "Maria de Souza", "11144477735", LocalDate.of(1995, 6, 15), Sexo.FEMININO, EstadoCivil.SOLTEIRO,
                 "01001000", "Praça da Sé", "100", null, "Sé", "São Paulo", "SP");
+        colaborador.vincularIdentidade(SUB_COLABORADOR);
         entityManager.persist(colaborador);
 
         String[][] contratos = {{"MAT-ASY-1", "3000.00"}, {"MAT-ASY-2", "4000.00"}};

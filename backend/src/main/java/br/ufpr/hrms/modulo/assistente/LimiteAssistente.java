@@ -23,8 +23,10 @@ public class LimiteAssistente {
             janela = new Janela(agora);
             usuarios.put(usuario, janela);
         }
-        if (janela.ocupado || janela.total >= 10)
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Limite do assistente atingido. Aguarde um minuto.");
+        if (janela.ocupado) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                "Sua consulta anterior ainda está em andamento. Aguarde a resposta antes de enviar outra.");
+        if (janela.total >= 10)
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Limite de 10 consultas por minuto atingido. Aguarde um minuto.");
         janela.total++;
         janela.ocupado = true;
     }

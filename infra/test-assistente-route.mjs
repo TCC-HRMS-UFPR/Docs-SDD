@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { resolve, dirname } from "node:path";
 
-// Não usa shell/source nem imprime valores. Apenas variáveis IA explicitamente permitidas.
+// Lê do .env só as variáveis abaixo, sem imprimir os valores, e roda o AssistenteRotaLiveTest.
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const keys = [
   "VOLSUNG_IA_ENABLED",
@@ -61,7 +61,7 @@ const result = spawnSync(
     maxBuffer: 4 * 1024 * 1024,
   },
 );
-// Relatórios JUnit mostram apenas erros sanitizados da aplicação; não repassar stdout/env do Gradle.
+// A saída do Gradle não é repassada: pode conter o ambiente. O resultado fica no relatório JUnit.
 if (result.status !== 0) {
   console.error(
     "Teste externo falhou. Consulte o relatório local do AssistenteRotaLiveTest; nenhum payload foi impresso.",
@@ -69,8 +69,5 @@ if (result.status !== 0) {
   process.exit(1);
 }
 console.log(
-  "Rota real: saída estruturada, DTO e expressão validados com dados fictícios.",
-);
-console.log(
-  "Fallback não forçado nem comprovado; nenhum recurso Cloudflare foi alterado.",
+  "Rota real respondeu com JSON válido e uma expressão aceita pelo motor (dados fictícios).",
 );

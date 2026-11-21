@@ -466,6 +466,8 @@ class AdmissaoServiceTest {
         assertThat(response.status()).isEqualTo(StatusColaborador.ATIVO);
         assertThat(response.matricula()).isEqualTo("MAT-00000012");
         assertThat(contrato.getStatus()).isEqualTo(StatusContrato.ATIVO);
+        // O colaborador passa a ser resolvido pelo "sub" desta conta, não pelo texto do username.
+        assertThat(colaborador.getIdentidadeId()).isEqualTo("keycloak-user-id");
         verify(notificacaoPrimeiroAcesso).enviar(
                 "Maria de Souza",
                 "maria.souza@example.com",

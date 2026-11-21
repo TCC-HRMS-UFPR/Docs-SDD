@@ -3,7 +3,7 @@ package br.ufpr.hrms.modulo.documentos.storage;
 import br.ufpr.hrms.modulo.documentos.exception.ArmazenamentoDocumentosIndisponivelException;
 import java.io.InputStream;
 
-/** Falha fechada quando as credenciais R2 não foram habilitadas no ambiente. */
+/** Usado quando o R2 está desabilitado: toda operação falha com 503. */
 public class ArmazenamentoDocumentoIndisponivel implements ArmazenamentoDocumento {
 
     private ArmazenamentoDocumentosIndisponivelException indisponivel() {

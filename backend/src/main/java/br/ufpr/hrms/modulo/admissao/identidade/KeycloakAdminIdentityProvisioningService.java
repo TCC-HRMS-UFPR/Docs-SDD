@@ -1,5 +1,6 @@
 package br.ufpr.hrms.modulo.admissao.identidade;
 
+import br.ufpr.hrms.modulo.admissao.exception.ContaAcessoJaExisteException;
 import br.ufpr.hrms.modulo.admissao.exception.EmailPessoalJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.exception.ProvisionamentoIdentidadeException;
 import br.ufpr.hrms.modulo.identidade.KeycloakAdminClient;
@@ -60,6 +61,10 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
         } catch (RestClientResponseException exception) {
             compensarCriacao(token, identidadeId);
             if (exception.getStatusCode().value() == 409) {
+                // O Keycloak responde "User exists with same username" ou "... same email".
+                if (exception.getResponseBodyAsString().toLowerCase(java.util.Locale.ROOT).contains("username")) {
+                    throw new ContaAcessoJaExisteException(colaboradorId);
+                }
                 throw new EmailPessoalJaCadastradoException();
             }
             throw new ProvisionamentoIdentidadeException();
@@ -162,7 +167,7 @@ public class KeycloakAdminIdentityProvisioningService implements IdentityProvisi
         try {
             removerComToken(token, identidadeId);
         } catch (RuntimeException exception) {
-            // Não há PII nem segredos no log; viabiliza a reconciliação operacional da falha.
+            // Só o tipo da exceção vai para o log: a mensagem pode trazer dados da conta.
             LOGGER.error(
                     "Não foi possível desfazer a criação de identidade no Keycloak ({})",
                     exception.getClass().getSimpleName()

@@ -12,10 +12,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/**
- * Pendência técnica para apagar um objeto privado que sobreviveu ao rollback da
- * transação que criaria seus metadados. A chave é opaca e não contém PII.
- */
+// Objeto enviado ao R2 cuja transação de metadados sofreu rollback; o reconciliador apaga depois.
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
