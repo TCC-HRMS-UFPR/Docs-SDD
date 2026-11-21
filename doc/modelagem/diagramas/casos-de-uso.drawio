@@ -123,28 +123,11 @@
                 <mxCell id="32" value="&lt;span&gt;Funcionário&lt;/span&gt;" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="1" vertex="1">
                     <mxGeometry x="-910" y="-362.5" width="30" height="60" as="geometry"/>
                 </mxCell>
-                <mxCell id="33" value="&lt;div&gt;Consultar Cadastro Pessoal&lt;/div&gt;&lt;div&gt;HU014&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-580" y="-560" width="150" height="65.5" as="geometry"/>
-                </mxCell>
-                <mxCell id="34" value="&lt;div&gt;Consultar&amp;nbsp;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;Histórico&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;color: rgb(63, 63, 63); background-color: transparent;&quot;&gt;Empresa&lt;/span&gt;&lt;/div&gt;&lt;div&gt;&lt;span style=&quot;color: rgb(63, 63, 63); background-color: transparent;&quot;&gt;HU013&lt;/span&gt;&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-670" y="-640" width="126.56" height="73" as="geometry"/>
-                </mxCell>
                 <mxCell id="35" value="&lt;div&gt;Consultar&lt;/div&gt;&lt;div&gt;Organograma&lt;/div&gt;&lt;div&gt;HU011&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="-758.44" y="-702" width="120" height="50" as="geometry"/>
                 </mxCell>
                 <mxCell id="36" value="&lt;div&gt;Listar Holerites&lt;/div&gt;&lt;div&gt;HU016&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="-450" y="-480" width="120" height="50" as="geometry"/>
-                </mxCell>
-                <mxCell id="37" value="Pesquisar Informes&lt;div&gt;Rendimento&lt;/div&gt;&lt;div&gt;HU010&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-848.44" y="-660" width="138.44" height="75" as="geometry"/>
-                </mxCell>
-                <mxCell id="38" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="40" target="33" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-                <mxCell id="39" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="38" connectable="0" vertex="1">
-                    <mxGeometry x="-0.2302" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
                 </mxCell>
                 <mxCell id="40" value="&lt;div&gt;Alterar Senha&lt;/div&gt;&lt;div&gt;HU015&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="-565" y="-702" width="120" height="50" as="geometry"/>
@@ -154,12 +137,6 @@
                 </mxCell>
                 <mxCell id="42" value="Gestor" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="1" vertex="1">
                     <mxGeometry x="-1110" y="-362.5" width="30" height="60" as="geometry"/>
-                </mxCell>
-                <mxCell id="43" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=none;endFill=0;endSize=12;" parent="1" source="44" target="42" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-                <mxCell id="44" value="Listar Solicitações Férias&lt;div&gt;HU018&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-1310" y="-370" width="130" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="45" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;endFill=0;" parent="1" source="47" target="48" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
@@ -193,28 +170,6 @@
                         <mxPoint as="offset"/>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="54" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="33" target="51" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="228" y="-440" as="sourcePoint"/>
-                        <mxPoint x="150" y="-397" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="55" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="54" connectable="0" vertex="1">
-                    <mxGeometry x="-0.2302" relative="1" as="geometry">
-                        <mxPoint x="-893" y="-117" as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="56" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="34" target="51" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="248" y="-430" as="sourcePoint"/>
-                        <mxPoint x="170" y="-387" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="57" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="56" connectable="0" vertex="1">
-                    <mxGeometry x="-0.2302" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
                 <mxCell id="58" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="36" target="51" edge="1">
                     <mxGeometry relative="1" as="geometry">
                         <mxPoint x="208" y="-450" as="sourcePoint"/>
@@ -222,17 +177,6 @@
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="59" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="58" connectable="0" vertex="1">
-                    <mxGeometry x="-0.2302" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="60" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="37" target="51" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="98" y="-370" as="sourcePoint"/>
-                        <mxPoint x="20" y="-327" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="61" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="60" connectable="0" vertex="1">
                     <mxGeometry x="-0.2302" relative="1" as="geometry">
                         <mxPoint as="offset"/>
                     </mxGeometry>
@@ -261,90 +205,6 @@
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="67" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="66" connectable="0" vertex="1">
-                    <mxGeometry x="-0.2302" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="68" value="Visualizar Calendário Férias&lt;div&gt;HU006&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-980" y="-630" width="130" height="80.5" as="geometry"/>
-                </mxCell>
-                <mxCell id="69" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="68" target="51" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="10" y="-370" as="sourcePoint"/>
-                        <mxPoint x="43" y="-240" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="70" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="69" connectable="0" vertex="1">
-                    <mxGeometry x="-0.2302" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="71" value="Visualizar Solicitações Férias&lt;div&gt;HU009&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-1010" y="-750" width="150" height="73" as="geometry"/>
-                </mxCell>
-                <mxCell id="72" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="71" target="68" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="-843.44" y="-757" as="sourcePoint"/>
-                        <mxPoint x="-711.44" y="-669" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="73" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="72" connectable="0" vertex="1">
-                    <mxGeometry x="-0.2302" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="74" value="Solicitar Férias Período Concessivo&lt;div&gt;HU007&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-1143.44" y="-680" width="120" height="53" as="geometry"/>
-                </mxCell>
-                <mxCell id="75" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="74" target="68" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="-1053.44" y="-547" as="sourcePoint"/>
-                        <mxPoint x="-1035.44" y="-479" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="76" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="75" connectable="0" vertex="1">
-                    <mxGeometry x="-0.2302" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="77" value="Preencher Solicitação Férias&lt;div&gt;HU008&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-1281.72" y="-790" width="153.44" height="68" as="geometry"/>
-                </mxCell>
-                <mxCell id="78" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="74" target="77" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="-1283.44" y="-627" as="sourcePoint"/>
-                        <mxPoint x="-1181.44" y="-590" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="79" value="&amp;lt;Include&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="78" connectable="0" vertex="1">
-                    <mxGeometry x="-0.2302" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="80" value="Aprovar Solicitação Férias&lt;div&gt;HU020&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-1550" y="-320" width="140" height="65" as="geometry"/>
-                </mxCell>
-                <mxCell id="81" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="80" target="44" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="-1100" y="-215" as="sourcePoint"/>
-                        <mxPoint x="-968" y="-127" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="82" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="81" connectable="0" vertex="1">
-                    <mxGeometry x="-0.2302" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="83" value="Rejeitar Solicitação Férias&lt;div&gt;HU019&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-1540" y="-420" width="130" height="65" as="geometry"/>
-                </mxCell>
-                <mxCell id="84" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="83" target="44" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="-1247" y="-163" as="sourcePoint"/>
-                        <mxPoint x="-1300" y="-215" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="85" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="84" connectable="0" vertex="1">
                     <mxGeometry x="-0.2302" relative="1" as="geometry">
                         <mxPoint as="offset"/>
                     </mxGeometry>
@@ -521,17 +381,6 @@
                 <mxCell id="124" value="Pesquisar&lt;div&gt;Competência&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="-100" y="130" width="120" height="50" as="geometry"/>
                 </mxCell>
-                <mxCell id="125" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="127" target="8" edge="1">
-                    <mxGeometry relative="1" as="geometry"/>
-                </mxCell>
-                <mxCell id="126" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="125" connectable="0" vertex="1">
-                    <mxGeometry x="-0.0545" y="1" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="127" value="&lt;div&gt;Cadastrar Rescisão&lt;/div&gt;&lt;div&gt;HU024&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-370" y="-380" width="120" height="50" as="geometry"/>
-                </mxCell>
                 <mxCell id="128" value="Editar Informações Pessoais Funcionário&lt;div&gt;HU029&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="500" y="-533.5" width="145" height="50" as="geometry"/>
                 </mxCell>
@@ -557,9 +406,6 @@
                 </mxCell>
                 <mxCell id="134" value="Editar&amp;nbsp;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;Informações Contratuais&amp;nbsp;&lt;/span&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;Funcionário&lt;/span&gt;&lt;div&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;HU031&lt;/span&gt;&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="790" y="-543.5" width="150" height="70" as="geometry"/>
-                </mxCell>
-                <mxCell id="135" value="Efetivar Alteração Cadastro&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;&amp;nbsp;&lt;/span&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;Funcionário&lt;/span&gt;&lt;div&gt;&lt;span style=&quot;background-color: transparent; color: light-dark(rgb(0, 0, 0), rgb(255, 255, 255));&quot;&gt;HU032&lt;/span&gt;&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="870" y="-730.5" width="150" height="70" as="geometry"/>
                 </mxCell>
                 <mxCell id="136" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="134" target="128" edge="1">
                     <mxGeometry relative="1" as="geometry">
@@ -591,28 +437,6 @@
                 </mxCell>
                 <mxCell id="141" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="140" connectable="0" vertex="1">
                     <mxGeometry x="-0.0969" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="142" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="128" target="135" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="672.5" y="-394.5" as="sourcePoint"/>
-                        <mxPoint x="780.5" y="-443.5" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="143" value="&amp;lt;Include&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="142" connectable="0" vertex="1">
-                    <mxGeometry x="-0.0354" y="-1" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="144" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="134" target="135" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="702.5" y="-264.5" as="sourcePoint"/>
-                        <mxPoint x="810.5" y="-313.5" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="145" value="&amp;lt;Include&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="144" connectable="0" vertex="1">
-                    <mxGeometry x="-0.0354" y="-1" relative="1" as="geometry">
                         <mxPoint as="offset"/>
                     </mxGeometry>
                 </mxCell>
@@ -649,160 +473,6 @@
                 </mxCell>
                 <mxCell id="152" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="151" connectable="0" vertex="1">
                     <mxGeometry x="-0.261" y="-2" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="153" value="Pesquisar Solicitações Férias&lt;div&gt;HU033&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="10" y="-290" width="120" height="50" as="geometry"/>
-                </mxCell>
-                <mxCell id="154" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="153" target="91" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="243" y="-70" as="sourcePoint"/>
-                        <mxPoint x="-160" y="-3" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="155" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="154" connectable="0" vertex="1">
-                    <mxGeometry x="-0.048" y="1" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="156" value="Revisar Solicitação Férias&lt;div&gt;HU034&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="230" y="-360" width="130" height="70" as="geometry"/>
-                </mxCell>
-                <mxCell id="157" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="156" target="153" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="70" y="21" as="sourcePoint"/>
-                        <mxPoint x="-90" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="158" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="157" connectable="0" vertex="1">
-                    <mxGeometry x="-0.048" y="1" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="159" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="162" target="156" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="50" y="41" as="sourcePoint"/>
-                        <mxPoint x="-110" y="20" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="160" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="159" connectable="0" vertex="1">
-                    <mxGeometry x="-0.048" y="1" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="161" value="Pesquisar Solicitações Férias Aprovadas Pagamento Pendente&lt;div&gt;HU037&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-70" y="-200" width="200" height="80" as="geometry"/>
-                </mxCell>
-                <mxCell id="162" value="Aprovar Solicitação Férias&lt;div&gt;HU035&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="430" y="-470" width="127.5" height="65" as="geometry"/>
-                </mxCell>
-                <mxCell id="163" value="Rejeitar Solicitação Férias&lt;div&gt;HU036&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="455" y="-350" width="135" height="70" as="geometry"/>
-                </mxCell>
-                <mxCell id="164" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="168" target="161" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="160" y="141" as="sourcePoint"/>
-                        <mxPoint y="120" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="165" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="164" connectable="0" vertex="1">
-                    <mxGeometry x="-0.048" y="1" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="166" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="163" target="156" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="190" y="91" as="sourcePoint"/>
-                        <mxPoint x="30" y="70" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="167" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="166" connectable="0" vertex="1">
-                    <mxGeometry x="-0.048" y="1" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="168" value="Processar Recibo Pagamento Férias&lt;div&gt;HU038&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="240" y="-260" width="140" height="60" as="geometry"/>
-                </mxCell>
-                <mxCell id="169" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="161" target="91" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="-179" y="12" as="sourcePoint"/>
-                        <mxPoint x="-320" y="-40" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="170" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="169" connectable="0" vertex="1">
-                    <mxGeometry x="-0.048" y="1" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="171" value="Pesquisar Férias Quitadas&lt;div&gt;HU039&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-140" y="-120" width="120" height="70" as="geometry"/>
-                </mxCell>
-                <mxCell id="172" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="171" target="91" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="-15" y="103" as="sourcePoint"/>
-                        <mxPoint x="-270" y="30" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="173" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="172" connectable="0" vertex="1">
-                    <mxGeometry x="-0.048" y="1" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="174" value="Revisar Recibo Pagamento Férias&lt;div&gt;HU040&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="100" y="-117.5" width="130" height="57.5" as="geometry"/>
-                </mxCell>
-                <mxCell id="175" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="174" target="171" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="-10" y="160" as="sourcePoint"/>
-                        <mxPoint x="170" y="190" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="176" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="175" connectable="0" vertex="1">
-                    <mxGeometry x="-0.048" y="1" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="177" value="Pesquisar Rescisões&lt;div&gt;HU050&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-619.53" y="730" width="120" height="50" as="geometry"/>
-                </mxCell>
-                <mxCell id="178" value="Listar Rescisões Pendentes&lt;div&gt;HU051&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-849.9999999999999" y="730" width="120" height="50" as="geometry"/>
-                </mxCell>
-                <mxCell id="179" value="Homologar Rescisão&lt;div&gt;HU052&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
-                    <mxGeometry x="-1063.4399999999998" y="720" width="120" height="50" as="geometry"/>
-                </mxCell>
-                <mxCell id="180" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="177" target="93" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="-134" y="313" as="sourcePoint"/>
-                        <mxPoint x="-240" y="280" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="181" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="180" connectable="0" vertex="1">
-                    <mxGeometry x="-0.0403" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="182" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="178" target="177" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="-15.09" y="573" as="sourcePoint"/>
-                        <mxPoint x="-121.09" y="540" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="183" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="182" connectable="0" vertex="1">
-                    <mxGeometry x="-0.0403" relative="1" as="geometry">
-                        <mxPoint as="offset"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="184" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="179" target="178" edge="1">
-                    <mxGeometry relative="1" as="geometry">
-                        <mxPoint x="24.91" y="763" as="sourcePoint"/>
-                        <mxPoint x="-81.09" y="730" as="targetPoint"/>
-                    </mxGeometry>
-                </mxCell>
-                <mxCell id="185" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="184" connectable="0" vertex="1">
-                    <mxGeometry x="-0.0403" relative="1" as="geometry">
                         <mxPoint as="offset"/>
                     </mxGeometry>
                 </mxCell>
@@ -849,24 +519,6 @@
                 <mxCell id="194" value="Reabrir competência" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" parent="1" vertex="1">
                     <mxGeometry x="370" y="285.69" width="60" height="30" as="geometry"/>
                 </mxCell>
-                <mxCell id="195" value="Solicitação de Férias é enviada para aprovação do Gestor" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" parent="1" vertex="1">
-                    <mxGeometry x="-1290" y="-827" width="170" height="30" as="geometry"/>
-                </mxCell>
-                <mxCell id="196" value="Solicitação enviada como &quot;Não aprovada pelo Gestor&quot; para a listagem de solicitações do usuário" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" parent="1" vertex="1">
-                    <mxGeometry x="-1580" y="-480" width="200" height="55" as="geometry"/>
-                </mxCell>
-                <mxCell id="197" value="Solicitação enviada para aprovação do Funcionário de RH" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" parent="1" vertex="1">
-                    <mxGeometry x="-1560" y="-230" width="180" height="30" as="geometry"/>
-                </mxCell>
-                <mxCell id="198" value="Solicitação é enviada para lista de Solicitações Férias Aprovadas Pagamento Pendente" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" parent="1" vertex="1">
-                    <mxGeometry x="557.5" y="-455" width="200" height="50" as="geometry"/>
-                </mxCell>
-                <mxCell id="199" value="Solicitação enviada como &quot;Não aprovada pelo RH&quot; para a listagem de solicitações do usuário" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" parent="1" vertex="1">
-                    <mxGeometry x="585" y="-345" width="200" height="55" as="geometry"/>
-                </mxCell>
-                <mxCell id="200" value="Solicitação enviada para listagem de Férias Quitadas" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" parent="1" vertex="1">
-                    <mxGeometry x="392.5" y="-255" width="190" height="60" as="geometry"/>
-                </mxCell>
                 <mxCell id="201" value="Pesquisar&lt;div&gt;Logs Operações&lt;/div&gt;&lt;div&gt;HU045&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="-150" y="230" width="120" height="50" as="geometry"/>
                 </mxCell>
@@ -897,9 +549,6 @@
                 </mxCell>
                 <mxCell id="207" value="Listas separadas para os diferentes tipos de rubricas" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" parent="1" vertex="1">
                     <mxGeometry x="-191.8800000000001" y="625.69" width="160" height="60" as="geometry"/>
-                </mxCell>
-                <mxCell id="208" value="O tipo da rubrica define a etapa do cálculo em que ela entra" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" parent="1" vertex="1">
-                    <mxGeometry x="-423.44000000000005" y="550" width="160" height="60" as="geometry"/>
                 </mxCell>
                 <mxCell id="209" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="211" target="215" edge="1">
                     <mxGeometry relative="1" as="geometry">
@@ -1031,10 +680,10 @@
                         <mxPoint as="offset"/>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="237" value="&lt;div&gt;Manter Departamento&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" parent="1" vertex="1">
+                <mxCell id="237" value="&lt;div&gt;Manter Departamento&lt;/div&gt;&lt;div&gt;HU064&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="-890" y="510" width="120" height="50" as="geometry"/>
                 </mxCell>
-                <mxCell id="238" value="&lt;div&gt;Cadastrar Departamento&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" parent="1" vertex="1">
+                <mxCell id="238" value="&lt;div&gt;Cadastrar Departamento&lt;/div&gt;&lt;div&gt;HU063&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
                     <mxGeometry x="-720" y="550" width="120" height="50" as="geometry"/>
                 </mxCell>
                 <mxCell id="239" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="237" target="94" edge="1">
@@ -1055,6 +704,56 @@
                     </mxGeometry>
                 </mxCell>
                 <mxCell id="242" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="241" connectable="0" vertex="1">
+                    <mxGeometry x="-0.0924" y="2" relative="1" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="hu061" value="&lt;div&gt;Configurar Folha do Contrato&lt;/div&gt;&lt;div&gt;HU061&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="200" y="-400" width="150" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="hu061-e" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="hu061" target="8" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="hu061-e-rotulo" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="hu061-e" connectable="0" vertex="1">
+                    <mxGeometry x="-0.0924" y="2" relative="1" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="hu062" value="&lt;div&gt;Consultar Minha Equipe&lt;/div&gt;&lt;div&gt;HU062&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="-1330" y="-400" width="120" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="hu062-a" style="rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=none;endFill=0;" parent="1" source="42" target="hu062" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="hu066" value="&lt;div&gt;Anexar Documentos Funcionário Novo&lt;/div&gt;&lt;div&gt;HU066&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="-230" y="-560" width="140" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="hu066-e" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="hu066" target="7" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="hu066-e-rotulo" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="hu066-e" connectable="0" vertex="1">
+                    <mxGeometry x="-0.0924" y="2" relative="1" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="hu065" value="&lt;div&gt;Manter Jornadas de Trabalho&lt;/div&gt;&lt;div&gt;HU065&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="-560" y="250" width="130" height="50" as="geometry"/>
+                </mxCell>
+                <mxCell id="hu065-e" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="hu065" target="93" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="hu065-e-rotulo" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="hu065-e" connectable="0" vertex="1">
+                    <mxGeometry x="-0.0924" y="2" relative="1" as="geometry">
+                        <mxPoint as="offset"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="hu067" value="&lt;div&gt;Gerenciar Permissões de Acesso&lt;/div&gt;&lt;div&gt;HU067&lt;/div&gt;" style="ellipse;whiteSpace=wrap;html=1;" parent="1" vertex="1">
+                    <mxGeometry x="-560" y="340" width="130" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="hu067-e" style="edgeStyle=none;shape=connector;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;strokeColor=default;align=center;verticalAlign=middle;fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;startSize=6;endArrow=open;endFill=0;endSize=9;" parent="1" source="hu067" target="93" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="hu067-e-rotulo" value="&amp;lt;&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;&amp;gt;" style="edgeLabel;html=1;align=center;verticalAlign=middle;resizable=0;points=[];fontFamily=Helvetica;fontSize=11;fontColor=default;labelBackgroundColor=default;" parent="hu067-e" connectable="0" vertex="1">
                     <mxGeometry x="-0.0924" y="2" relative="1" as="geometry">
                         <mxPoint as="offset"/>
                     </mxGeometry>
