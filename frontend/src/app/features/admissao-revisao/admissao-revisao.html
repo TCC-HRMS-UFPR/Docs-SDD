@@ -196,23 +196,6 @@
                   </dd>
                 </div>
               </dl>
-              <div class="mt-5 border-t border-volsung-border pt-5">
-                <h3 class="text-sm font-semibold text-volsung-ink">Rubricas fixas</h3>
-                @if (contrato.rubricas.length === 0) {
-                  <p class="mt-1 text-sm text-volsung-muted">Nenhuma rubrica foi vinculada.</p>
-                } @else {
-                  <ul class="mt-2 list-inside list-disc text-sm text-volsung-ink">
-                    @for (rubrica of contrato.rubricas; track rubrica.id) {
-                      <li>
-                        {{ rubrica.descricao }}
-                        @if (rubrica.codigoESocial) {
-                          ({{ rubrica.codigoESocial }})
-                        }
-                      </li>
-                    }
-                  </ul>
-                }
-              </div>
             </section>
           }
 

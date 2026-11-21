@@ -10,7 +10,7 @@
           </p>
           <h1 class="text-3xl font-bold tracking-tight text-volsung-ink">Contrato</h1>
           <p class="mt-2 text-volsung-muted">
-            Informe a lotação, o vínculo e as rubricas aplicáveis ao novo colaborador.
+            Informe a lotação, o vínculo e a remuneração do novo colaborador.
           </p>
         </div>
         <span
@@ -257,26 +257,6 @@
                 O contrato contém cláusula assecuratória.
               </label>
             </div>
-          </section>
-
-          <section
-            class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
-          >
-            <div class="mb-5">
-              <h2 class="text-lg font-bold text-volsung-ink">Rubricas fixas</h2>
-              <p class="mt-1 text-sm text-volsung-muted">
-                A seleção é opcional. Somente rubricas ativas podem ser vinculadas.
-              </p>
-            </div>
-            <p-multiselect
-              inputId="rubricaIds"
-              class="w-full"
-              formControlName="rubricaIds"
-              [options]="rubricasAtivas"
-              optionLabel="descricao"
-              optionValue="id"
-              placeholder="Selecione as rubricas, se aplicável"
-            />
           </section>
 
           <footer class="flex flex-col-reverse gap-3 pb-8 sm:flex-row sm:justify-between">

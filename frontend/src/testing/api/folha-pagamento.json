@@ -1,0 +1,40 @@
+{
+  "matricula" : "MAT-00000003",
+  "proventos" : [ {
+    "variavel" : "SALARIO",
+    "valor" : 8216.67
+  }, {
+    "variavel" : "VALOR_HORAS_EXTRAS",
+    "valor" : 637.5
+  }, {
+    "variavel" : "DSR",
+    "valor" : 122.6
+  }, {
+    "variavel" : "AUXILIO_EDUCACAO",
+    "valor" : 350.0
+  }, {
+    "variavel" : "INSALUBRIDADE",
+    "valor" : 0.0
+  } ],
+  "descontos" : [ {
+    "variavel" : "INSS",
+    "valor" : 988.09
+  }, {
+    "variavel" : "IRRF",
+    "valor" : 1236.02
+  }, {
+    "variavel" : "VALE_TRANSPORTE",
+    "valor" : 493.0
+  } ],
+  "informativos" : [ {
+    "variavel" : "FGTS",
+    "valor" : 718.14
+  } ],
+  "valoresNaoRubrica" : [ {
+    "variavel" : "SALARIO_HORA",
+    "valor" : 42.5
+  } ],
+  "totalProventos" : 9326.77,
+  "totalDescontos" : 2717.11,
+  "salarioLiquido" : 6609.66
+}
