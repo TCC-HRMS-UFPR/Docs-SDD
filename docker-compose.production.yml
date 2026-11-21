@@ -123,11 +123,31 @@ services:
     networks:
       - identity
 
+  # Alinha as contas colaborador-{id} ao seed "demo". Só lista mudanças até DEMO_SYNC_MODE=aplicar.
+  keycloak-demo-sync:
+    image: ghcr.io/${GHCR_NAMESPACE:?GHCR_NAMESPACE precisa estar definido}/volsung-keycloak:${IMAGE_TAG:?IMAGE_TAG precisa estar definido}
+    restart: "no"
+    entrypoint: ["/bin/bash", "/scripts/sincronizar-usuarios-demo.sh"]
+    environment:
+      KEYCLOAK_URL: http://keycloak:8080/auth
+      KEYCLOAK_USER: ${KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME:?KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME precisa estar definido}
+      KC_CLI_PASSWORD: ${KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD:?KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD precisa estar definido}
+      DEMO_SYNC_MODE: ${DEMO_SYNC_MODE:-simular}
+      DEMO_SEED_PASSWORD: ${LDAP_SEED_PASSWORD:-}
+    volumes:
+      - ${KEYCLOAK_CONFIG_DIRECTORY:?KEYCLOAK_CONFIG_DIRECTORY precisa apontar para o checkout que contém o realm}/identity/keycloak/scripts/sincronizar-usuarios-demo.sh:/scripts/sincronizar-usuarios-demo.sh:ro
+    depends_on:
+      keycloak-config-cli:
+        condition: service_completed_successfully
+    networks:
+      - identity
+
   backend:
     image: ghcr.io/${GHCR_NAMESPACE:?GHCR_NAMESPACE precisa estar definido}/volsung-backend:${IMAGE_TAG:?IMAGE_TAG precisa estar definido}
     restart: unless-stopped
     environment:
-      SPRING_PROFILES_ACTIVE: docker,reset
+      # demo: recria os dados fictícios do seed a cada subida, também no ambiente publicado.
+      SPRING_PROFILES_ACTIVE: docker,reset,demo
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-hrms}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-hrms}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD precisa estar definido}
@@ -160,6 +180,8 @@ services:
       postgres:
         condition: service_healthy
       keycloak-config-cli:
+        condition: service_completed_successfully
+      keycloak-demo-sync:
         condition: service_completed_successfully
     networks:
       - application
