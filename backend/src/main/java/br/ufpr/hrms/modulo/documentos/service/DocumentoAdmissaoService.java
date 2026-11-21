@@ -29,10 +29,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
-/**
- * Orquestra anexos de admissão: o binário é privado no R2 e o banco mantém a
- * trilha de auditoria e os metadados necessários para encontrá-lo.
- */
+// Documentos da admissão: o arquivo vai para o R2; o banco guarda metadados, checksum e auditoria.
 @Service
 public class DocumentoAdmissaoService {
 
@@ -211,7 +208,7 @@ public class DocumentoAdmissaoService {
                         armazenamentoDocumento.remover(chave);
                         compensacaoDocumentoService.concluir(chave);
                     } catch (RuntimeException exception) {
-                        // Não registra a chave, nome ou outro metadado sensível do objeto.
+                        // Sem a chave nem o nome do arquivo no log.
                         LOGGER.error(
                                 "Falha ao compensar objeto de documento após rollback; a pendência será reconciliada ({}).",
                                 exception.getClass().getSimpleName()

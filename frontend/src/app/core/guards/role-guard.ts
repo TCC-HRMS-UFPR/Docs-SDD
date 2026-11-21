@@ -3,12 +3,8 @@ import { CanActivateFn, CanMatchFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { Perfil } from '../auth/roles';
 
-/**
- * Guard de perfil para rotas que exigem um perfil mínimo.
- *
- * A verificação usa os perfis EFETIVOS (principal + herdados). Por isso
- * GESTOR_RH passa em rotas de GESTOR, FUNCIONARIO_RH e FUNCIONARIO.
- */
+// Libera a rota a quem tem um dos perfis. Como o token já traz os perfis herdados, GESTOR_RH passa
+// nas rotas de GESTOR, FUNCIONARIO_RH e FUNCIONARIO. Só controla a navegação: quem autoriza é o backend.
 export const guardDePerfis =
   (...perfisExigidos: Perfil[]): CanActivateFn =>
   () => {
@@ -26,15 +22,9 @@ export const guardDePerfis =
     return router.createUrlTree(['/acesso-negado']);
   };
 
-/**
- * Guarda de correspondência para rotas com o mesmo caminho: mesmo caminho de rota com pequenas
- * variações entre perfis. O Angular avalia as rotas na ordem declarada e usa
- * a primeira cujo canMatch retornar true, então as roles mais específicas
- * devem vir primeiro.
- *
- * Exemplo em app.routes.ts: /funcionarios vira Organograma para FUNCIONARIO,
- * Minha equipe para GESTOR e visão RH para FUNCIONARIO_RH/GESTOR_RH.
- */
+// Para o mesmo caminho abrir telas diferentes por perfil. O Angular usa a primeira rota cujo canMatch
+// passar, então a mais restrita vem antes: /funcionario é a tela do RH para FUNCIONARIO_RH e GESTOR_RH
+// e o organograma para os demais.
 export const canMatchPerfis =
   (...perfisExigidos: Perfil[]): CanMatchFn =>
   () => {

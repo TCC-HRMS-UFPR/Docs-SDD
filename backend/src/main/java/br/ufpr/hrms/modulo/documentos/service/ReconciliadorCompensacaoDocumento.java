@@ -4,7 +4,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Executa lotes pequenos de limpeza somente quando o R2 está habilitado. */
+/** Apaga do R2, em lotes, os objetos pendentes. Só roda com o R2 habilitado. */
 @Component
 @ConditionalOnProperty(prefix = "volsung.documentos.r2", name = "enabled", havingValue = "true")
 public class ReconciliadorCompensacaoDocumento {

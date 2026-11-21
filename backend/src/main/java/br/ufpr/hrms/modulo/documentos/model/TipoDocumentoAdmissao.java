@@ -1,9 +1,6 @@
 package br.ufpr.hrms.modulo.documentos.model;
 
-/**
- * Catálogo inicial de anexos possíveis na admissão. Nenhum tipo é obrigatório:
- * a definição do que solicitar é responsabilidade do RH para cada caso.
- */
+// Tipos de documento aceitos na admissão. Nenhum é obrigatório; o RH decide o que pedir.
 public enum TipoDocumentoAdmissao {
     DOCUMENTO_IDENTIFICACAO,
     CPF,

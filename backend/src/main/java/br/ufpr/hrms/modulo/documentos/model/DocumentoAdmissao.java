@@ -17,7 +17,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-/** Metadados de um anexo privado; o conteúdo binário permanece exclusivamente no R2. */
+/** Metadados do documento; o arquivo fica no R2. */
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
