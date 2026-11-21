@@ -21,6 +21,11 @@ export const MENU_LATERAL: SecaoMenu[] = [
         perfis: ['FUNCIONARIO', 'GESTOR', 'FUNCIONARIO_RH', 'GESTOR_RH'],
       },
       {
+        rotulo: 'Meus holerites',
+        rota: '/holerites',
+        perfis: ['FUNCIONARIO', 'GESTOR', 'FUNCIONARIO_RH', 'GESTOR_RH'],
+      },
+      {
         rotulo: 'Organograma',
         rota: '/organograma',
         perfis: ['FUNCIONARIO', 'GESTOR', 'FUNCIONARIO_RH', 'GESTOR_RH'],
@@ -31,6 +36,10 @@ export const MENU_LATERAL: SecaoMenu[] = [
         perfis: ['FUNCIONARIO', 'GESTOR', 'FUNCIONARIO_RH', 'GESTOR_RH'],
       },
     ],
+  },
+  {
+    titulo: 'Gestão',
+    itens: [{ rotulo: 'Minha equipe', rota: '/equipe', perfis: ['GESTOR'] }],
   },
   {
     titulo: 'Operações RH',
@@ -47,9 +56,9 @@ export const MENU_LATERAL: SecaoMenu[] = [
   {
     titulo: 'Gestão RH',
     itens: [
-      { rotulo: 'Rubricas', rota: '/gestor-rh/rubricas', perfis: ['GESTOR_RH'] },
-      { rotulo: 'Motor da folha', rota: '/gestor-rh/motor-folha', perfis: ['GESTOR_RH'] },
+      { rotulo: 'Motor de cálculo', rota: '/gestor-rh/motor-folha', perfis: ['GESTOR_RH'] },
       { rotulo: 'Permissões', rota: '/gestor-rh/permissoes', perfis: ['GESTOR_RH'] },
+      { rotulo: 'Trilha de auditoria', rota: '/gestor-rh/auditoria', perfis: ['GESTOR_RH'] },
       { rotulo: 'Empresa', rota: '/gestor-rh/empresa', perfis: ['GESTOR_RH'] },
       { rotulo: 'Cargos', rota: '/gestor-rh/cargos', perfis: ['GESTOR_RH'] },
       { rotulo: 'Jornadas', rota: '/gestor-rh/jornadas', perfis: ['GESTOR_RH'] },

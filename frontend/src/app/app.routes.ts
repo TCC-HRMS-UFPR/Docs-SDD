@@ -8,8 +8,6 @@ import { authGuard } from './core/guards/auth-guard';
 import { rhAccessGuard } from './core/guards/rh-access-guard';
 import { canMatchPerfis, guardDePerfis } from './core/guards/role-guard';
 
-import { EquipeComponent } from './features/funcionarios/equipe/equipe';
-
 export const routes: Routes = [
   { path: 'login', component: LoginComponent },
   { path: 'acesso-negado', component: AcessoNegadoComponent, canActivate: [authGuard] },
@@ -72,6 +70,12 @@ export const routes: Routes = [
       { path: 'dashboard', component: HomeComponent },
       { path: 'trocar-senha', component: TrocarSenhaComponent },
       {
+        path: 'holerites',
+        canActivate: [guardDePerfis('FUNCIONARIO', 'GESTOR', 'FUNCIONARIO_RH', 'GESTOR_RH')],
+        loadComponent: () =>
+          import('./features/folha/meus-holerites').then((module) => module.MeusHoleritesComponent),
+      },
+      {
         path: 'organograma',
         canActivate: [guardDePerfis('FUNCIONARIO', 'GESTOR', 'FUNCIONARIO_RH', 'GESTOR_RH')],
         loadComponent: () =>
@@ -87,9 +91,10 @@ export const routes: Routes = [
           import('./features/funcionarios/rh/rh').then((module) => module.FuncionariosRhComponent),
       },
       {
-        path: 'funcionario',
-        canMatch: [canMatchPerfis('GESTOR')],
-        component: EquipeComponent,
+        path: 'equipe',
+        canActivate: [guardDePerfis('GESTOR')],
+        loadComponent: () =>
+          import('./features/funcionarios/equipe/equipe').then((module) => module.EquipeComponent),
       },
       {
         path: 'funcionario',
@@ -107,32 +112,22 @@ export const routes: Routes = [
           {
             path: 'folha',
             loadComponent: () =>
-              import('./features/rh/folha-pagamento/folha-pagamento').then(
-                (module) => module.FolhaPagamentoComponent,
+              import('./features/folha/competencias-folha').then(
+                (module) => module.CompetenciasFolhaComponent,
               ),
           },
           {
-            path: 'folha/competencias/:competenciaId/entradas',
-            canDeactivate: [(component: { podeSair: () => boolean }) => component.podeSair()],
+            path: 'folha/competencias/:anoMes/eventos-jornada',
             loadComponent: () =>
-              import('./features/rh/folha-pagamento/entradas-competencia').then(
-                (m) => m.EntradasCompetenciaComponent,
+              import('./features/folha/eventos-jornada').then(
+                (module) => module.EventosJornadaComponent,
               ),
           },
           {
-            path: 'folha/competencias/:competenciaId/jornada',
-            canDeactivate: [(component: { podeSair: () => boolean }) => component.podeSair()],
+            path: 'folha/competencias/:anoMes/revisao',
             loadComponent: () =>
-              import('./features/rh/folha-pagamento/jornada-competencia').then(
-                (module) => module.JornadaCompetenciaComponent,
-              ),
-          },
-          {
-            path: 'folha/competencias/:competenciaId/revisao',
-            canDeactivate: [(component: { podeSair: () => boolean }) => component.podeSair()],
-            loadComponent: () =>
-              import('./features/rh/folha-pagamento/revisao-folha').then(
-                (module) => module.RevisaoFolhaComponent,
+              import('./features/folha/revisao-competencia').then(
+                (module) => module.RevisaoCompetenciaComponent,
               ),
           },
         ],
@@ -143,18 +138,14 @@ export const routes: Routes = [
         canActivate: [guardDePerfis('GESTOR_RH')],
         children: [
           {
-            path: 'rubricas',
-            canDeactivate: [(component: { podeSair: () => boolean }) => component.podeSair()],
+            path: 'motor-folha',
             loadComponent: () =>
-              import('./features/rh-admin/rubricas/rubricas').then((m) => m.RubricasComponent),
+              import('./features/folha/motor/motor-calculo').then((m) => m.MotorCalculoComponent),
           },
           {
-            path: 'motor-folha',
-            canDeactivate: [(component: { podeSair: () => boolean }) => component.podeSair()],
+            path: 'auditoria',
             loadComponent: () =>
-              import('./features/rh/folha-pagamento/motor-folha').then(
-                (m) => m.MotorFolhaComponent,
-              ),
+              import('./features/rh-admin/logs/logs').then((m) => m.LogsComponent),
           },
           {
             path: 'permissoes',

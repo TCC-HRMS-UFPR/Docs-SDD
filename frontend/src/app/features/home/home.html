@@ -12,14 +12,27 @@
   </div>
 </header>
 
-<p-card styleClass="max-w-2xl">
-  <div class="flex items-start gap-4">
-    <i class="pi pi-compass text-2xl text-volsung-primary" aria-hidden="true"></i>
-    <div>
-      <h2 class="font-semibold text-volsung-ink">Comece pelo menu lateral</h2>
-      <p class="mt-1 text-sm text-volsung-muted">
-        As opções exibidas respeitam as permissões da sua conta.
-      </p>
-    </div>
-  </div>
-</p-card>
+@for (secao of secoes; track secao.titulo) {
+  <section class="mb-8" [attr.aria-labelledby]="'atalhos-' + $index">
+    <h2
+      [id]="'atalhos-' + $index"
+      class="mb-3 text-sm font-semibold uppercase tracking-wide text-volsung-muted"
+    >
+      {{ secao.titulo }}
+    </h2>
+    <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      @for (item of secao.itens; track item.rota) {
+        <li>
+          <a
+            [routerLink]="item.rota"
+            class="block rounded-lg border border-volsung-border bg-volsung-surface p-4 font-semibold text-volsung-ink shadow-sm hover:border-volsung-primary focus-visible:outline-2 focus-visible:outline-volsung-primary"
+          >
+            {{ item.rotulo }}
+          </a>
+        </li>
+      }
+    </ul>
+  </section>
+} @empty {
+  <p class="text-volsung-muted">Sua conta ainda não tem funcionalidades liberadas.</p>
+}
