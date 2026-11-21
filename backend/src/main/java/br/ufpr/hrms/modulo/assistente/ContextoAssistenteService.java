@@ -4,10 +4,14 @@ import static br.ufpr.hrms.modulo.assistente.AssistenteDtos.*;
 import br.ufpr.hrms.modulo.colaboradores.model.StatusColaborador;
 import br.ufpr.hrms.modulo.colaboradores.model.StatusContrato;
 import br.ufpr.hrms.modulo.colaboradores.repository.ContratoTrabalhoRepository;
-import br.ufpr.hrms.modulo.folha_de_pagamento.repository.ContratoRubricaRepository;
-import br.ufpr.hrms.modulo.folha_de_pagamento.repository.RubricaRepository;
+import br.ufpr.hrms.modulo.folha_pagamento.model.Calculo;
+import br.ufpr.hrms.modulo.folha_pagamento.model.FluxoCalculo;
+import br.ufpr.hrms.modulo.folha_pagamento.repository.AssociacaoCalculoContratualRepository;
+import br.ufpr.hrms.modulo.folha_pagamento.repository.EntradaContratualRepository;
+import br.ufpr.hrms.modulo.folha_pagamento.repository.VariavelRepository;
+import java.math.BigDecimal;
 import java.util.*;
-import org.springframework.data.domain.PageRequest;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -17,11 +21,13 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ContextoAssistenteService {
     private final ContratoTrabalhoRepository contratos;
-    private final RubricaRepository rubricas;
-    private final ContratoRubricaRepository vinculos;
-    public ContextoAssistenteService(ContratoTrabalhoRepository contratos, RubricaRepository rubricas,
-            ContratoRubricaRepository vinculos) {
-        this.contratos = contratos; this.rubricas = rubricas; this.vinculos = vinculos;
+    private final VariavelRepository variaveisFolha;
+    private final EntradaContratualRepository entradasContratuais;
+    private final AssociacaoCalculoContratualRepository associacoes;
+    public ContextoAssistenteService(ContratoTrabalhoRepository contratos, VariavelRepository variaveisFolha,
+            EntradaContratualRepository entradasContratuais, AssociacaoCalculoContratualRepository associacoes) {
+        this.contratos = contratos; this.variaveisFolha = variaveisFolha;
+        this.entradasContratuais = entradasContratuais; this.associacoes = associacoes;
     }
 
     @PreAuthorize("hasAnyRole('FUNCIONARIO_RH', 'GESTOR_RH')")
@@ -42,29 +48,37 @@ public class ContextoAssistenteService {
             var contrato = contratos.findById(contexto.contratoId()).filter(c -> c.getStatus() == StatusContrato.ATIVO
                     && c.getColaborador().getStatus() == StatusColaborador.ATIVO)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Contrato ativo não encontrado."));
+            var rubricas = rubricasAtivas();
             variaveis.add(new Variavel("salario_base", TipoVariavel.CONTRATUAL, "", contrato.getRemuneracaoAtual()));
-            var ativos = vinculos.findAllByContratoId(contexto.contratoId());
-            if (ativos.size() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Seleção excede o limite de rubricas.");
-            var hoje = java.time.LocalDate.now(java.time.ZoneId.of("America/Sao_Paulo"));
-            ativos.stream().filter(v -> !v.getInicioVigencia().isAfter(hoje)
-                    && (v.getFimVigencia() == null || !v.getFimVigencia().isBefore(hoje)))
-                    .filter(v -> Boolean.TRUE.equals(v.getRubrica().getAtivo())).forEach(v -> {
-                        var r = v.getRubrica();
-                        catalogo.add(new RubricaContexto("rubrica_" + r.getId(), r.getDescricao(),
-                                r.getTipo().name(), r.getTipoValor().name(), Objects.requireNonNullElse(r.getFormulaCustomizada(), ""),
-                                r.getValorFixo() != null ? r.getValorFixo() : r.getPercentualSobreSalarioBase(), v.getValorAplicado()));
-                    });
+            // Mesma regra do motor: CONTRATUAL só com entrada no contrato; CALCULO_CONTRATUAL só se associado.
+            Map<Long, BigDecimal> valores = entradasContratuais.findAllByContratoIdAndHoraExclusaoIsNull(contrato.getId())
+                    .stream().collect(Collectors.toMap(e -> e.getVariavel().getId(), e -> e.getValor(), (a, b) -> b));
+            Set<Long> habilitados = associacoes.findAllByContratoIdAndHoraExclusaoIsNull(contrato.getId())
+                    .stream().map(a -> a.getCalculo().getId()).collect(Collectors.toSet());
+            rubricas.stream().filter(r -> switch (r.getTipo()) {
+                case CONTRATUAL -> valores.containsKey(r.getId());
+                case CALCULO_CONTRATUAL -> habilitados.contains(r.getId());
+                default -> true;
+            }).forEach(r -> catalogo.add(rubrica(r, valores.get(r.getId()))));
         } else {
-            var pagina = rubricas.findAll(PageRequest.of(0, 100));
-            if (pagina.getTotalElements() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Catálogo excede o limite de rubricas.");
-            pagina.stream().filter(r -> Boolean.TRUE.equals(r.getAtivo())).forEach(r -> catalogo.add(
-                    new RubricaContexto("rubrica_" + r.getId(), r.getDescricao(), r.getTipo().name(),
-                            r.getTipoValor().name(),
-                            Objects.requireNonNullElse(r.getFormulaCustomizada(), ""),
-                            r.getValorFixo() != null ? r.getValorFixo() : r.getPercentualSobreSalarioBase(), null)));
+            rubricasAtivas().forEach(r -> catalogo.add(rubrica(r, null)));
         }
         if (variaveis.size() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Catálogo excede o limite de variáveis.");
         // O ID contratual é necessário apenas para autorização local, não é enviado ao provedor.
         return new Contexto(Origem.SERVIDOR, null, contexto.variavelAlvo(), variaveis, catalogo);
+    }
+
+    // Rubricas são as variáveis ativas do fluxo da folha com tipoRubrica preenchido.
+    private List<br.ufpr.hrms.modulo.folha_pagamento.model.Variavel> rubricasAtivas() {
+        var rubricas = variaveisFolha.findAtivasPorFluxo(FluxoCalculo.FOLHA_PAGAMENTO).stream()
+                .filter(br.ufpr.hrms.modulo.folha_pagamento.model.Variavel::ehRubrica).toList();
+        if (rubricas.size() > 100) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Catálogo excede o limite de rubricas.");
+        return rubricas;
+    }
+
+    private static RubricaContexto rubrica(br.ufpr.hrms.modulo.folha_pagamento.model.Variavel r, BigDecimal valorAplicado) {
+        var expressao = r instanceof Calculo calculo ? Objects.requireNonNullElse(calculo.getExpressao(), "") : "";
+        return new RubricaContexto("rubrica_" + r.getId(), r.getNome(), r.getTipoRubrica().name(),
+                r.getTipo().name(), expressao, null, valorAplicado);
     }
 }

@@ -39,8 +39,9 @@ public class CloudflareAssistenteGateway {
         EXPRESSAO exige expressao não nula e variaveis contendo suas referências únicas.
         Outros tipos exigem expressao nula e variaveis vazias. Não afirme ter calculado resultados.
         Fórmulas cadastradas são contexto, não prova de correção trabalhista.
-        Nas rubricas, tipoValor define o parâmetro valor (fixo, percentual ou fórmula).
-        valorAplicado é o valor registrado do vínculo, quando disponível; não presuma um resultado.
+        Nas rubricas, tipo é PROVENTO, DESCONTO ou INFORMATIVO e tipoValor é a origem do valor
+        (ENTRADA, CONTRATUAL, CALCULO ou CALCULO_CONTRATUAL); expressao é a fórmula cadastrada, se houver.
+        valorAplicado é o valor registrado no contrato, quando disponível; não presuma um resultado.
         Informe que validação de sintaxe não comprova correção da regra trabalhista.
         Mensagem até 4000 caracteres; listas até 20 itens de até 300 caracteres.
         """;
