@@ -3,7 +3,7 @@
 [![CI](https://github.com/TCC-HRMS-UFPR/Docs-SDD/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TCC-HRMS-UFPR/Docs-SDD/actions/workflows/ci.yml)
 [![Deploy de produção](https://github.com/TCC-HRMS-UFPR/Docs-SDD/actions/workflows/deploy-production.yml/badge.svg?branch=main)](https://github.com/TCC-HRMS-UFPR/Docs-SDD/actions/workflows/deploy-production.yml)
 
-Sistema de gestão de recursos humanos desenvolvido como TCC na UFPR, no contexto da Asgard Cloud. O projeto reúne cadastro de colaboradores, estrutura organizacional e processos de RH, com evolução prevista para folha de pagamento, férias e rescisão.
+Sistema de gestão de recursos humanos desenvolvido como TCC na UFPR, no contexto da Asgard Cloud. O projeto reúne cadastro e admissão de colaboradores, estrutura organizacional e folha de pagamento com motor de cálculo configurável.
 
 Os badges mostram o resultado dos workflows na `main`. O CI inclui testes, builds e validação/publicação das imagens; o deploy verifica o proxy e a API na VPS. Esses resultados não substituem o acompanhamento da disponibilidade pública.
 
@@ -12,20 +12,19 @@ Os badges mostram o resultado dos workflows na `main`. O CI inclui testes, build
 | Área                     | Estado no repositório                                                                                                                                                  |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Identidade               | Login OIDC com Keycloak/OpenLDAP, perfis de acesso, recuperação por e-mail Resend, Segurança da Conta nativa e gestão limitada de perfis; TOTP e WebAuthn.             |
-| Admissão                 | Dados pessoais, dependentes, contrato com rubricas, documentos opcionais, revisão e efetivação; identidade criada pelo Keycloak e primeiro acesso enviado pelo Resend. |
-| Colaboradores ativos     | Pesquisa e manutenção por RH, dependentes, histórico cadastral e vigências contratuais.                                                                                |
+| Admissão                 | Dados pessoais, dependentes, documentos opcionais, contrato, revisão e efetivação; identidade criada pelo Keycloak e vinculada ao colaborador, primeiro acesso enviado pelo Resend. |
+| Colaboradores ativos     | Pesquisa e manutenção por RH, dependentes, histórico cadastral, vigências contratuais, configuração da folha do contrato e holerites. Organograma e "Minha equipe" para os gestores. |
 | Estrutura organizacional | APIs e telas de empresa, estabelecimentos, departamentos, cargos e jornadas.                                                                                           |
-| Rubricas e auditoria     | Catálogo de rubricas e registro de eventos no backend; as telas próprias de gestão de rubricas e consulta de logs ainda não estão integradas.                          |
-| Folha de pagamento       | Protótipo Angular com importação de jornada, revisão e simulação local em `localStorage`; sem API de competências ou motor de cálculo no backend.                      |
-| Demais módulos           | Férias, rescisão, holerites, informes de rendimento, autosserviço cadastral e organograma permanecem como requisitos/modelagem ou telas sem integração completa.       |
+| Motor e auditoria        | Tela única do motor de cálculo (variáveis, fórmulas, editor de tabela); trilha de auditoria consultada pelo Gestor de RH.                                               |
+| Folha de pagamento       | Competências, importação de eventos de jornada em CSV, cálculo assíncrono, revisão, fechamento, publicação e reabertura com justificativa; holerite do colaborador com impressão em PDF pelo navegador. |
 
-R2 e Resend estão implementados, mas desativados por padrão. A efetivação da admissão exige Resend configurado; documentos exigem R2 para upload e download. Os [requisitos](doc/modelagem/requisitos.md) e as [histórias de usuário](doc/modelagem/HUs/) descrevem o escopo pretendido e ainda contêm divergências apontadas em [ARCHITECTURE.md](ARCHITECTURE.md#limitações-e-divergências).
+R2 e Resend estão implementados, mas desativados por padrão. A efetivação da admissão exige Resend configurado; documentos exigem R2 para upload e download. Os [requisitos](doc/modelagem/requisitos.md) e as [histórias de usuário](doc/modelagem/HUs/) foram revistos em novembro de 2026.
 
 ## Tecnologias
 
 - **Frontend:** Angular 21.2, TypeScript, PrimeNG, Tailwind CSS e `keycloak-angular`.
 - **Backend:** Java 21, Spring Boot 4.1.1, Spring Security, Spring Data JPA, Gradle e PostgreSQL 17.
-- **Identidade:** Keycloak 26.1, OpenLDAP e temas Volsung para login, ações de segurança e e-mail.
+- **Identidade:** Keycloak 26.8.1, OpenLDAP e temas Volsung para login, ações de segurança e e-mail.
 - **Execução e entrega:** Nginx, Docker Compose, GitHub Actions e GHCR.
 - **Serviços externos:** Cloudflare para DNS, borda e acesso por Tunnel/Access; R2 para documentos privados, Resend para e-mails e ViaCEP para consulta de endereço.
 
@@ -39,7 +38,7 @@ frontend/               Aplicação Angular, proxy Nginx e testes
 identity/keycloak/       Realm declarativo e temas
 infra/                  OpenLDAP e verificadores de infraestrutura
 .github/workflows/       CI, imagens e deploy
-doc/modelagem/          Requisitos, histórias e fontes Draw.io
+doc/                    Requisitos, histórias, diagramas, simulações da folha, LGPD e licenças
 ```
 
 ## Desenvolvimento e execução
@@ -72,7 +71,7 @@ Requer Docker Engine com o plugin Compose. O frontend é compilado e servido pel
 
 Esses listeners são destinos locais do proxy/Tunnel. O login usa as origens HTTPS configuradas; acessar apenas o endereço loopback não prepara os redirects OIDC. Backend, bancos, LDAP e Keycloak não publicam portas próprias no host.
 
-**Ambiente descartável:** os dois Compose ativam `docker,reset`. O Hibernate recria o schema do HRMS na inicialização e o remove no encerramento; reinícios e deploys podem eliminar os dados, mesmo com volume persistente. Consulte as [limitações de persistência](ARCHITECTURE.md#persistência-e-histórico).
+**Ambiente descartável:** os dois Compose ativam `docker,reset,demo`. A cada subida o Hibernate recria o schema do HRMS e o perfil `demo` carrega os dados fictícios de `backend/src/main/resources/db/demo`; o que foi digitado antes se perde, mesmo com volume persistente. As contas do Keycloak/LDAP persistem e o serviço `keycloak-demo-sync` as alinha ao seed. Consulte as [limitações de persistência](ARCHITECTURE.md#persistência-e-histórico).
 
 ### Processos no host
 
@@ -113,3 +112,7 @@ npm run build
 ```
 
 Os testes backend incluem persistência em PostgreSQL. Use uma base exclusiva e descartável quando habilitar `SPRING_PROFILES_ACTIVE=reset`. O [CI](.github/workflows/ci.yml) também verifica workflows, scripts shell, segredos e as imagens Docker.
+
+## Licença
+
+Distribuído sob a GNU General Public License versão 3 ([LICENSE](LICENSE)). As licenças das dependências e a compatibilidade com a GPLv3 estão em [doc/licencas.md](doc/licencas.md).

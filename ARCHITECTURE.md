@@ -6,17 +6,17 @@ Este documento descreve a aplicação e a implantação definidas pelo código, 
 
 A aplicação é um backend modular Spring Boot, uma SPA Angular e serviços separados de identidade e persistência. A imagem do frontend incorpora o Nginx e os arquivos estáticos do Angular.
 
-| Componente                     | Responsabilidade e referência                                                                                                                              |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Angular                        | Interface, formulários, rotas por perfil e integração OIDC; configuração pública carregada de `/assets/runtime-config.json`. Fontes em `frontend/src/app`. |
-| Spring Boot                    | API, validação, autorização, regras de admissão/colaboradores e auditoria. Módulos em `backend/src/main/java/br/ufpr/hrms/modulo`.                         |
-| PostgreSQL `postgres`          | Dados transacionais do HRMS: organização, colaboradores, contratos, dependentes, documentos e históricos.                                                  |
-| Keycloak                       | Autenticação, emissão de tokens, perfis e gestão de credenciais no realm `volsung`.                                                                        |
-| PostgreSQL `postgres-keycloak` | Persistência exclusiva do Keycloak, em serviço e volume separados do HRMS.                                                                                 |
-| OpenLDAP                       | Diretório de identidade e grupos de perfil, consultado e atualizado pelo Keycloak.                                                                         |
-| `keycloak-config-cli`          | Aplicação declarativa do realm após a disponibilidade de Keycloak e LDAP.                                                                                  |
-| Nginx                          | Angular, proxy `/api` e `/auth`, bloqueio administrativo na origem pública e listeners de administração.                                                   |
-| R2 / Resend / ViaCEP           | Documentos privados via backend; e-mail de primeiro acesso via backend e recuperação via SMTP do Keycloak; consulta de CEP pelo navegador.                 |
+| Componente                     | Responsabilidade e referência                                                                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Angular                        | Interface, formulários, rotas por perfil e integração OIDC; configuração pública carregada de `/assets/runtime-config.json`. Fontes em `frontend/src/app`.                |
+| Spring Boot                    | API, validação, autorização, regras de admissão/colaboradores, folha de pagamento (motor de cálculo) e auditoria. Módulos em `backend/src/main/java/br/ufpr/hrms/modulo`. |
+| PostgreSQL `postgres`          | Dados transacionais do HRMS: organização, colaboradores, contratos, dependentes, documentos, históricos, folha e auditoria.                                               |
+| Keycloak                       | Autenticação, emissão de tokens, perfis e gestão de credenciais no realm `volsung`.                                                                                       |
+| PostgreSQL `postgres-keycloak` | Persistência exclusiva do Keycloak, em serviço e volume separados do HRMS.                                                                                                |
+| OpenLDAP                       | Diretório de identidade e grupos de perfil, consultado e atualizado pelo Keycloak.                                                                                        |
+| `keycloak-config-cli`          | Aplicação declarativa do realm após a disponibilidade de Keycloak e LDAP.                                                                                                 |
+| Nginx                          | Angular, proxy `/api` e `/auth`, bloqueio administrativo na origem pública e listeners de administração.                                                                  |
+| R2 / Resend / ViaCEP           | Documentos privados via backend; e-mail de primeiro acesso via backend e recuperação via SMTP do Keycloak; consulta de CEP pelo navegador.                                |
 
 ```mermaid
 flowchart LR
@@ -90,7 +90,7 @@ A rota Angular `/gestor-rh/permissoes` e a API `/api/colaboradores/{id}/perfis` 
 
 ### Federação e provisionamento
 
-O provedor LDAP usa `WRITABLE` e `syncRegistrations=true`. A conta de bind pode manter a identidade mínima, alterar senha e membros dos grupos pré-criados; as ACLs não permitem leitura de hashes nem alteração da estrutura do diretório. O e-mail pessoal único é usado para login; o `uid` técnico tem formato `colaborador-{id}`.
+O provedor LDAP usa `WRITABLE` e `syncRegistrations=true`. A conta de bind pode manter a identidade mínima, alterar senha e membros dos grupos pré-criados; as ACLs não permitem leitura de hashes nem alteração da estrutura do diretório. O e-mail pessoal único é usado para login; o `uid` técnico tem formato `colaborador-{id}`. Apagar um usuário pelo Keycloak remove a entrada do LDAP, mas não o `member` dos grupos; o overlay `refint` faz essa limpeza, e o entrypoint do OpenLDAP remove na subida as referências deixadas antes dele (A-25).
 
 O backend não acessa LDAP diretamente. Ele usa Keycloak Admin API com o cliente confidencial `hrms-admission-service`, sua service account e o papel `realm-management.manage-users`. A admissão comum concede `FUNCIONARIO`; não há seleção de perfis privilegiados no formulário de admissão. Mudanças de nome/e-mail pessoal na manutenção cadastral são propagadas ao Keycloak, com tentativa de compensação se a transação local falhar.
 
@@ -126,11 +126,13 @@ Resend precisa estar explicitamente habilitado, com chave, remetente e URL HTTPS
 
 Se a configuração ou o envio falhar, a admissão não é efetivada e o rollback tenta remover a identidade criada. Não há confirmação de recebimento pelo destinatário nem uma transação distribuída entre PostgreSQL, Keycloak e Resend. Falhas de compensação de identidade são registradas, mas ainda não têm reconciliação durável.
 
+## Folha de pagamento
+
+O módulo `folha_pagamento` calcula a folha a partir de variáveis configuradas pelo Gestor de RH: entradas do mês, valores do contrato e cálculos com expressões SpEL restritas (lista de nós permitidos e `SimpleEvaluationContext`), organizados num grafo acíclico. Cada envio de eventos de jornada é gravado e calculado em segundo plano, depois do commit, com retomada automática após reinício. A competência passa por ABERTA, CALCULADA, FECHADA e PUBLICADA; reabrir exige justificativa, e as transições usam controle otimista de concorrência. O colaborador vê só as próprias folhas publicadas em `/api/eu/minhas-folhas`, identificado pelo `sub` do token.
+
 ## Persistência e histórico
 
-Colaboradores ativos mantêm histórico dos campos pessoais alterados, com valores anteriores/novos, instante e ator; CPF e data de nascimento não são editáveis nesse fluxo. Alterações contratuais preservam a vigência anterior e abrem uma nova, incluindo vínculos de rubricas. Eventos de auditoria registram ator, ação, entidade, identificador e instante; a consulta geral de logs ainda não possui API/tela integrada.
-
-Os volumes `postgres-data`, `keycloak-postgres-data` e `openldap-data` persistem os dados de cada serviço. Entretanto, **ambos os Compose ativam `docker,reset`** e [application-reset.properties](backend/src/main/resources/application-reset.properties) usa `ddl-auto=create-drop`: o schema HRMS é recriado na inicialização e removido ao encerrar. O volume não preserva os registros contra esse comportamento. É uma decisão temporária para desenvolvimento/demonstração, incompatível com conservação de dados reais.
+Colaboradores ativos mantêm histórico dos campos pessoais alterados, com valores anteriores/novos, instante e ator; CPF e data de nascimento não são editáveis nesse fluxo. Alterações contratuais preservam a vigência anterior e abrem uma nova. Eventos de auditoria registram ator (a conta, pelo `sub`), ação, entidade, identificador, instante e, quando a operação exige, a justificativa; o Gestor de RH consulta a trilha em `/api/auditoria/eventos` e na tela "Trilha de auditoria".
 
 Não há migrações versionadas nem rotina de backup/restauração definida nos arquivos da stack. Retenção dos dados de RH, estratégia de migração e restauração precisam ser definidas antes de operar dados reais.
 
@@ -148,7 +150,7 @@ O GHCR recebe `volsung-backend`, `volsung-frontend`, `volsung-keycloak` e `volsu
 
 O deploy usa o environment `production` e runner com labels `self-hosted`, `linux`, `x64`, `volsung-production`. A VPS precisa de Docker/Compose, acesso ao GHCR, diretório de implantação com `.env`, rede LDAP externa e configuração operacional do Tunnel/Access.
 
-O runner não compila imagens. Ele obtém o checkout correspondente à tag, valida o Compose, baixa as imagens, sobe bancos/LDAP/Keycloak, executa o CLI do realm e atualiza backend/frontend. O mount do realm aponta para esse checkout por `KEYCLOAK_CONFIG_DIRECTORY`. O workflow não usa remoção de volumes ou `--remove-orphans`.
+O runner não compila imagens. Ele obtém o checkout correspondente à tag, valida o Compose, baixa as imagens, sobe bancos/LDAP/Keycloak, executa o CLI do realm , alinha as contas de demonstração (`keycloak-demo-sync`) e atualiza backend/frontend. O mount do realm aponta para esse checkout por `KEYCLOAK_CONFIG_DIRECTORY`. O workflow não usa remoção de volumes ou `--remove-orphans`.
 
 A etapa final tenta `/health` e `/api/status` em `127.0.0.1:8080` até 12 vezes, com timeout e intervalo de 5 segundos entre tentativas, falhando se proxy/API não responderem. Deploys são serializados. Essas verificações são locais, sem testar a rota pública, Access, LDAP, Resend ou R2 de ponta a ponta.
 
@@ -160,30 +162,34 @@ O disparo manual aceita uma tag `sha-` com 40 caracteres hexadecimais para reapl
 
 ### Entradas do Compose
 
-| Variáveis                                                                        | Finalidade / condição                                                                                                  |
-| -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_APP_ORIGIN`                                                              | Origem HTTPS da aplicação, redirects/web origins do realm e CORS.                                                      |
-| `KEYCLOAK_PUBLIC_URL`                                                            | URL HTTPS pública com `/auth`; usada pelo navegador e como base do emissor JWT.                                        |
-| `KEYCLOAK_ADMIN_PUBLIC_ORIGIN`, `KEYCLOAK_ADMIN_PUBLIC_URL`                      | Origem administrativa para CSP e URL administrativa com `/auth` para Keycloak. Ver pendência do Compose local.         |
-| `LDAP_TOOLS_NETWORK`, `LDAP_ADMIN_UPSTREAM`                                      | Rede externa existente e URL interna do phpLDAPadmin alcançável pelo Nginx.                                            |
-| `POSTGRES_IMAGE`, `KEYCLOAK_POSTGRES_IMAGE`                                      | Imagens de banco; opcionais com default no Compose local e obrigatórias no de produção.                                |
-| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`                              | Base, usuário e senha do HRMS; senha obrigatória.                                                                      |
-| `KEYCLOAK_POSTGRES_DB`, `KEYCLOAK_POSTGRES_USER`, `KEYCLOAK_POSTGRES_PASSWORD`   | Base, usuário e senha do Keycloak; senha obrigatória.                                                                  |
-| `KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME`, `KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD`         | Bootstrap administrativo e autenticação do CLI; obrigatórios, restritos à operação.                                    |
-| `KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET`                                       | Segredo compartilhado entre configuração do cliente técnico no realm e backend.                                        |
-| `LDAP_DOMAIN`, `LDAP_ORGANIZATION`                                               | Base do diretório e organização; o DN declarado no realm deve permanecer coerente com o domínio.                       |
-| `LDAP_ADMIN_PASSWORD`, `LDAP_KEYCLOAK_BIND_PASSWORD`                             | Senhas distintas de administração e bind restrito; obrigatórias.                                                       |
-| `LDAP_SEED_ON_INIT`, `LDAP_SEED_PASSWORD`                                        | Seed opcional na primeira inicialização. Só usar dados de demonstração; senha necessária se o seed estiver habilitado. |
-| `GHCR_NAMESPACE`, `IMAGE_TAG`                                                    | Namespace em minúsculas e tag SHA para produção. O workflow fornece a tag selecionada.                                 |
-| `KEYCLOAK_CONFIG_DIRECTORY`                                                      | Diretório do checkout correspondente às imagens; fornecido pelo workflow, obrigatório no Compose de produção.          |
-| `VOLSUNG_NOTIFICACOES_RESEND_ENABLED`                                            | Habilita o envio; default `false`. Sem envio disponível, efetivação falha.                                             |
-| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_FROM_NAME`                        | Chave secreta, remetente verificado e nome de apresentação; exigidos para envio. Nome padrão: `Volsung HRMS`.          |
-| `VOLSUNG_NOTIFICACOES_URL_APLICACAO`                                             | Link HTTPS de acesso no e-mail; Compose usa `PUBLIC_APP_ORIGIN` quando a variável não está preenchida.                 |
-| `VOLSUNG_DOCUMENTOS_R2_ENABLED`                                                  | Habilita armazenamento; default `false`.                                                                               |
-| `VOLSUNG_DOCUMENTOS_R2_ENDPOINT`, `VOLSUNG_DOCUMENTOS_R2_REGION`                 | Endpoint S3 HTTPS do R2 e região, normalmente `auto`.                                                                  |
-| `VOLSUNG_DOCUMENTOS_R2_BUCKET`                                                   | Nome do bucket privado; obrigatório com R2 habilitado.                                                                 |
-| `VOLSUNG_DOCUMENTOS_R2_ACCESS_KEY_ID`, `VOLSUNG_DOCUMENTOS_R2_SECRET_ACCESS_KEY` | Credenciais secretas do armazenamento; obrigatórias com R2 habilitado, somente no backend.                             |
-| `VOLSUNG_DOCUMENTOS_COMPENSACAO_FIXED_DELAY`                                     | Intervalo da limpeza de objetos órfãos, default `PT5M`; reconciliador ativo somente com R2.                            |
+| Variáveis                                                                                                 | Finalidade / condição                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_APP_ORIGIN`                                                                                       | Origem HTTPS da aplicação, redirects/web origins do realm e CORS.                                                                                             |
+| `KEYCLOAK_PUBLIC_URL`                                                                                     | URL HTTPS pública com `/auth`; usada pelo navegador e como base do emissor JWT.                                                                               |
+| `KEYCLOAK_ADMIN_PUBLIC_ORIGIN`, `KEYCLOAK_ADMIN_PUBLIC_URL`                                               | Origem administrativa para CSP e URL administrativa com `/auth` para Keycloak. Ver pendência do Compose local.                                                |
+| `LDAP_TOOLS_NETWORK`, `LDAP_ADMIN_UPSTREAM`                                                               | Rede externa existente e URL interna do phpLDAPadmin alcançável pelo Nginx.                                                                                   |
+| `POSTGRES_IMAGE`, `KEYCLOAK_POSTGRES_IMAGE`                                                               | Imagens de banco; opcionais com default no Compose local e obrigatórias no de produção.                                                                       |
+| `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`                                                       | Base, usuário e senha do HRMS; senha obrigatória.                                                                                                             |
+| `KEYCLOAK_POSTGRES_DB`, `KEYCLOAK_POSTGRES_USER`, `KEYCLOAK_POSTGRES_PASSWORD`                            | Base, usuário e senha do Keycloak; senha obrigatória.                                                                                                         |
+| `KEYCLOAK_BOOTSTRAP_ADMIN_USERNAME`, `KEYCLOAK_BOOTSTRAP_ADMIN_PASSWORD`                                  | Bootstrap administrativo e autenticação do CLI; obrigatórios, restritos à operação.                                                                           |
+| `KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET`                                                                | Segredo compartilhado entre configuração do cliente técnico no realm e backend.                                                                               |
+| `LDAP_DOMAIN`, `LDAP_ORGANIZATION`                                                                        | Base do diretório e organização; o DN declarado no realm deve permanecer coerente com o domínio.                                                              |
+| `LDAP_ADMIN_PASSWORD`, `LDAP_KEYCLOAK_BIND_PASSWORD`                                                      | Senhas distintas de administração e bind restrito; obrigatórias.                                                                                              |
+| `LDAP_SEED_ON_INIT`, `LDAP_SEED_PASSWORD`                                                                 | Seed opcional na primeira inicialização. Só usar dados de demonstração; a senha também é usada pelo `keycloak-demo-sync` para recriar contas do seed.         |
+| `DEMO_SYNC_MODE`                                                                                          | `simular` (padrão) só lista as contas `colaborador-*` fora do seed; `aplicar` remove essas contas e recria as do seed.                                        |
+| `GHCR_NAMESPACE`, `IMAGE_TAG`                                                                             | Namespace em minúsculas e tag SHA para produção. O workflow fornece a tag selecionada.                                                                        |
+| `KEYCLOAK_CONFIG_DIRECTORY`                                                                               | Diretório do checkout correspondente às imagens; fornecido pelo workflow, obrigatório no Compose de produção.                                                 |
+| `VOLSUNG_NOTIFICACOES_RESEND_ENABLED`                                                                     | Habilita o envio; default `false`. Sem envio disponível, efetivação falha.                                                                                    |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `RESEND_FROM_NAME`                                                 | Chave secreta, remetente verificado e nome de apresentação; exigidos para envio. Nome padrão: `Volsung HRMS`.                                                 |
+| `VOLSUNG_NOTIFICACOES_URL_APLICACAO`                                                                      | Link HTTPS de acesso no e-mail; Compose usa `PUBLIC_APP_ORIGIN` quando a variável não está preenchida.                                                        |
+| `VOLSUNG_DOCUMENTOS_R2_ENABLED`                                                                           | Habilita armazenamento; default `false`.                                                                                                                      |
+| `VOLSUNG_DOCUMENTOS_R2_ENDPOINT`, `VOLSUNG_DOCUMENTOS_R2_REGION`                                          | Endpoint S3 HTTPS do R2 e região, normalmente `auto`.                                                                                                         |
+| `VOLSUNG_DOCUMENTOS_R2_BUCKET`                                                                            | Nome do bucket privado; obrigatório com R2 habilitado.                                                                                                        |
+| `VOLSUNG_DOCUMENTOS_R2_ACCESS_KEY_ID`, `VOLSUNG_DOCUMENTOS_R2_SECRET_ACCESS_KEY`                          | Credenciais secretas do armazenamento; obrigatórias com R2 habilitado, somente no backend.                                                                    |
+| `VOLSUNG_DOCUMENTOS_COMPENSACAO_FIXED_DELAY`                                                              | Intervalo da limpeza de objetos órfãos, default `PT5M`; reconciliador ativo somente com R2.                                                                   |
+| `VOLSUNG_IA_ENABLED`                                                                                      | Habilita o assistente de IA; default `false` (a rota responde 503).                                                                                           |
+| `VOLSUNG_IA_CLOUDFLARE_ACCOUNT_ID`, `VOLSUNG_IA_CLOUDFLARE_GATEWAY_ID`, `VOLSUNG_IA_CLOUDFLARE_API_TOKEN` | Conta, gateway e token do Cloudflare AI Gateway; o token é segredo, somente no backend.                                                                       |
+| `VOLSUNG_IA_MODEL_ROUTE`, `VOLSUNG_IA_REQUEST_TIMEOUT`, `VOLSUNG_IA_MAX_OUTPUT_TOKENS`                    | Rota dinâmica (o modelo é escolhido nela), timeout de leitura de 1 a 45 s (default `PT30S`, abaixo dos 60 s do Nginx) e limite de saída de 128 a 4096 tokens. |
 
 O Compose traduz `KEYCLOAK_ADMISSION_SERVICE_CLIENT_SECRET` em `VOLSUNG_KEYCLOAK_ADMIN_CLIENT_SECRET` para a API e fornece o bind LDAP ao CLI como `LDAP_BIND_PASSWORD`. Datasource, URLs internas, realm `volsung`, cliente `angular-frontend` e perfis Spring são definidos no Compose. `LDAP_DOMAIN` não substitui os DNs fixados em `volsung-realm.json`.
 
