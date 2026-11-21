@@ -12,17 +12,25 @@ export class AuthService {
 
   readonly role$ = this.roleSubject.asObservable();
 
-  /**
-   * Perfis efetivos do usuário, conforme as roles já concedidas pelo Keycloak.
-   * A herança é feita lá (papéis compostos do cliente spring-backend), então
-   * aqui apenas filtramos os perfis conhecidos presentes no token.
-   */
+  // A herança de perfis é feita no Keycloak (papéis compostos de spring-backend); aqui só se lê o token.
   readonly perfisEfetivos$: Observable<Perfil[]> = this.role$.pipe(
     map(() => this.perfisEfetivos()),
   );
 
   isAuthenticated(): boolean {
     return this.keycloak.authenticated === true;
+  }
+
+  /** Username do token (ex.: "colaborador-7"). */
+  usernameAtual(): string | null {
+    const valor = (this.keycloak.tokenParsed as { preferred_username?: unknown } | undefined)
+      ?.preferred_username;
+    return typeof valor === 'string' ? valor : null;
+  }
+
+  nomeAtual(): string | null {
+    const valor = (this.keycloak.tokenParsed as { name?: unknown } | undefined)?.name;
+    return typeof valor === 'string' ? valor : null;
   }
 
   hasRhAccess(): boolean {
@@ -34,12 +42,10 @@ export class AuthService {
     return roles.some((role) => grantedRoles.includes(role));
   }
 
-  /** Perfis (da lista conhecida) que o token realmente concede. */
   perfisEfetivos(): Perfil[] {
     return PERFIS.filter((perfil) => this.hasAnyRole(perfil));
   }
 
-  /** Verifica se o usuário possui ao menos um dos perfis exigidos. */
   temAlgumDosPerfis(exigidos: Perfil[]): boolean {
     return this.hasAnyRole(...exigidos);
   }

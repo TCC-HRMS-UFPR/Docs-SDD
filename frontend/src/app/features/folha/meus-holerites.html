@@ -1,0 +1,48 @@
+<div class="mx-auto max-w-4xl">
+  <header class="no-print mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <p class="mb-2 text-sm font-semibold text-volsung-accent">AUTOATENDIMENTO</p>
+      <h1 class="text-3xl font-bold text-volsung-ink">Meus holerites</h1>
+      <p class="mt-2 text-volsung-muted">
+        Competências publicadas pelo RH. Para gerar o PDF, use "Imprimir" e escolha "Salvar como
+        PDF".
+      </p>
+    </div>
+    @if (folhas().length) {
+      <p-button label="Imprimir" icon="pi pi-print" (onClick)="imprimir()" />
+    }
+  </header>
+
+  @if (mensagemErro()) {
+    <p-message severity="error" styleClass="no-print mb-6 w-full">{{ mensagemErro() }}</p-message>
+  }
+
+  @if (competencias().length) {
+    <nav class="no-print mb-6 flex flex-wrap gap-2" aria-label="Competências publicadas">
+      @for (competencia of competencias(); track anoMes(competencia)) {
+        <p-button
+          [label]="rotuloCompetencia(competencia)"
+          [severity]="selecionada() === competencia ? 'primary' : 'secondary'"
+          [variant]="selecionada() === competencia ? undefined : 'outlined'"
+          size="small"
+          [ariaPressed]="selecionada() === competencia"
+          (onClick)="abrir(competencia)"
+        />
+      }
+    </nav>
+  } @else if (!carregando() && !mensagemErro()) {
+    <p
+      class="rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center text-volsung-muted"
+    >
+      Nenhum holerite publicado até agora.
+    </p>
+  }
+
+  @if (carregando()) {
+    <p class="text-volsung-muted" aria-live="polite">Carregando…</p>
+  } @else {
+    @for (folha of folhas(); track folha.matricula) {
+      <app-holerite [folha]="folha" [cabecalho]="cabecalho(folha)" />
+    }
+  }
+</div>

@@ -1,0 +1,57 @@
+<section
+  class="rounded-xl border border-slate-200 bg-white p-5"
+  aria-labelledby="titulo-holerites-rh"
+>
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <h3 id="titulo-holerites-rh" class="text-lg font-semibold text-slate-800">Holerites</h3>
+    @if (folha()) {
+      <p-button
+        label="Imprimir"
+        icon="pi pi-print"
+        size="small"
+        severity="secondary"
+        (onClick)="imprimir()"
+      />
+    }
+  </div>
+
+  @if (comCalculo().length) {
+    <ul class="no-print mb-4 flex flex-wrap gap-2" aria-label="Competências com cálculo">
+      @for (competencia of comCalculo(); track anoMes(competencia)) {
+        <li>
+          <button
+            type="button"
+            class="flex items-center gap-2 rounded-md border px-3 py-1 text-sm"
+            [class.border-volsung-primary]="aberta() === competencia"
+            [attr.aria-pressed]="aberta() === competencia"
+            (click)="abrir(competencia)"
+          >
+            {{ rotuloCompetencia(competencia) }}
+            <p-tag
+              [value]="rotuloStatus(competencia.status)"
+              [severity]="severidade(competencia.status)"
+            />
+          </button>
+        </li>
+      }
+    </ul>
+  } @else {
+    <p class="text-sm text-slate-500">Nenhuma competência calculada ainda.</p>
+  }
+
+  @if (mensagem()) {
+    <p-message severity="warn" styleClass="mb-3 w-full">{{ mensagem() }}</p-message>
+  }
+  @if (carregando()) {
+    <p class="text-sm text-slate-500">Carregando…</p>
+  }
+  @if (folha(); as atual) {
+    @if (aberta(); as competencia) {
+      <app-holerite
+        [folha]="atual"
+        [cabecalho]="cabecalho(competencia)"
+        [aviso]="aviso(competencia)"
+      />
+    }
+  }
+</section>
