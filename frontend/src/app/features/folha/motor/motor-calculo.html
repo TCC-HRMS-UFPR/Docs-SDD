@@ -1,0 +1,409 @@
+<div class="mx-auto max-w-7xl">
+  <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <p class="mb-2 text-sm font-semibold text-volsung-accent">GESTÃO DE RH</p>
+      <h1 class="text-3xl font-bold text-volsung-ink">Motor de cálculo</h1>
+      <p class="mt-2 max-w-3xl text-volsung-muted">
+        Variáveis e fórmulas da folha. Rubrica é a variável marcada como provento, desconto ou
+        informativo; ela aparece no holerite. Use <code>#NOME</code> para citar outra variável.
+      </p>
+    </div>
+    @if (podeEditar) {
+      <p-button label="Nova variável" icon="pi pi-plus" (onClick)="abrirCriacao()" />
+    }
+  </header>
+
+  @if (mensagemSucesso()) {
+    <p-message severity="success" styleClass="mb-6 w-full">{{ mensagemSucesso() }}</p-message>
+  }
+  @if (mensagemErro()) {
+    <p-message severity="error" styleClass="mb-6 w-full">{{ mensagemErro() }}</p-message>
+  }
+
+  <section
+    class="mb-8 rounded-lg border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+  >
+    <div class="mb-4 max-w-md">
+      <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="busca-variavel"
+        >Pesquisar</label
+      >
+      <input
+        id="busca-variavel"
+        class="w-full"
+        pInputText
+        placeholder="Nome ou trecho da expressão"
+        [ngModel]="filtro()"
+        (ngModelChange)="filtro.set($event)"
+      />
+    </div>
+    <div class="overflow-x-auto">
+      <p-table
+        [value]="variaveisFiltradas()"
+        [loading]="carregando()"
+        [tableStyle]="{ 'min-width': '60rem' }"
+        styleClass="p-datatable-sm"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th scope="col">Variável</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Rubrica</th>
+            <th scope="col">Expressão</th>
+            <th scope="col" class="text-right">Ações</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-variavel>
+          <tr>
+            <td class="font-semibold text-volsung-ink">{{ variavel.nome }}</td>
+            <td>
+              {{ rotuloTipo(variavel.tipo) }}
+              @if (variavel.tipo === 'ENTRADA') {
+                <span class="block text-xs text-volsung-muted">{{
+                  variavel.flagObrigatoria ? 'obrigatória' : 'opcional'
+                }}</span>
+              }
+            </td>
+            <td>{{ variavel.tipoRubrica ?? '—' }}</td>
+            <td class="max-w-md truncate font-mono text-xs" [title]="variavel.expressao ?? ''">
+              {{ variavel.expressao ?? '' }}
+            </td>
+            <td class="text-right whitespace-nowrap">
+              @if (podeEditar && !ehReservada(variavel)) {
+                @if (variavel.tipo === 'ENTRADA') {
+                  <p-button
+                    [label]="variavel.flagObrigatoria ? 'Tornar opcional' : 'Tornar obrigatória'"
+                    severity="secondary"
+                    variant="text"
+                    size="small"
+                    [disabled]="salvando()"
+                    (onClick)="alternarObrigatoriedade(variavel)"
+                  />
+                }
+                <p-button
+                  icon="pi pi-pencil"
+                  severity="secondary"
+                  variant="text"
+                  [rounded]="true"
+                  [ariaLabel]="'Editar ' + variavel.nome"
+                  (onClick)="abrirEdicao(variavel)"
+                />
+                <p-button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  variant="text"
+                  [rounded]="true"
+                  [ariaLabel]="'Excluir ' + variavel.nome"
+                  (onClick)="paraExcluir.set(variavel)"
+                />
+              }
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="5" class="py-8 text-center text-volsung-muted">
+              Nenhuma variável encontrada.
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  </section>
+
+  @if (variaveis().length) {
+    <app-motor-grafo
+      [variaveis]="variaveis()"
+      [selecionada]="editando()?.nome ?? null"
+      (selecionar)="abrirPorNome($event)"
+    />
+  }
+
+  <p-dialog
+    [header]="editando() ? 'Editar ' + editando()!.nome : 'Nova variável'"
+    [modal]="true"
+    [visible]="dialogo()"
+    (visibleChange)="dialogo.set($event)"
+    [style]="{ width: '56rem' }"
+    [breakpoints]="{ '960px': '95vw' }"
+  >
+    <form class="flex flex-col gap-4" [formGroup]="form" (ngSubmit)="salvar()">
+      <div class="grid gap-4 md:grid-cols-3">
+        <label class="flex flex-col gap-1 text-sm font-medium" for="variavel-nome">
+          Nome
+          <input id="variavel-nome" pInputText formControlName="nome" autocomplete="off" />
+          <span class="text-xs font-normal text-volsung-muted"
+            >Maiúsculas, números e _; renomear atualiza as fórmulas que a usam.</span
+          >
+        </label>
+        <label class="flex flex-col gap-1 text-sm font-medium" for="variavel-tipo">
+          Tipo
+          <p-select
+            inputId="variavel-tipo"
+            formControlName="tipo"
+            [options]="tipos"
+            optionLabel="label"
+            optionValue="value"
+          />
+        </label>
+        <label class="flex flex-col gap-1 text-sm font-medium" for="variavel-rubrica">
+          Rubrica
+          <p-select
+            inputId="variavel-rubrica"
+            formControlName="tipoRubrica"
+            [options]="rubricas"
+            optionLabel="label"
+            optionValue="value"
+          />
+        </label>
+      </div>
+      @if (form.controls.nome.invalid && form.controls.nome.touched) {
+        <p-message severity="error" styleClass="w-full"
+          >Use um nome com letras maiúsculas, números e _, começando por letra.</p-message
+        >
+      }
+
+      @if (form.controls.tipo.value === 'ENTRADA') {
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" formControlName="flagObrigatoria" />
+          Obrigatória em todo envio de eventos de jornada (sem ela, o upload falha)
+        </label>
+      }
+
+      @if (ehCalculada(form.controls.tipo.value)) {
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-sm font-medium">Expressão</span>
+          <p-button
+            type="button"
+            [label]="modoTabela() ? 'Editar como texto' : 'Editar como tabela'"
+            severity="secondary"
+            size="small"
+            (onClick)="alternarModoTabela()"
+          />
+        </div>
+
+        @if (modoTabela()) {
+          <section class="rounded border border-volsung-border p-4" aria-label="Editor de tabela">
+            <div class="mb-3 grid gap-3 md:grid-cols-2">
+              <label class="flex flex-col gap-1 text-sm" for="tabela-base">
+                Variável consultada na tabela
+                <p-select
+                  inputId="tabela-base"
+                  [options]="nomesDisponiveis()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [(ngModel)]="tabelaBase"
+                  [ngModelOptions]="{ standalone: true }"
+                  [filter]="true"
+                  placeholder="Ex.: BASE_INSS"
+                />
+              </label>
+              <label class="flex flex-col gap-1 text-sm" for="tabela-fator">
+                Multiplicar o resultado por (opcional)
+                <p-select
+                  inputId="tabela-fator"
+                  [options]="nomesDisponiveis()"
+                  optionLabel="label"
+                  optionValue="value"
+                  [(ngModel)]="tabelaFator"
+                  [ngModelOptions]="{ standalone: true }"
+                  [showClear]="true"
+                  [filter]="true"
+                  placeholder="Ex.: CONTRIBUI_INSS"
+                />
+              </label>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-xl text-sm">
+                <caption class="sr-only">
+                  Faixas da tabela
+                </caption>
+                <thead class="text-left text-volsung-muted">
+                  <tr>
+                    <th scope="col" class="p-1">Até</th>
+                    <th scope="col" class="p-1">Resultado</th>
+                    <th scope="col" class="p-1">Alíquota (%)</th>
+                    <th scope="col" class="p-1">Parcela a deduzir</th>
+                    <th scope="col" class="p-1">Valor fixo</th>
+                    <th scope="col" class="p-1"><span class="sr-only">Remover</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (faixa of faixas; track $index; let ultima = $last; let i = $index) {
+                    <tr>
+                      <td class="p-1">
+                        @if (ultima) {
+                          <span class="text-volsung-muted">acima</span>
+                        } @else {
+                          <input
+                            class="w-28 rounded border px-2 py-1"
+                            type="number"
+                            step="0.01"
+                            [attr.aria-label]="'Limite da faixa ' + (i + 1)"
+                            [(ngModel)]="faixa.limite"
+                            [ngModelOptions]="{ standalone: true }"
+                          />
+                        }
+                      </td>
+                      <td class="p-1">
+                        <select
+                          class="rounded border px-2 py-1"
+                          [attr.aria-label]="'Tipo da faixa ' + (i + 1)"
+                          [(ngModel)]="faixa.tipo"
+                          [ngModelOptions]="{ standalone: true }"
+                        >
+                          @for (opcao of tiposFaixa; track opcao.value) {
+                            <option [value]="opcao.value">{{ opcao.label }}</option>
+                          }
+                        </select>
+                      </td>
+                      <td class="p-1">
+                        <input
+                          class="w-24 rounded border px-2 py-1"
+                          type="number"
+                          step="0.01"
+                          [disabled]="faixa.tipo === 'FIXO'"
+                          [attr.aria-label]="'Alíquota da faixa ' + (i + 1)"
+                          [(ngModel)]="faixa.percentual"
+                          [ngModelOptions]="{ standalone: true }"
+                        />
+                      </td>
+                      <td class="p-1">
+                        <input
+                          class="w-28 rounded border px-2 py-1"
+                          type="number"
+                          step="0.0001"
+                          [disabled]="faixa.tipo === 'FIXO'"
+                          [attr.aria-label]="'Parcela a deduzir da faixa ' + (i + 1)"
+                          [(ngModel)]="faixa.deducao"
+                          [ngModelOptions]="{ standalone: true }"
+                        />
+                      </td>
+                      <td class="p-1">
+                        <input
+                          class="w-28 rounded border px-2 py-1"
+                          type="number"
+                          step="0.01"
+                          [disabled]="faixa.tipo === 'PERCENTUAL'"
+                          [attr.aria-label]="'Valor fixo da faixa ' + (i + 1)"
+                          [(ngModel)]="faixa.valor"
+                          [ngModelOptions]="{ standalone: true }"
+                        />
+                      </td>
+                      <td class="p-1">
+                        @if (faixas.length > 2) {
+                          <p-button
+                            type="button"
+                            icon="pi pi-times"
+                            severity="secondary"
+                            variant="text"
+                            [ariaLabel]="'Remover faixa ' + (i + 1)"
+                            (onClick)="removerFaixa(i)"
+                          />
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="mt-3 flex flex-wrap gap-2">
+              <p-button
+                type="button"
+                label="Adicionar faixa"
+                size="small"
+                severity="secondary"
+                (onClick)="adicionarFaixa()"
+              />
+              <p-button
+                type="button"
+                label="Gerar expressão"
+                size="small"
+                (onClick)="aplicarTabela()"
+              />
+            </div>
+            @if (erroTabela()) {
+              <p-message severity="error" styleClass="mt-3 w-full">{{ erroTabela() }}</p-message>
+            }
+          </section>
+        }
+
+        <div class="flex flex-wrap items-end gap-2">
+          <label class="flex flex-col gap-1 text-sm" for="inserir-referencia">
+            Inserir referência
+            <p-select
+              inputId="inserir-referencia"
+              [options]="nomesDisponiveis()"
+              optionLabel="label"
+              optionValue="value"
+              [(ngModel)]="referenciaSelecionada"
+              [ngModelOptions]="{ standalone: true }"
+              [filter]="true"
+              placeholder="Variável"
+            />
+          </label>
+          <p-button
+            type="button"
+            label="Inserir"
+            size="small"
+            severity="secondary"
+            (onClick)="inserirReferencia()"
+          />
+        </div>
+        <label class="flex flex-col gap-1 text-sm font-medium" for="variavel-expressao">
+          <span class="sr-only">Expressão</span>
+          <textarea
+            id="variavel-expressao"
+            pTextarea
+            rows="4"
+            class="font-mono text-sm"
+            formControlName="expressao"
+            [readonly]="modoTabela()"
+            aria-describedby="ajuda-expressao"
+          ></textarea>
+        </label>
+        <p id="ajuda-expressao" class="text-xs text-volsung-muted">
+          Operações: + − * / ( ), comparações (&lt;=, &gt;, ==) e "condição ? valor : senão".
+          Divisão entre dois números inteiros descarta os decimais (escreva 30.0 em vez de 30).
+        </p>
+      }
+
+      @if (erroDialogo()) {
+        <p-message severity="error" styleClass="w-full">{{ erroDialogo() }}</p-message>
+      }
+      <div class="flex justify-end gap-2">
+        <p-button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          variant="text"
+          (onClick)="dialogo.set(false)"
+        />
+        <p-button type="submit" label="Salvar" [loading]="salvando()" />
+      </div>
+    </form>
+  </p-dialog>
+
+  <p-dialog
+    header="Excluir variável"
+    [modal]="true"
+    [visible]="paraExcluir() !== null"
+    (visibleChange)="$event || paraExcluir.set(null)"
+    [style]="{ width: '30rem' }"
+  >
+    @if (paraExcluir(); as variavel) {
+      <p class="mb-5">
+        Excluir {{ variavel.nome }}? Folhas já calculadas não mudam. Se outra variável a usar, o
+        sistema recusa.
+      </p>
+    }
+    <div class="flex justify-end gap-2">
+      <p-button
+        label="Cancelar"
+        severity="secondary"
+        variant="text"
+        (onClick)="paraExcluir.set(null)"
+      />
+      <p-button label="Excluir" severity="danger" [loading]="salvando()" (onClick)="excluir()" />
+    </div>
+  </p-dialog>
+</div>
