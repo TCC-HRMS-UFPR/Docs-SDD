@@ -29,6 +29,10 @@ import lombok.NoArgsConstructor;
                 @jakarta.persistence.UniqueConstraint(
                         name = "uk_colaboradores_email_pessoal",
                         columnNames = "email_pessoal"
+                ),
+                @jakarta.persistence.UniqueConstraint(
+                        name = "uk_colaboradores_identidade_id",
+                        columnNames = "identidade_id"
                 )
         }
 )
@@ -84,6 +88,11 @@ public class Colaborador {
 
     @Column(length = 20)
     private String telefone;
+
+    // Id da conta no Keycloak (claim "sub"), gravado na efetivação. As contas do seed "demo" são vinculadas
+    // no primeiro login (ColaboradorAutenticadoResolver): o SQL do seed não conhece os ids gerados pelo Keycloak.
+    @Column(name = "identidade_id", length = 36)
+    private String identidadeId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
@@ -188,6 +197,10 @@ public class Colaborador {
 
     public void efetivar() {
         this.status = StatusColaborador.ATIVO;
+    }
+
+    public void vincularIdentidade(String identidadeId) {
+        this.identidadeId = identidadeId;
     }
 
     public void atualizarDadosPessoais(
