@@ -5,6 +5,7 @@ import br.ufpr.hrms.modulo.auditoria.service.AuditoriaService;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.CompetenciaRequest;
 import br.ufpr.hrms.modulo.folha_pagamento.DTO.CompetenciaResponse;
 import br.ufpr.hrms.modulo.folha_pagamento.exception.ConflitoFolhaPagamentoException;
+import br.ufpr.hrms.modulo.folha_pagamento.exception.JustificativaInvalidaException;
 import br.ufpr.hrms.modulo.folha_pagamento.model.Competencia;
 import br.ufpr.hrms.modulo.folha_pagamento.model.FluxoCalculo;
 import br.ufpr.hrms.modulo.folha_pagamento.model.Mes;
@@ -30,6 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class CompetenciaService {
 
     private static final String ENTIDADE_AUDITORIA = "StatusCompetenciaFluxoCalculo";
+    static final int JUSTIFICATIVA_MINIMA = 20;
+    static final int JUSTIFICATIVA_MAXIMA = 500;
 
     private final CompetenciaRepository competenciaRepository;
     private final StatusCompetenciaFluxoCalculoRepository statusRepository;
@@ -118,9 +121,20 @@ public class CompetenciaService {
         return transicionar(nomeFluxo, ano, mes, tipo, StatusCompetenciaFluxoCalculo::fechar, "FECHAR_COMPETENCIA");
     }
 
+    // RF030: reabrir exige justificativa (20 a 500 caracteres), gravada no evento de auditoria.
     @Transactional
-    public CompetenciaResponse reabrir(String nomeFluxo, Integer ano, Mes mes, TipoCompetencia tipo) {
-        return transicionar(nomeFluxo, ano, mes, tipo, StatusCompetenciaFluxoCalculo::reabrir, "REABRIR_COMPETENCIA");
+    public CompetenciaResponse reabrir(
+            String nomeFluxo, Integer ano, Mes mes, TipoCompetencia tipo, String justificativa
+    ) {
+        String texto = justificativa == null ? "" : justificativa.strip();
+        if (texto.length() < JUSTIFICATIVA_MINIMA || texto.length() > JUSTIFICATIVA_MAXIMA) {
+            throw new JustificativaInvalidaException("Informe a justificativa da reabertura, com "
+                    + JUSTIFICATIVA_MINIMA + " a " + JUSTIFICATIVA_MAXIMA + " caracteres.");
+        }
+        StatusCompetenciaFluxoCalculo status = buscarStatus(nomeFluxo, ano, mes, tipo);
+        status.reabrir();
+        auditoriaService.registrar("REABRIR_COMPETENCIA", ENTIDADE_AUDITORIA, status.getId(), texto);
+        return CompetenciaResponse.de(status);
     }
 
     @Transactional
@@ -137,14 +151,15 @@ public class CompetenciaService {
     // PATCH de status: a transição sai do par (atual, desejado). Voltar a ABERTA não é manual.
     @Transactional
     public CompetenciaResponse alterarStatus(
-            String nomeFluxo, Integer ano, Mes mes, TipoCompetencia tipo, StatusCompetencia desejado
+            String nomeFluxo, Integer ano, Mes mes, TipoCompetencia tipo, StatusCompetencia desejado,
+            String justificativa
     ) {
         StatusCompetencia atual = buscarStatus(nomeFluxo, ano, mes, tipo).getStatus();
         return switch (desejado) {
             case FECHADA -> atual == StatusCompetencia.PUBLICADA
                     ? despublicar(nomeFluxo, ano, mes, tipo)
                     : fechar(nomeFluxo, ano, mes, tipo);
-            case CALCULADA -> reabrir(nomeFluxo, ano, mes, tipo);
+            case CALCULADA -> reabrir(nomeFluxo, ano, mes, tipo, justificativa);
             case PUBLICADA -> publicar(nomeFluxo, ano, mes, tipo);
             case ABERTA -> throw new ConflitoFolhaPagamentoException(
                     "A competência só volta a ABERTA quando o upload selecionado falha.");

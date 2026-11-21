@@ -22,12 +22,17 @@ public class AuditoriaService {
     }
 
     public void registrar(String acao, String entidade, Long entidadeId) {
+        registrar(acao, entidade, entidadeId, null);
+    }
+
+    public void registrar(String acao, String entidade, Long entidadeId, String detalhe) {
         eventoAuditoriaRepository.save(new EventoAuditoria(
                 Instant.now(clock),
                 atorAtual(),
                 acao,
                 entidade,
-                entidadeId
+                entidadeId,
+                detalhe
         ));
     }
 

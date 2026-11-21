@@ -76,7 +76,7 @@ public class CompetenciaController {
     ) {
         AnoMes competencia = AnoMes.de(anoMes);
         return ResponseEntity.ok(competenciaService.alterarStatus(
-                fluxo, competencia.ano(), competencia.mes(), TIPO, request.status()));
+                fluxo, competencia.ano(), competencia.mes(), TIPO, request.status(), request.justificativa()));
     }
 
     @PutMapping("/{anoMes}/upload-utilizado")
