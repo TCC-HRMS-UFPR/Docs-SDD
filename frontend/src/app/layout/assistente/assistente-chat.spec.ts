@@ -50,8 +50,8 @@ describe('chat consultivo', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
     const f = TestBed.createComponent(AssistenteChatComponent);
-    await f.componentInstance.copiar('salario_base * fator');
-    expect(writeText).toHaveBeenCalledExactlyOnceWith('salario_base * fator');
+    await f.componentInstance.copiar('#SALARIO_BASE * #FATOR');
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('#SALARIO_BASE * #FATOR');
     expect(f.componentInstance.avisoCopia()).toContain('Nenhum cadastro');
     f.destroy();
   });
