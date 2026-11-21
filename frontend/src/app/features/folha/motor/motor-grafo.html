@@ -1,0 +1,80 @@
+<section class="motor-grafo rounded-lg border border-volsung-border bg-white">
+  <div class="flex flex-wrap items-center gap-2 border-b border-volsung-border p-3">
+    <button type="button" class="rounded border px-3 py-2 text-sm" (click)="ajustar()">
+      Ajustar grafo
+    </button>
+    <button
+      type="button"
+      class="rounded border px-3 py-2 text-sm"
+      aria-label="Aumentar zoom"
+      (click)="zoom()?.zoomIn()"
+    >
+      +
+    </button>
+    <button
+      type="button"
+      class="rounded border px-3 py-2 text-sm"
+      aria-label="Diminuir zoom"
+      (click)="zoom()?.zoomOut()"
+    >
+      −
+    </button>
+    <p class="text-xs text-volsung-muted">
+      Cada seta vai de uma variável para o cálculo que a usa. Clique num nó para editá-lo; a lista
+      acima oferece as mesmas ações pelo teclado.
+    </p>
+  </div>
+  <div class="motor-canvas" aria-label="Dependências entre variáveis do motor">
+    <f-flow fDraggable (fLoaded)="ajustar()">
+      <f-canvas fZoom>
+        @for (aresta of grafo().arestas; track aresta.origem + ':' + aresta.destino) {
+          <f-connection
+            [fSourceId]="aresta.origem + ':saida'"
+            [fTargetId]="aresta.destino + ':entrada'"
+            fType="segment"
+            [fReassignDisabled]="true"
+            [fSelectionDisabled]="true"
+          />
+        }
+        @for (variavel of variaveis(); track variavel.id) {
+          <article
+            fNode
+            [fNodeId]="variavel.nome"
+            [fNodePosition]="posicoes()[variavel.nome]"
+            [fNodeDraggingDisabled]="true"
+            [fNodeSelectionDisabled]="true"
+            class="motor-node"
+            [class.motor-selecionado]="selecionada() === variavel.nome"
+          >
+            <span
+              fConnector
+              [fConnectorId]="variavel.nome + ':entrada'"
+              fConnectorType="target"
+              fConnectorConnectableSide="left"
+              [fConnectorMultiple]="true"
+              class="motor-port motor-input"
+            ></span>
+            <p class="text-xs text-volsung-muted">
+              {{ variavel.tipo }}{{ variavel.tipoRubrica ? ' · ' + variavel.tipoRubrica : '' }}
+            </p>
+            <button
+              type="button"
+              class="mt-1 text-left font-semibold underline"
+              (click)="selecionar.emit(variavel.nome)"
+            >
+              {{ variavel.nome }}
+            </button>
+            <span
+              fConnector
+              [fConnectorId]="variavel.nome + ':saida'"
+              fConnectorType="source"
+              fConnectorConnectableSide="right"
+              [fConnectorMultiple]="true"
+              class="motor-port motor-output"
+            ></span>
+          </article>
+        }
+      </f-canvas>
+    </f-flow>
+  </div>
+</section>
