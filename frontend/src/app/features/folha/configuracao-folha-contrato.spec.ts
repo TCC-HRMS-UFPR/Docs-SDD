@@ -107,7 +107,9 @@ describe('ConfiguracaoFolhaContratoComponent', () => {
 
     expect(componente.semValor().map((v) => v.nome)).toEqual(['HORAS_MENSAIS']);
     expect(componente.calculosDisponiveis()).toEqual([{ label: 'Vale transporte', value: 8 }]);
-    expect(fixture.nativeElement.textContent).toContain('o motor pula o cálculo');
+    expect(fixture.nativeElement.textContent).toContain(
+      'os cálculos que dependem dele não são feitos',
+    );
   });
 
   it('preenche a variável faltante com 0 e recarrega', () => {

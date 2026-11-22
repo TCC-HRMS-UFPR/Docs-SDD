@@ -8,9 +8,7 @@
       <span class="text-sm font-normal text-slate-500">· {{ atual.matricula }}</span>
     }
   </h3>
-  <p class="mb-4 text-sm text-slate-500">
-    Valores do contrato usados pelo motor de cálculo. A remuneração vem do próprio contrato.
-  </p>
+  <p class="mb-4 text-sm text-slate-500">Valores usados no cálculo da folha deste contrato.</p>
 
   @if (mensagemSucesso()) {
     <p-message severity="success" styleClass="mb-4 w-full">{{ mensagemSucesso() }}</p-message>
@@ -26,8 +24,11 @@
       <div class="mb-5 rounded-lg border border-amber-300 bg-amber-50 p-4" role="status">
         <p class="mb-3 text-sm font-semibold text-amber-900">
           ⚠ {{ semValor().length }}
-          {{ semValor().length === 1 ? 'valor sem preenchimento' : 'valores sem preenchimento' }}: o
-          motor pula o cálculo de cada um e de tudo o que depende dele.
+          {{
+            semValor().length === 1
+              ? 'valor sem preenchimento: os cálculos que dependem dele não são feitos.'
+              : 'valores sem preenchimento: os cálculos que dependem deles não são feitos.'
+          }}
         </p>
         <ul class="flex flex-col gap-2">
           @for (variavel of semValor(); track variavel.id) {

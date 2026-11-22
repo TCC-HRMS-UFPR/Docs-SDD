@@ -19,11 +19,14 @@
 
   <section class="rounded-lg border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7">
     <div class="mb-5 max-w-md">
-      <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="busca-departamento">
+      <label
+        class="mb-2 block text-sm font-semibold text-volsung-ink"
+        [attr.for]="'busca-' + config().tipo"
+      >
         Pesquisar
       </label>
       <input
-        id="busca-departamento"
+        [id]="'busca-' + config().tipo"
         class="w-full"
         placeholder="Pesquisar por nome ou centro de custo"
         pInputText

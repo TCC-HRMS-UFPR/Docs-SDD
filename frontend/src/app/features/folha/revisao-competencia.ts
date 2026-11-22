@@ -178,7 +178,7 @@ export class RevisaoCompetenciaComponent {
     return (
       this.gestorRh &&
       (status === 'ABERTA' || status === 'CALCULADA') &&
-      upload.status !== 'CALCULANDO' &&
+      upload.status === 'CALCULADO' &&
       upload.id !== this.competencia()?.idUploadUtilizado
     );
   }

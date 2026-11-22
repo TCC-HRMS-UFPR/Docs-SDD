@@ -41,6 +41,8 @@ export class HoleritesColaboradorComponent {
 
   readonly matricula = input.required<string>();
   readonly nome = input<string | null>(null);
+  readonly empresa = input<string | null>(null);
+  readonly estabelecimento = input<string | null>(null);
   readonly cargo = input<string | null>(null);
   readonly departamento = input<string | null>(null);
 
@@ -112,6 +114,8 @@ export class HoleritesColaboradorComponent {
       matricula: this.matricula(),
       cargo: this.cargo(),
       departamento: this.departamento(),
+      empresa: this.empresa(),
+      estabelecimento: this.estabelecimento(),
     };
   }
 }

@@ -7,6 +7,7 @@ import {
   ColaboradorAtivoDetalheResponse,
   ColaboradoresApiService,
 } from '../../../core/services/colaboradores-api.service';
+import { OrganogramaApiService } from '../organograma/organograma-api.service';
 import { FuncionariosRhComponent } from './rh';
 
 describe('validações do cadastro de colaboradores ativos', () => {
@@ -18,6 +19,7 @@ describe('validações do cadastro de colaboradores ativos', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { hasAnyRole: () => false } },
         { provide: ColaboradoresApiService, useValue: { listarAtivos: () => of([]) } },
+        { provide: OrganogramaApiService, useValue: { perfil: () => of(null) } },
         {
           provide: AdmissaoApiService,
           useValue: {

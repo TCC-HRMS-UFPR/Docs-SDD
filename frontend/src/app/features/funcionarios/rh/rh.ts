@@ -7,6 +7,7 @@ import {
   ElementRef,
   Injector,
   afterNextRender,
+  computed,
   effect,
   inject,
   signal,
@@ -16,7 +17,11 @@ import { AssistenteContextoService } from '../../../core/assistente/assistente-c
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { forkJoin, take } from 'rxjs';
+import { catchError, forkJoin, of, take } from 'rxjs';
+import {
+  ColaboradorInstitucional,
+  OrganogramaApiService,
+} from '../organograma/organograma-api.service';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -67,6 +72,39 @@ interface Opcao<T extends string> {
   value: T;
 }
 
+const ROTULOS_CADASTRO: Record<string, string> = {
+  nomeCompleto: 'Nome',
+  sexo: 'Sexo',
+  estadoCivil: 'Estado civil',
+  rg: 'RG',
+  emailPessoal: 'E-mail',
+  telefone: 'Telefone',
+  cep: 'CEP',
+  logradouro: 'Logradouro',
+  numero: 'Número',
+  complemento: 'Complemento',
+  bairro: 'Bairro',
+  cidade: 'Cidade',
+  uf: 'UF',
+};
+
+function lerSnapshot(snapshot: string): Record<string, unknown> {
+  try {
+    const valor = JSON.parse(snapshot);
+    return valor && typeof valor === 'object' ? valor : {};
+  } catch {
+    return {};
+  }
+}
+
+function formatarValorCadastro(campo: string, valor: unknown): string {
+  if (valor === null || valor === undefined || valor === '') return '—';
+  const texto = String(valor);
+  if (campo === 'telefone') return formatTelefone(texto);
+  if (campo === 'cep') return formatCep(texto);
+  return texto;
+}
+
 @Component({
   selector: 'app-funcionarios-rh',
   standalone: true,
@@ -91,6 +129,8 @@ export class FuncionariosRhComponent {
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly colaboradoresApi = inject(ColaboradoresApiService);
   private readonly admissaoApi = inject(AdmissaoApiService);
+  private readonly organogramaApi = inject(OrganogramaApiService);
+  readonly institucional = signal<ColaboradorInstitucional | null>(null);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -202,7 +242,27 @@ export class FuncionariosRhComponent {
   readonly dependentes = signal<DependenteColaboradorResponse[]>([]);
   readonly cargos = signal<CargoAdmissao[]>([]);
   readonly departamentos = signal<DepartamentoAdmissao[]>([]);
-  readonly jornadas = signal<JornadaTrabalhoAdmissao[]>([]);
+  private readonly todasJornadas = signal<JornadaTrabalhoAdmissao[]>([]);
+  // Jornadas ativas e, se estiver inativa, a do contrato atual (o select não fica vazio).
+  readonly jornadas = computed(() => {
+    const atual = this.colaborador()?.contrato.jornadaTrabalhoId;
+    return this.todasJornadas()
+      .filter((jornada) => jornada.ativo || jornada.id === atual)
+      .map((jornada) =>
+        jornada.ativo ? jornada : { ...jornada, descricao: `${jornada.descricao} (inativa)` },
+      );
+  });
+  readonly sucessoContrato = signal('');
+  private readonly rotulosContrato: Record<string, string> = {
+    cargoId: 'cargo',
+    departamentoId: 'departamento',
+    jornadaTrabalhoId: 'jornada',
+    tipoContrato: 'tipo de contrato',
+    dataTerminoPrevista: 'término previsto',
+    remuneracaoAtual: 'remuneração',
+    dataVigencia: 'início da nova vigência',
+    motivo: 'motivo',
+  };
   readonly podeAlterarDadosContratuaisPrivilegiados = this.authService.hasAnyRole('GESTOR_RH');
 
   constructor() {
@@ -261,10 +321,18 @@ export class FuncionariosRhComponent {
       historicoCadastral: this.colaboradoresApi.historicoCadastral(colaboradorId),
       historicoContratual: this.colaboradoresApi.historicoContratual(colaboradorId),
       dependentes: this.colaboradoresApi.listarDependentes(colaboradorId),
+      institucional: this.organogramaApi.perfil(colaboradorId).pipe(catchError(() => of(null))),
     })
       .pipe(take(1))
       .subscribe({
-        next: ({ colaborador, historicoCadastral, historicoContratual, dependentes }) => {
+        next: ({
+          colaborador,
+          historicoCadastral,
+          historicoContratual,
+          dependentes,
+          institucional,
+        }) => {
+          this.institucional.set(institucional);
           this.carregandoDetalhe.set(false);
           this.carregandoDependentes.set(false);
           this.colaborador.set(colaborador);
@@ -307,7 +375,7 @@ export class FuncionariosRhComponent {
       arquivo.size > 2 * 1024 * 1024 ||
       !arquivo.size
     ) {
-      this.erroFoto.set('Selecione uma foto JPEG ou PNG não vazia de até 2 MiB.');
+      this.erroFoto.set('Selecione uma foto JPEG ou PNG de até 2 MB.');
       return;
     }
     this.arquivoFoto.set(arquivo);
@@ -417,7 +485,7 @@ export class FuncionariosRhComponent {
         uf: dados.uf.trim().toUpperCase(),
         rg: dados.rg.trim() || null,
         emailPessoal: dados.emailPessoal.trim(),
-        telefone: dados.telefone.trim() || null,
+        telefone: dados.telefone.replace(/\D/g, '') || null,
         sexo: dados.sexo as Sexo,
         estadoCivil: dados.estadoCivil as EstadoCivil,
       })
@@ -503,6 +571,7 @@ export class FuncionariosRhComponent {
     const dados = this.contratoForm.getRawValue();
     this.salvandoContrato.set(true);
     this.erro.set('');
+    this.sucessoContrato.set('');
     this.colaboradoresApi
       .atualizarContrato(colaborador.id, {
         ...dados,
@@ -516,6 +585,11 @@ export class FuncionariosRhComponent {
           this.salvandoContrato.set(false);
           this.colaborador.set(atualizado);
           this.preencherFormularios(atualizado);
+          this.contratoForm.markAsPristine();
+          this.contratoForm.markAsUntouched();
+          this.sucessoContrato.set(
+            `Alteração contratual registrada com vigência a partir de ${this.formatarData(dados.dataVigencia)}.`,
+          );
           this.recarregarHistoricos(atualizado.id);
           this.listar();
         },
@@ -653,12 +727,32 @@ export class FuncionariosRhComponent {
     return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(valor);
   }
 
-  formatarSnapshot(snapshot: string): string {
-    try {
-      return JSON.stringify(JSON.parse(snapshot), null, 2);
-    } catch {
-      return snapshot;
-    }
+  mascararCpf(cpf: string): string {
+    const digitos = cpf.replace(/\D/g, '');
+    return digitos.length === 11 ? `***.***.***-${digitos.slice(-2)}` : cpf;
+  }
+
+  camposContratoInvalidos(): string {
+    const campos = Object.entries(this.contratoForm.controls)
+      .filter(([, controle]) => controle.invalid)
+      .map(([nome]) => this.rotulosContrato[nome] ?? nome);
+    return campos.join(', ');
+  }
+
+  rotuloParentesco(parentesco: GrauParentesco): string {
+    return this.parentescoOptions.find((opcao) => opcao.value === parentesco)?.label ?? parentesco;
+  }
+
+  camposAlterados(
+    item: HistoricoCadastralColaboradorResponse,
+  ): { rotulo: string; antes: string; depois: string }[] {
+    const antes = lerSnapshot(item.dadosAnteriores);
+    const depois = lerSnapshot(item.dadosNovos);
+    return [...new Set([...Object.keys(antes), ...Object.keys(depois)])].map((campo) => ({
+      rotulo: ROTULOS_CADASTRO[campo] ?? campo,
+      antes: formatarValorCadastro(campo, antes[campo]),
+      depois: formatarValorCadastro(campo, depois[campo]),
+    }));
   }
 
   private carregarCatalogos(): void {
@@ -672,7 +766,7 @@ export class FuncionariosRhComponent {
         next: ({ cargos, departamentos, jornadas }) => {
           this.cargos.set(cargos.filter((cargo) => cargo.ativo));
           this.departamentos.set(departamentos);
-          this.jornadas.set(jornadas.filter((jornada) => jornada.ativo));
+          this.todasJornadas.set(jornadas);
         },
         error: () =>
           this.erro.set('Não foi possível carregar os catálogos para edição contratual.'),

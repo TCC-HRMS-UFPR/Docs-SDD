@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, HostListener, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
@@ -23,6 +23,14 @@ export class TrocarSenhaComponent implements OnInit {
 
   ngOnInit(): void {
     this.carregar();
+  }
+  // Voltar do Keycloak pelo navegador restaura a página do cache com os botões ainda desabilitados.
+  @HostListener('window:pageshow', ['$event'])
+  aoMostrarPagina(evento: PageTransitionEvent): void {
+    if (evento.persisted) {
+      this.loading = false;
+      this.carregar();
+    }
   }
   carregar(): void {
     this.errorMessage = '';

@@ -26,14 +26,9 @@
     [style]="{ width: '28rem', maxWidth: 'calc(100vw - 1rem)' }"
   >
     <div id="assistente-rh" class="assistente-conteudo">
-      <p class="text-xs font-semibold">Contexto: {{ origem() }}</p>
-      <p class="text-xs text-slate-600">
-        Consultivo. Não informe nomes, CPF, documentos ou contatos. As expressões sugeridas usam a
-        sintaxe do motor (<code>#NOME</code>, decimais com ponto) e são conferidas por ele antes de
-        aparecer aqui.
-      </p>
-      <p class="text-xs text-slate-600">
-        Copiar não salva. Ao trocar conta ou seleção, a conversa é descartada.
+      <p class="text-sm text-slate-600">
+        Tira dúvidas sobre a folha e ajuda a montar os cálculos do motor. Não informe dados
+        pessoais.
       </p>
       <button
         pButton
@@ -59,7 +54,6 @@
             @if (turno.resposta; as resposta) {
               @if (resposta.expressao; as expressao) {
                 <pre class="assistente-expressao"><code>{{ expressao }}</code></pre>
-                <p class="text-xs">Referências: {{ resposta.variaveis.join(', ') || 'Nenhuma' }}</p>
                 <button
                   pButton
                   type="button"
@@ -69,19 +63,10 @@
                   (click)="copiar(expressao)"
                 ></button>
               }
-              @for (aviso of resposta.avisos; track $index) {
-                <p class="text-xs mt-2">{{ aviso }}</p>
-              }
-              @for (pendencia of resposta.pendencias; track $index) {
-                <p class="text-sm mt-2">Pendente: {{ pendencia }}</p>
-              }
             }
           </article>
         } @empty {
-          <p class="text-sm text-slate-600">
-            Pergunte sobre a folha ou peça ajuda para escrever uma expressão com as variáveis do
-            motor.
-          </p>
+          <p class="text-sm text-slate-600">Ex.: escreva uma expressão para 10% do salário.</p>
         }
       </div>
       @if (service.carregando()) {
@@ -103,6 +88,7 @@
           (ngModelChange)="texto.set($event)"
           [disabled]="service.carregando()"
           class="border border-slate-300 rounded p-2"
+          (keydown.enter)="enviarComEnter($any($event))"
         ></textarea>
         <button
           pButton

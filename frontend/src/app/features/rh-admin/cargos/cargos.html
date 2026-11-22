@@ -13,7 +13,7 @@
     <p-message severity="success" styleClass="mb-6 w-full">{{ mensagemSucesso() }}</p-message>
   }
 
-  @if (mensagemErro()) {
+  @if (mensagemErro() && !dialogoVisivel()) {
     <p-message severity="error" styleClass="mb-6 w-full">{{ mensagemErro() }}</p-message>
   }
 
@@ -86,6 +86,9 @@
     [style]="{ width: 'min(38rem, calc(100vw - 2rem))' }"
     (visibleChange)="fecharDialogo()"
   >
+    @if (mensagemErro()) {
+      <p-message severity="error" styleClass="mb-4 w-full">{{ mensagemErro() }}</p-message>
+    }
     <form class="space-y-5" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
       <div>
         <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="cargo-titulo"

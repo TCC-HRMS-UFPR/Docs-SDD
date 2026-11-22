@@ -52,7 +52,7 @@ describe('chat consultivo', () => {
     const f = TestBed.createComponent(AssistenteChatComponent);
     await f.componentInstance.copiar('#SALARIO_BASE * #FATOR');
     expect(writeText).toHaveBeenCalledExactlyOnceWith('#SALARIO_BASE * #FATOR');
-    expect(f.componentInstance.avisoCopia()).toContain('Nenhum cadastro');
+    expect(f.componentInstance.avisoCopia()).toBe('Expressão copiada.');
     f.destroy();
   });
 });
