@@ -56,20 +56,19 @@ na área **Assinatura/Segurança** do console, conforme os recursos do navegador
 e do dispositivo.
 
 O Browser Flow `volsung-browser` preserva SSO por cookie e provedores de
-identidade antes de pedir a identificação. Para o login local, o fluxo é:
+identidade antes do formulário de login. Para o login local, o fluxo é:
 
-1. O colaborador informa sua identificação; no uso normal, o e-mail pessoal
-   cadastrado na admissão é a credencial apresentada.
-2. A **senha** é o caminho padrão.
-3. Se aquele usuário já configurou TOTP, o Keycloak solicita o código do
+1. O colaborador informa o e-mail pessoal cadastrado na admissão e a senha na
+   mesma tela (`auth-username-password-form`). Usuário ou senha errados geram a
+   mesma mensagem, sem revelar se a conta existe.
+2. Se aquele usuário já configurou TOTP, o Keycloak solicita o código do
    autenticador depois da senha. Quem não configurou TOTP não recebe esse
    desafio.
-4. Uma passkey passwordless já registrada é alternativa ao caminho de senha;
-   ela não é obrigatória nem substitui automaticamente a senha.
+3. Uma passkey passwordless já registrada é alternativa à senha ("Tentar outra
+   forma"); ela não é obrigatória.
 
 O TOTP é o segundo fator do ramo de senha. A passkey é outro autenticador forte
-e passwordless; uma política que exija TOTP adicionalmente à passkey deve ser
-desenhada e testada como uma política de realm separada, antes de ser imposta.
+e passwordless.
 
 As fontes de login ficam em `theme/` como um subprojeto Angular isolado. O
 Keycloakify gera um JAR, e o `Dockerfile` o incorpora em
@@ -92,8 +91,6 @@ revertidas explicitamente; uma reimportação idempotente não é mecanismo de
 rollback de estado administrativo.
 
 O rollback é feito restaurando a tag SHA anterior da imagem e vinculando de
-volta o tema/flow anterior, sem remover volumes ou credenciais. O teste de
-senha + TOTP pode ser automatizado em uma pilha descartável. Já o aceite de
-passkey precisa também de teste manual em homologação, por HTTPS, com
-Chrome/Edge/Safari e uma passkey real do sistema operacional ou chave de
-segurança; um cliente HTTP não implementa WebAuthn/FIDO2.
+volta o tema/flow anterior, sem remover volumes ou credenciais. O login com
+passkey exige HTTPS e um navegador com WebAuthn (Chrome, Edge ou Safari), com
+passkey do sistema operacional ou chave de segurança.

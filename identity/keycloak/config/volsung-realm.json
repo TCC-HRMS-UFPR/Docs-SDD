@@ -155,18 +155,11 @@
     },
     {
       "alias": "volsung-browser-forms",
-      "description": "Identifica o colaborador antes de apresentar senha ou passkey.",
+      "description": "Login com e-mail e senha ou com passkey.",
       "providerId": "basic-flow",
       "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
-        {
-          "authenticator": "auth-username-form",
-          "authenticatorFlow": false,
-          "requirement": "REQUIRED",
-          "priority": 10,
-          "userSetupAllowed": false
-        },
         {
           "authenticatorFlow": true,
           "requirement": "REQUIRED",
@@ -201,13 +194,13 @@
     },
     {
       "alias": "volsung-password-with-conditional-totp",
-      "description": "Solicita TOTP somente depois da senha e somente a quem o cadastrou.",
+      "description": "E-mail e senha na mesma tela; TOTP só para quem o cadastrou.",
       "providerId": "basic-flow",
       "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
         {
-          "authenticator": "auth-password-form",
+          "authenticator": "auth-username-password-form",
           "authenticatorFlow": false,
           "requirement": "REQUIRED",
           "priority": 10,
@@ -262,15 +255,7 @@
       "authorizationServicesEnabled": false,
       "frontchannelLogout": true,
       "fullScopeAllowed": false,
-      "redirectUris": [
-        "$(env:PUBLIC_APP_ORIGIN)/",
-        "$(env:PUBLIC_APP_ORIGIN)/login",
-        "$(env:PUBLIC_APP_ORIGIN)/acesso-negado",
-        "$(env:PUBLIC_APP_ORIGIN)/dashboard",
-        "$(env:PUBLIC_APP_ORIGIN)/organograma",
-        "$(env:PUBLIC_APP_ORIGIN)/trocar-senha",
-        "$(env:PUBLIC_APP_ORIGIN)/rh/admissoes/*"
-      ],
+      "redirectUris": ["$(env:PUBLIC_APP_ORIGIN)/*"],
       "webOrigins": ["$(env:PUBLIC_APP_ORIGIN)"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
