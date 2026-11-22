@@ -219,7 +219,7 @@ class SecurityConfigurationMvcTest {
 
     @Test
     void allowsOnlyRhRolesToReadAdmissionDocumentsAndActiveCollaborators() throws Exception {
-        for (String endpoint : List.of("/api/admissoes/7/documentos", "/api/colaboradores")) {
+        for (String endpoint : List.of("/api/admissoes", "/api/admissoes/7/documentos", "/api/colaboradores")) {
             mockMvc.perform(get(endpoint).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO"))))
                     .andExpect(status().isForbidden());
             mockMvc.perform(get(endpoint).with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FUNCIONARIO_RH"))))

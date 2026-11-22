@@ -1,0 +1,96 @@
+<div class="mx-auto max-w-5xl">
+  <header class="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="mb-2 text-sm font-semibold text-volsung-accent">OPERAÇÕES RH</p>
+      <h1 class="text-3xl font-bold text-volsung-ink">Admissões</h1>
+      <p class="mt-2 text-volsung-muted">Admissões em andamento.</p>
+    </div>
+    <a pButton routerLink="/rh/admissoes/nova" icon="pi pi-plus" label="Nova admissão"></a>
+  </header>
+
+  @if (sucesso()) {
+    <p-message severity="success" styleClass="mb-6 w-full">{{ sucesso() }}</p-message>
+  }
+  @if (erro()) {
+    <p-message severity="error" styleClass="mb-6 w-full">{{ erro() }}</p-message>
+  }
+
+  <section class="rounded-lg border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7">
+    <div class="overflow-x-auto">
+      <p-table
+        [value]="admissoes()"
+        [loading]="carregando()"
+        [tableStyle]="{ 'min-width': '30rem' }"
+      >
+        <ng-template pTemplate="header">
+          <tr>
+            <th scope="col">Nome</th>
+            <th scope="col" class="text-right">Ações</th>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="body" let-admissao>
+          <tr>
+            <td class="font-semibold text-volsung-ink">{{ admissao.nomeCompleto }}</td>
+            <td class="text-right">
+              <a
+                pButton
+                [routerLink]="['/rh/admissoes', admissao.id, 'dados-pessoais']"
+                label="Continuar"
+                size="small"
+              ></a>
+              <button
+                pButton
+                type="button"
+                label="Cancelar"
+                severity="danger"
+                [text]="true"
+                size="small"
+                class="ml-2"
+                (click)="pedirCancelamento(admissao)"
+              ></button>
+            </td>
+          </tr>
+        </ng-template>
+        <ng-template pTemplate="emptymessage">
+          <tr>
+            <td colspan="2" class="py-8 text-center text-volsung-muted">
+              Nenhuma admissão em andamento.
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  </section>
+</div>
+
+<p-dialog
+  header="Cancelar admissão"
+  [visible]="!!emCancelamento()"
+  (visibleChange)="$event || emCancelamento.set(null)"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '26rem', maxWidth: 'calc(100vw - 2rem)' }"
+>
+  <p>
+    Cancelar a admissão de <strong>{{ emCancelamento()?.nomeCompleto }}</strong
+    >? Ela deixa de poder ser editada ou efetivada.
+  </p>
+  <ng-template pTemplate="footer">
+    <button
+      pButton
+      type="button"
+      label="Voltar"
+      severity="secondary"
+      [text]="true"
+      (click)="emCancelamento.set(null)"
+    ></button>
+    <button
+      pButton
+      type="button"
+      label="Cancelar admissão"
+      severity="danger"
+      [loading]="cancelando()"
+      (click)="confirmarCancelamento()"
+    ></button>
+  </ng-template>
+</p-dialog>

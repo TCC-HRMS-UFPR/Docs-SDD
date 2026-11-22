@@ -3,6 +3,7 @@ package br.ufpr.hrms.modulo.admissao.controller;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoCriadaResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoCanceladaResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoDetalheResponse;
+import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoEmAndamentoResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoEfetivadaResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AtualizarContratoAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.DTO.AtualizarDadosPessoaisAdmissaoRequest;
@@ -11,6 +12,7 @@ import br.ufpr.hrms.modulo.admissao.DTO.AtualizarDependentesAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.DTO.CriarAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.DTO.DependentesAdmissaoResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.DisponibilidadeCpfResponse;
+import java.util.List;
 import br.ufpr.hrms.modulo.admissao.service.AdmissaoService;
 import br.ufpr.hrms.modulo.admissao.validation.CpfValido;
 import jakarta.validation.Valid;
@@ -51,6 +53,11 @@ public class AdmissaoController {
     @PostMapping
     public ResponseEntity<AdmissaoCriadaResponse> iniciar(@Valid @RequestBody CriarAdmissaoRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(admissaoService.iniciar(request));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<AdmissaoEmAndamentoResponse>> listarEmAndamento() {
+        return ResponseEntity.ok(admissaoService.listarEmAndamento());
     }
 
     @GetMapping("/{id}")

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { forkJoin, take } from 'rxjs';
+import { catchError, forkJoin, of, take } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { MessageModule } from 'primeng/message';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
@@ -11,9 +11,34 @@ import {
   AdmissaoEfetivadaResponse,
   CargoAdmissao,
   DepartamentoAdmissao,
+  DocumentoAdmissaoResponse,
   JornadaTrabalhoAdmissao,
+  TipoContrato,
+  TipoDocumentoAdmissao,
 } from '../../core/services/admissao-api.service';
 import { SidebarComponent } from '../../layout/sidebar/sidebar';
+
+const TIPOS_CONTRATO: Record<TipoContrato, string> = {
+  CLT_PRAZO_INDETERMINADO: 'CLT por prazo indeterminado',
+  CLT_PRAZO_DETERMINADO: 'CLT por prazo determinado',
+  ESTAGIO: 'Estágio',
+  JOVEM_APRENDIZ: 'Jovem aprendiz',
+};
+
+const TIPOS_DOCUMENTO: Record<TipoDocumentoAdmissao, string> = {
+  DOCUMENTO_IDENTIFICACAO: 'Documento de identificação',
+  CPF: 'CPF',
+  COMPROVANTE_RESIDENCIA: 'Comprovante de residência',
+  CTPS: 'Carteira de trabalho (CTPS)',
+  PIS_PASEP: 'PIS/PASEP',
+  TITULO_ELEITOR: 'Título de eleitor',
+  CERTIFICADO_RESERVISTA: 'Certificado de reservista',
+  CERTIDAO_CIVIL: 'Certidão civil',
+  COMPROVANTE_ESCOLARIDADE: 'Comprovante de escolaridade',
+  DADOS_BANCARIOS: 'Dados bancários',
+  EXAME_ADMISSIONAL: 'Exame admissional',
+  OUTRO: 'Outro documento',
+};
 
 @Component({
   selector: 'app-admissao-revisao',
@@ -34,6 +59,7 @@ export class AdmissaoRevisaoComponent {
   readonly cargos = signal<CargoAdmissao[]>([]);
   readonly departamentos = signal<DepartamentoAdmissao[]>([]);
   readonly jornadas = signal<JornadaTrabalhoAdmissao[]>([]);
+  readonly documentos = signal<DocumentoAdmissaoResponse[]>([]);
 
   constructor() {
     this.carregar();
@@ -73,7 +99,7 @@ export class AdmissaoRevisaoComponent {
 
   concluir(): void {
     if (!this.efetivando() && this.efetivada()) {
-      this.router.navigate(['/dashboard']);
+      this.router.navigate(['/rh/admissoes']);
     }
   }
 
@@ -91,6 +117,14 @@ export class AdmissaoRevisaoComponent {
   nomeJornada(id: number): string {
     const jornada = this.jornadas().find((item) => item.id === id);
     return jornada ? `${jornada.descricao} (${jornada.horasMensais}h/mês)` : `Jornada #${id}`;
+  }
+
+  rotuloTipoContrato(tipo: TipoContrato): string {
+    return TIPOS_CONTRATO[tipo] ?? tipo;
+  }
+
+  rotuloDocumento(tipo: TipoDocumentoAdmissao): string {
+    return TIPOS_DOCUMENTO[tipo] ?? tipo;
   }
 
   formatarCpf(cpf: string): string {
@@ -148,11 +182,15 @@ export class AdmissaoRevisaoComponent {
       cargos: this.admissaoApi.listarCargos(),
       departamentos: this.admissaoApi.listarDepartamentos(),
       jornadas: this.admissaoApi.listarJornadasTrabalho(),
+      documentos: this.admissaoApi
+        .listarDocumentos(admissaoId)
+        .pipe(catchError(() => of([] as DocumentoAdmissaoResponse[]))),
     })
       .pipe(take(1))
       .subscribe({
-        next: ({ admissao, cargos, departamentos, jornadas }) => {
+        next: ({ admissao, cargos, departamentos, jornadas, documentos }) => {
           this.carregando.set(false);
+          this.documentos.set(documentos);
           this.admissao.set(admissao);
           this.cargos.set(cargos);
           this.departamentos.set(departamentos);

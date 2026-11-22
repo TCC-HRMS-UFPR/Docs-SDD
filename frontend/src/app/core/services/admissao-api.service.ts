@@ -41,6 +41,11 @@ export interface AdmissaoCriadaResponse {
   status: StatusColaborador;
 }
 
+export interface AdmissaoEmAndamento {
+  id: number;
+  nomeCompleto: string;
+}
+
 export interface AdmissaoCanceladaResponse {
   id: number;
   status: StatusColaborador;
@@ -165,6 +170,10 @@ export interface JornadaTrabalhoAdmissao {
 @Injectable({ providedIn: 'root' })
 export class AdmissaoApiService {
   private readonly http = inject(HttpClient);
+
+  listarEmAndamento(): Observable<AdmissaoEmAndamento[]> {
+    return this.http.get<AdmissaoEmAndamento[]>('/api/admissoes');
+  }
 
   verificarDisponibilidadeCpf(cpf: string): Observable<DisponibilidadeCpfResponse> {
     return this.http.get<DisponibilidadeCpfResponse>('/api/admissoes/disponibilidade-cpf', {

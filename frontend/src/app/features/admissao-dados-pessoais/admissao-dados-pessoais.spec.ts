@@ -208,7 +208,7 @@ describe('AdmissaoDadosPessoaisComponent', () => {
     httpTesting.expectNone('/api/admissoes/7/cancelamento');
     expect(component.admissaoCriada()).toBeNull();
     expect(component.form.controls.nomeCompleto.value).toBe('');
-    expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+    expect(router.navigate).toHaveBeenCalledWith(['/rh/admissoes']);
   });
 
   it('does not cancel or navigate while admission creation is pending', () => {
@@ -242,7 +242,7 @@ describe('AdmissaoDadosPessoaisComponent', () => {
     request.flush({ id: 7, status: 'CANCELADA' });
 
     expect(component.admissaoCriada()).toBeNull();
-    expect(router.navigate).toHaveBeenCalledWith(['/dashboard']);
+    expect(router.navigate).toHaveBeenCalledWith(['/rh/admissoes']);
   });
 });
 

@@ -287,10 +287,7 @@
         >
           <div class="mb-6">
             <h2 class="text-lg font-bold text-volsung-ink">Endereço</h2>
-            <p class="mt-1 text-sm text-volsung-muted">
-              O CEP preenche o endereço quando disponível. Você pode revisar ou complementar
-              qualquer campo.
-            </p>
+            <p class="mt-1 text-sm text-volsung-muted">Informe o CEP para preencher o endereço.</p>
           </div>
 
           <div class="grid grid-cols-1 gap-5 md:grid-cols-6">
@@ -473,7 +470,7 @@
   (visibleChange)="cancelarVisivel.set($event)"
 >
   <p class="leading-6 text-volsung-muted">
-    Deseja realmente cancelar esta admissão? Todos os dados digitados serão perdidos.
+    Cancelar esta admissão? Ela deixa de poder ser editada ou efetivada.
   </p>
   <ng-template #footer>
     <div class="flex justify-end gap-3">

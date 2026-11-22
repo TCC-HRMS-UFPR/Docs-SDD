@@ -9,9 +9,7 @@
             ADMISSÃO DE COLABORADOR
           </p>
           <h1 class="text-3xl font-bold tracking-tight text-volsung-ink">Revisão e efetivação</h1>
-          <p class="mt-2 text-volsung-muted">
-            Confira o consolidado antes de criar a identidade de acesso do colaborador.
-          </p>
+          <p class="mt-2 text-volsung-muted">Confira os dados antes de efetivar a admissão.</p>
         </div>
         <span
           class="w-fit rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-volsung-primary"
@@ -157,6 +155,26 @@
             }
           </section>
 
+          <section
+            class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+          >
+            <h2 class="mb-5 text-lg font-bold text-volsung-ink">Documentos</h2>
+            @if (documentos().length === 0) {
+              <p class="text-sm text-volsung-muted">Nenhum documento anexado.</p>
+            } @else {
+              <ul class="flex flex-col gap-2 text-sm">
+                @for (documento of documentos(); track documento.id) {
+                  <li>
+                    <span class="font-semibold text-volsung-ink">{{
+                      rotuloDocumento(documento.tipo)
+                    }}</span>
+                    · {{ documento.nomeOriginal }}
+                  </li>
+                }
+              </ul>
+            }
+          </section>
+
           @if (dados.contrato; as contrato) {
             <section
               class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
@@ -181,7 +199,9 @@
                 </div>
                 <div>
                   <dt class="text-volsung-muted">Tipo</dt>
-                  <dd class="font-semibold text-volsung-ink">{{ contrato.tipoContrato }}</dd>
+                  <dd class="font-semibold text-volsung-ink">
+                    {{ rotuloTipoContrato(contrato.tipoContrato) }}
+                  </dd>
                 </div>
                 <div>
                   <dt class="text-volsung-muted">Admissão</dt>

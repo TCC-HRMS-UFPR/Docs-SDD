@@ -44,7 +44,7 @@ export const MENU_LATERAL: SecaoMenu[] = [
   {
     titulo: 'Operações RH',
     itens: [
-      { rotulo: 'Admissões', rota: '/rh/admissoes/nova', perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'] },
+      { rotulo: 'Admissões', rota: '/rh/admissoes', perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'] },
       { rotulo: 'Colaboradores', rota: '/funcionario', perfis: ['FUNCIONARIO_RH', 'GESTOR_RH'] },
       {
         rotulo: 'Folha de pagamento',
