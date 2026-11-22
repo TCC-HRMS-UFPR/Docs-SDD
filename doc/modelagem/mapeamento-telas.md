@@ -47,7 +47,7 @@ Motor de cálculo, trilha de auditoria, permissões, empresa, cargos, jornadas, 
 
 ## Endpoints e body
 
-Três exemplos do padrão; a lista completa está na documentação da API.
+Três exemplos do padrão; os demais endpoints estão na **Regra** de cada HU.
 
 ### Fechar folha
 

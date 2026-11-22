@@ -40,7 +40,7 @@
             </td>
             <td>{{ rotuloAcao(evento.acao) }}</td>
             <td class="text-sm text-volsung-muted">
-              {{ evento.entidade }} #{{ evento.entidadeId }}
+              {{ rotuloEntidade(evento.entidade) }} #{{ evento.entidadeId }}
             </td>
             <td class="text-sm">{{ evento.detalhe ?? '' }}</td>
           </tr>

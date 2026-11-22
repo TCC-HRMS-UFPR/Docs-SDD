@@ -18,7 +18,16 @@ describe('validações do cadastro de colaboradores ativos', () => {
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: { hasAnyRole: () => false } },
-        { provide: ColaboradoresApiService, useValue: { listarAtivos: () => of([]) } },
+        {
+          provide: ColaboradoresApiService,
+          useValue: {
+            listarAtivos: () => of([]),
+            buscarAtivo: () => of(colaborador),
+            historicoCadastral: () => of([]),
+            historicoContratual: () => of([]),
+            listarDependentes: () => of([]),
+          },
+        },
         { provide: OrganogramaApiService, useValue: { perfil: () => of(null) } },
         {
           provide: AdmissaoApiService,
@@ -67,6 +76,19 @@ describe('validações do cadastro de colaboradores ativos', () => {
     expect(component.datasContratuaisInvalidas()).toBe(true);
     component.contratoForm.patchValue({ dataTerminoPrevista: '2026-11-01' });
     expect(component.datasContratuaisInvalidas()).toBe(false);
+  });
+
+  it('mostra o motivo da vigência pelo nome, não pelo código', () => {
+    expect(component.rotuloMotivo('REAJUSTE_MERITO')).toBe('Reajuste por mérito');
+    expect(component.rotuloMotivo('ADMISSAO')).toBe('Admissão');
+  });
+
+  it('não leva a mensagem de alteração contratual para outro colaborador', () => {
+    component.sucessoContrato.set(
+      'Alteração contratual registrada com vigência a partir de 01/12/2026.',
+    );
+    component.selecionar(8);
+    expect(component.sucessoContrato()).toBe('');
   });
 });
 

@@ -86,9 +86,19 @@ server {
         proxy_set_header X-Forwarded-Port 443;
     }
 
+    # O index.html muda a cada deploy e aponta para arquivos com hash no nome.
+    # Sem no-cache, o navegador reaproveita um index antigo e a tela fica em branco.
     location / {
         include /etc/nginx/snippets/spa-security-headers.conf;
+        add_header Cache-Control "no-cache" always;
         try_files $uri $uri/ /index.html;
+
+        # Arquivo estático inexistente responde 404, e não o index.html, para que
+        # a Cloudflare não guarde HTML no lugar de um .js ou .css de outro build.
+        location ~* \.(?:js|mjs|css|map|json|woff2?|ttf|svg|png|jpe?g|gif|ico|webp)$ {
+            include /etc/nginx/snippets/spa-security-headers.conf;
+            try_files $uri =404;
+        }
     }
 }
 

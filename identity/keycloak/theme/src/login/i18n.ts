@@ -12,6 +12,10 @@ const { getI18n, ofTypeI18n } = i18nBuilder
       emailInstruction:
         "Informe seu nome de usuário ou e-mail de acesso. Enviaremos um link para você escolher uma nova senha.",
       emailLinkIdpTitle: "Verifique seu e-mail",
+      usernameOrEmail: "E-mail pessoal",
+      invalidUserMessage: "Usuário ou senha inválidos.",
+      accountDisabledMessage:
+        "Não foi possível realizar login. Favor, entrar em contato com o setor de Recursos Humanos.",
     },
     en: {
       volsungPasswordUpdateError:
@@ -21,6 +25,10 @@ const { getI18n, ofTypeI18n } = i18nBuilder
       emailInstruction:
         "Enter your username or email to receive a link to choose a new password.",
       emailLinkIdpTitle: "Check your email",
+      usernameOrEmail: "Personal email",
+      invalidUserMessage: "Invalid username or password.",
+      accountDisabledMessage:
+        "Unable to sign in. Please contact the Human Resources department.",
     },
   })
   .build();

@@ -76,7 +76,9 @@
       <i class="pi pi-sitemap text-3xl" aria-hidden="true"></i>
       <h2 class="font-semibold">
         {{
-          grafo().filtrando ? 'Nenhum resultado encontrado' : 'A estrutura ainda não foi cadastrada'
+          grafo().filtrando
+            ? 'Nenhum colaborador encontrado com os termos informados'
+            : 'A estrutura ainda não foi cadastrada'
         }}
       </h2>
       <p>
@@ -95,7 +97,8 @@
     }
     <div class="org-toolbar">
       <p class="text-sm text-volsung-muted" aria-live="polite">
-        {{ grafo().pessoas }} pessoas · {{ grafo().nos.length }} áreas visíveis
+        {{ grafo().pessoas }} {{ grafo().pessoas === 1 ? 'pessoa' : 'pessoas' }} ·
+        {{ grafo().nos.length }} {{ grafo().nos.length === 1 ? 'área visível' : 'áreas visíveis' }}
       </p>
       <div class="flex flex-wrap gap-2" aria-label="Controles do organograma">
         <button
@@ -268,7 +271,10 @@
                 }
               </ul>
               <footer class="org-node-footer">
-                <span>{{ no.pessoas.length }} pessoas</span>
+                <span
+                  >{{ no.pessoas.length }}
+                  {{ no.pessoas.length === 1 ? 'pessoa' : 'pessoas' }}</span
+                >
                 @if (no.filhos && !grafo().filtrando) {
                   <button
                     type="button"
@@ -281,7 +287,8 @@
                       [class.pi-chevron-up]="!no.recolhido"
                       aria-hidden="true"
                     ></i
-                    >{{ no.recolhido ? 'Expandir' : 'Recolher' }} {{ no.filhos }} áreas
+                    >{{ no.recolhido ? 'Expandir' : 'Recolher' }} {{ no.filhos }}
+                    {{ no.filhos === 1 ? 'área' : 'áreas' }}
                   </button>
                 }
               </footer>

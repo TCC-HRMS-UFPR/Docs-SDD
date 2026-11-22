@@ -66,7 +66,7 @@ describe('RevisaoCompetenciaComponent', () => {
 
     componente.alternarFolha('MAT-00000003');
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Auxilio educacao');
+    expect(fixture.nativeElement.textContent).toContain('Auxílio educação');
   });
 
   it('mostra a recusa do backend ao selecionar um upload que falhou', () => {

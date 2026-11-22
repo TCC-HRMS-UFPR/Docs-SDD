@@ -312,6 +312,7 @@ export class FuncionariosRhComponent {
     this.descartarFoto();
     this.erroFoto.set('');
     this.sucessoFoto.set('');
+    this.sucessoContrato.set('');
     this.confirmandoRemocaoFoto.set(false);
     this.erro.set('');
     this.carregandoDetalhe.set(true);
@@ -741,6 +742,13 @@ export class FuncionariosRhComponent {
 
   rotuloParentesco(parentesco: GrauParentesco): string {
     return this.parentescoOptions.find((opcao) => opcao.value === parentesco)?.label ?? parentesco;
+  }
+
+  rotuloMotivo(motivo: 'ADMISSAO' | MotivoAlteracaoContratual): string {
+    if (motivo === 'ADMISSAO') {
+      return 'Admissão';
+    }
+    return this.motivoOptions.find((opcao) => opcao.value === motivo)?.label ?? motivo;
   }
 
   camposAlterados(

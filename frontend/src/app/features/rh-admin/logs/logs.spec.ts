@@ -67,7 +67,8 @@ describe('LogsComponent', () => {
 
     const texto = fixture.nativeElement.textContent as string;
     expect(texto).toContain('Helena Duarte Martins');
-    expect(texto).toContain('Reabrir competencia');
+    expect(texto).toContain('Competência reaberta');
+    expect(texto).toContain('Competência #3');
     expect(texto).toContain('Faltou o adicional noturno do Bruno.');
     expect(texto).toContain('sistema');
     expect(texto).toContain('Página 1 de 2');

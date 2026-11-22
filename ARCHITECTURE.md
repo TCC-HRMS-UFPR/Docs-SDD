@@ -128,7 +128,7 @@ Se a configuração ou o envio falhar, a admissão não é efetivada e o rollbac
 
 ## Folha de pagamento
 
-O módulo `folha_pagamento` calcula a folha a partir de variáveis configuradas pelo Gestor de RH: entradas do mês, valores do contrato e cálculos com expressões SpEL restritas (lista de nós permitidos e `SimpleEvaluationContext`), organizados num grafo acíclico. Cada envio de eventos de jornada é gravado e calculado em segundo plano, depois do commit, com retomada automática após reinício. A competência passa por ABERTA, CALCULADA, FECHADA e PUBLICADA; reabrir exige justificativa, e as transições usam controle otimista de concorrência. O colaborador vê só as próprias folhas publicadas em `/api/eu/minhas-folhas`, identificado pelo `sub` do token.
+O módulo `folha_pagamento` calcula a folha a partir de variáveis configuradas pelo Gestor de RH: entradas do mês, valores do contrato e cálculos com expressões SpEL restritas (lista de nós permitidos e `SimpleEvaluationContext`), organizados num grafo acíclico. Cada envio de eventos de jornada é gravado e calculado em segundo plano, depois do commit, com retomada automática após reinício. A competência passa por ABERTA, CALCULADA, FECHADA e PUBLICADA; reabrir exige justificativa, e as transições usam controle otimista de concorrência. O colaborador vê só as próprias folhas publicadas em `/api/eu/minhas-folhas/competencias`, identificado pelo `sub` do token.
 
 ## Persistência e histórico
 

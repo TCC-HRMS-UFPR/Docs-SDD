@@ -18,9 +18,9 @@ describe('HoleriteComponent', () => {
     fixture.detectChanges();
 
     const texto = fixture.nativeElement.textContent as string;
-    expect(texto).toContain('Auxilio educacao');
+    expect(texto).toContain('Auxílio educação');
     expect(texto).not.toContain('Insalubridade');
     expect(texto).not.toContain('Outro informativo');
-    expect(texto).toContain('Fgts');
+    expect(texto).toContain('FGTS');
   });
 });

@@ -58,6 +58,15 @@ second_spa_nonce=$(printf '%s\n' "$second_spa_csp" | sed -n "s/.*'nonce-\([A-Za-
 test -n "$spa_nonce" && test -n "$second_spa_nonce" && test "$spa_nonce" != "$second_spa_nonce" \
     || { echo "nonce CSP da SPA nao variou por resposta" >&2; exit 1; }
 
+printf '%s\n' "$spa_headers" | grep -qi 'Cache-Control: no-cache' \
+    || { echo "index.html da SPA sem Cache-Control: no-cache" >&2; exit 1; }
+printf '%s\n' "$(headers_for /gestor-rh/auditoria)" | grep -Eq 'HTTP/[0-9.]+ 200' \
+    || { echo "rota da SPA deixou de cair no index.html" >&2; exit 1; }
+printf '%s\n' "$(headers_for /chunk-INEXISTENTE.js)" | grep -Eq 'HTTP/[0-9.]+ 404' \
+    || { echo "arquivo estatico inexistente nao respondeu 404" >&2; exit 1; }
+printf '%s\n' "$(headers_for /auth/resources/volsung/script.js)" | grep -Eq 'HTTP/[0-9.]+ 204' \
+    || { echo "arquivo .js do Keycloak deixou de ser encaminhado ao Keycloak" >&2; exit 1; }
+
 assert_frameable_keycloak_document() {
     document_path=$1
     document_name=$2
