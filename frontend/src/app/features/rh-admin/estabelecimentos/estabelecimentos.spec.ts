@@ -21,7 +21,7 @@ describe('EstabelecimentosComponent', () => {
                 {
                   id: 1,
                   nomeEstabelecimento: 'Matriz Curitiba',
-                  cnpj: '12345678000190',
+                  cnpj: '12345678000195',
                   empresaId: 1,
                 },
               ]),
@@ -40,6 +40,6 @@ describe('EstabelecimentosComponent', () => {
   it('renderiza o estabelecimento retornado pela API', () => {
     expect(fixture.nativeElement.textContent).toContain('Estabelecimentos');
     expect(fixture.nativeElement.textContent).toContain('Matriz Curitiba');
-    expect(fixture.nativeElement.textContent).toContain('12.345.678/0001-90');
+    expect(fixture.nativeElement.textContent).toContain('12.345.678/0001-95');
   });
 });

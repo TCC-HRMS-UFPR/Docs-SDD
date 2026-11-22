@@ -7,6 +7,9 @@
   [style]="{ width: 'min(34rem, calc(100vw - 2rem))' }"
   (visibleChange)="cancelar.emit()"
 >
+  @if (erro()) {
+    <p-message severity="error" styleClass="mb-4 w-full">{{ erro() }}</p-message>
+  }
   <form class="space-y-5" [formGroup]="form" (ngSubmit)="aoSalvar()" novalidate>
     <div>
       <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="nomeEstabelecimento">
@@ -33,14 +36,13 @@
         [class.p-invalid]="campoInvalido('cnpj')"
         formControlName="cnpj"
         pInputText
-        inputmode="numeric"
-        maxlength="14"
+        maxlength="18"
         autocomplete="off"
-        placeholder="Somente números"
+        placeholder="Letras e números"
         (input)="aoDigitarCnpj($event)"
       />
       @if (campoInvalido('cnpj')) {
-        <small class="mt-1 block text-sm text-red-600">Informe exatamente 14 dígitos.</small>
+        <small class="mt-1 block text-sm text-red-600">Informe um CNPJ válido.</small>
       }
     </div>
 

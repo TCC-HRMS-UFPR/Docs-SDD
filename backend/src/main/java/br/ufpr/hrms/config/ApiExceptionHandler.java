@@ -1,5 +1,6 @@
 package br.ufpr.hrms.config;
 
+import br.ufpr.hrms.exception.CnpjJaCadastradoException;
 import br.ufpr.hrms.exception.FaixaSalarialInvalidaException;
 import br.ufpr.hrms.exception.HierarquiaDepartamentoInvalidaException;
 import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
@@ -85,6 +86,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ContaAcessoJaExisteException.class)
     public ResponseEntity<ProblemDetail> handleContaAcessoJaExiste(ContaAcessoJaExisteException exception) {
         return problem(HttpStatus.CONFLICT, "Conta de acesso já existe", exception.getMessage());
+    }
+
+    @ExceptionHandler(CnpjJaCadastradoException.class)
+    public ResponseEntity<ProblemDetail> handleCnpjJaCadastrado(CnpjJaCadastradoException exception) {
+        return problem(HttpStatus.CONFLICT, "CNPJ já cadastrado", exception.getMessage());
     }
 
     @ExceptionHandler(FaixaSalarialInvalidaException.class)

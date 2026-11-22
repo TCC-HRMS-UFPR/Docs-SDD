@@ -1,3 +1,4 @@
+import { cnpjValidator, normalizarCnpj } from '../../../core/forms/cnpj';
 import { textoObrigatorio, decimalValidator } from '../../../core/forms/input.validators';
 import {
   ChangeDetectionStrategy,
@@ -14,6 +15,7 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
+import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { finalize } from 'rxjs';
 import { Empresa, EmpresaFormValue, formatarCnpj } from './empresa.models';
@@ -28,6 +30,7 @@ import { EmpresaService } from './empresa.service';
     DialogModule,
     InputTextModule,
     MessageModule,
+    SelectModule,
     TableModule,
   ],
   templateUrl: './empresa.html',
@@ -46,10 +49,15 @@ export class EmpresaComponent implements OnInit {
   readonly termoBusca = signal('');
   readonly mensagemSucesso = signal('');
   readonly mensagemErro = signal('');
+  readonly enquadramentos = [
+    { label: 'Simples Nacional', value: 'SIMPLES_NACIONAL' },
+    { label: 'Lucro Presumido', value: 'LUCRO_PRESUMIDO' },
+    { label: 'Lucro Real', value: 'LUCRO_REAL' },
+  ];
 
   readonly form = this.fb.group({
     razaoSocial: this.fb.control('', [textoObrigatorio, Validators.maxLength(180)]),
-    cnpjPrincipal: this.fb.control('', [Validators.required, Validators.pattern(/^\d{14}$/)]),
+    cnpjPrincipal: this.fb.control('', [Validators.required, cnpjValidator()]),
     enquadramentoTributario: this.fb.control('', [textoObrigatorio, Validators.maxLength(80)]),
     aliquotaRat: this.fb.control<number | null>(null, [
       Validators.required,
@@ -66,14 +74,14 @@ export class EmpresaComponent implements OnInit {
 
   readonly empresasFiltradas = computed(() => {
     const termo = this.termoBusca().trim().toLowerCase();
-    const termoNumerico = termo.replace(/\D/g, '');
+    const termoCnpj = normalizarCnpj(termo);
     if (!termo) {
       return this.registros();
     }
     return this.registros().filter(
       (empresa) =>
         empresa.razaoSocial.toLowerCase().includes(termo) ||
-        (termoNumerico && empresa.cnpjPrincipal.includes(termoNumerico)),
+        (termoCnpj.length > 1 && empresa.cnpjPrincipal.includes(termoCnpj)),
     );
   });
 
@@ -119,9 +127,9 @@ export class EmpresaComponent implements OnInit {
 
   aoDigitarCnpj(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const somenteDigitos = input.value.replace(/\D/g, '').slice(0, 14);
-    input.value = somenteDigitos;
-    this.form.controls.cnpjPrincipal.setValue(somenteDigitos);
+    const cnpj = normalizarCnpj(input.value);
+    input.value = cnpj;
+    this.form.controls.cnpjPrincipal.setValue(cnpj);
   }
 
   salvar(): void {
@@ -165,6 +173,10 @@ export class EmpresaComponent implements OnInit {
   campoInvalido(campo: keyof typeof this.form.controls): boolean {
     const control = this.form.controls[campo];
     return control.invalid && (control.touched || control.dirty);
+  }
+
+  rotuloEnquadramento(valor: string): string {
+    return this.enquadramentos.find((opcao) => opcao.value === valor)?.label ?? valor;
   }
 
   cnpjFormatado(cnpj: string): string {

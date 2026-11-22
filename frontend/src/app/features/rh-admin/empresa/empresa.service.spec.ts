@@ -21,7 +21,7 @@ describe('EmpresaService', () => {
     service
       .criar({
         razaoSocial: ' Volsung Tecnologia Ltda. ',
-        cnpjPrincipal: '12.345.678/0001-90',
+        cnpjPrincipal: '12.345.678/0001-95',
         enquadramentoTributario: ' Lucro Presumido ',
         aliquotaRat: 2,
         fatorFap: 1,
@@ -32,7 +32,7 @@ describe('EmpresaService', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.body).toEqual({
       razaoSocial: 'Volsung Tecnologia Ltda.',
-      cnpjPrincipal: '12345678000190',
+      cnpjPrincipal: '12345678000195',
       enquadramentoTributario: 'Lucro Presumido',
       aliquotaRat: 2,
       fatorFap: 1,

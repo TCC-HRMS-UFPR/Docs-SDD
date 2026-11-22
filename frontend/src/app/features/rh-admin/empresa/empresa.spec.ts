@@ -21,7 +21,7 @@ describe('EmpresaComponent', () => {
                 {
                   id: 1,
                   razaoSocial: 'Volsung Tecnologia Ltda.',
-                  cnpjPrincipal: '12345678000190',
+                  cnpjPrincipal: '12345678000195',
                   enquadramentoTributario: 'Lucro Presumido',
                   aliquotaRat: 2,
                   fatorFap: 1,
@@ -41,6 +41,6 @@ describe('EmpresaComponent', () => {
   it('renderiza os dados da empresa retornados pela API', () => {
     expect(fixture.nativeElement.textContent).toContain('Empresa');
     expect(fixture.nativeElement.textContent).toContain('Volsung Tecnologia Ltda.');
-    expect(fixture.nativeElement.textContent).toContain('12.345.678/0001-90');
+    expect(fixture.nativeElement.textContent).toContain('12.345.678/0001-95');
   });
 });
