@@ -30,7 +30,7 @@ Minha equipe.
 
 ### Funcionário de RH e Gestor de RH
 
-Admissão, colaboradores (pesquisar e editar dados pessoais, dependentes, contrato, configuração da folha e holerites), folha de pagamento (competências, eventos de jornada, revisão dos cálculos).
+Admissões (em andamento e nova), colaboradores (pesquisar e editar dados pessoais, dependentes, contrato, configuração da folha e holerites), folha de pagamento (competências, eventos de jornada, revisão dos cálculos).
 
 ### Só Gestor de RH
 

@@ -1,6 +1,6 @@
 # Arquitetura — Volsung HRMS
 
-Este documento descreve a aplicação e a implantação definidas pelo código, Compose e workflows do repositório. O [README](README.md) apresenta o estado funcional e os comandos de desenvolvimento. Configurações externas à stack, como Cloudflare e firewalls da VPS, são dependências operacionais; sua presença na documentação não comprova o estado do ambiente publicado.
+Este documento descreve a aplicação e a implantação definidas pelo código, Compose e workflows do repositório. O [README](README.md) apresenta o estado funcional e os comandos de desenvolvimento. Cloudflare e os firewalls da VPS são configurados fora da stack.
 
 ## Componentes e responsabilidades
 
@@ -90,7 +90,7 @@ A rota Angular `/gestor-rh/permissoes` e a API `/api/colaboradores/{id}/perfis` 
 
 ### Federação e provisionamento
 
-O provedor LDAP usa `WRITABLE` e `syncRegistrations=true`. A conta de bind pode manter a identidade mínima, alterar senha e membros dos grupos pré-criados; as ACLs não permitem leitura de hashes nem alteração da estrutura do diretório. O e-mail pessoal único é usado para login; o `uid` técnico tem formato `colaborador-{id}`. Apagar um usuário pelo Keycloak remove a entrada do LDAP, mas não o `member` dos grupos; o overlay `refint` faz essa limpeza, e o entrypoint do OpenLDAP remove na subida as referências deixadas antes dele (A-25).
+O provedor LDAP usa `WRITABLE` e `syncRegistrations=true`. A conta de bind pode manter a identidade mínima, alterar senha e membros dos grupos pré-criados; as ACLs não permitem leitura de hashes nem alteração da estrutura do diretório. O e-mail pessoal único é usado para login; o `uid` técnico tem formato `colaborador-{id}`. Apagar um usuário pelo Keycloak remove a entrada do LDAP, mas não o `member` dos grupos; o overlay `refint` faz essa limpeza, e o entrypoint do OpenLDAP remove na subida as referências deixadas antes dele.
 
 O backend não acessa LDAP diretamente. Ele usa Keycloak Admin API com o cliente confidencial `hrms-admission-service`, sua service account e o papel `realm-management.manage-users`. A admissão comum concede `FUNCIONARIO`; não há seleção de perfis privilegiados no formulário de admissão. Mudanças de nome/e-mail pessoal na manutenção cadastral são propagadas ao Keycloak, com tentativa de compensação se a transação local falhar.
 
@@ -100,7 +100,7 @@ O realm é reconciliado por `keycloak-config-cli` 6.5.1, a partir de [volsung-re
 
 O tema de login é compilado com Keycloakify/Angular e incorporado à imagem do Keycloak. A Segurança da Conta nativa (`/trocar-senha`) consulta metadados da própria conta em `/api/conta/credenciais`. Cadastro TOTP/passkey e remoção usam AIA oficiais com reautenticação (`maxAge=0`), confirmação tematizada e retorno ao Volsung. Não há redirecionamento ao Account Console nem tokens administrativos no navegador. O Admin Console mantém o tema padrão.
 
-O flow `volsung-browser` oferece senha como padrão, TOTP após a senha para usuários que já o configuraram e WebAuthn passwordless como alternativa voluntária. As ações de registro estão habilitadas, sem impor TOTP/passkey a todos. Os vínculos `account.manage-account` e `account.view-groups` de `account-console` são preservados na configuração declarativa. O aceite de registro/login por passkey requer navegador e dispositivo compatíveis em HTTPS.
+O flow `volsung-browser` pede e-mail e senha na mesma tela (`auth-username-password-form`), com mensagem única para usuário ou senha inválidos, e depois o TOTP para quem já o configurou. A passkey (WebAuthn passwordless) é a alternativa à senha. As ações de registro estão habilitadas, sem impor TOTP/passkey a todos. Os vínculos `account.manage-account` e `account.view-groups` de `account-console` são preservados na configuração declarativa. Passkeys exigem navegador e dispositivo compatíveis, em HTTPS.
 
 Recuperação de senha usa o fluxo oficial do Keycloak, com link de uso único por dez minutos e formulário Keycloakify Volsung. O SMTP TLS do Resend reutiliza a chave/remetente da plataforma, fornecidos ao CLI por ambiente. O Keycloak participa da rede `application` para essa saída externa. A resposta não revela se a conta existe. Comprimento (12), complexidade e restrições de usuário/e-mail são validados pelo Keycloak; histórico das últimas cinco senhas é mantido no armazenamento local do Keycloak ou, para usuários federados, pelo overlay `ppolicy` do OpenLDAP.
 
@@ -124,7 +124,7 @@ Na efetivação, o backend provisiona a identidade no Keycloak, configura senha 
 
 Resend precisa estar explicitamente habilitado, com chave, remetente e URL HTTPS da aplicação. O domínio remetente deve ser verificado no Resend, usando na Cloudflare os registros DNS fornecidos pelo serviço; nomes e valores de registros não são fixados no projeto.
 
-Se a configuração ou o envio falhar, a admissão não é efetivada e o rollback tenta remover a identidade criada. Não há confirmação de recebimento pelo destinatário nem uma transação distribuída entre PostgreSQL, Keycloak e Resend. Falhas de compensação de identidade são registradas, mas ainda não têm reconciliação durável.
+Se a configuração ou o envio falhar, a admissão não é efetivada e o rollback tenta remover a identidade criada. Não há confirmação de recebimento pelo destinatário nem uma transação distribuída entre PostgreSQL, Keycloak e Resend. Falhas de compensação de identidade são registradas no log, sem reconciliação automática.
 
 ## Folha de pagamento
 
@@ -134,7 +134,7 @@ O módulo `folha_pagamento` calcula a folha a partir de variáveis configuradas 
 
 Colaboradores ativos mantêm histórico dos campos pessoais alterados, com valores anteriores/novos, instante e ator; CPF e data de nascimento não são editáveis nesse fluxo. Alterações contratuais preservam a vigência anterior e abrem uma nova. Eventos de auditoria registram ator (a conta, pelo `sub`), ação, entidade, identificador, instante e, quando a operação exige, a justificativa; o Gestor de RH consulta a trilha em `/api/auditoria/eventos` e na tela "Trilha de auditoria".
 
-Não há migrações versionadas nem rotina de backup/restauração definida nos arquivos da stack. Retenção dos dados de RH, estratégia de migração e restauração precisam ser definidas antes de operar dados reais.
+O banco do HRMS é recriado com o seed de demonstração a cada subida; por isso não há migrações versionadas nem rotina de backup e restauração.
 
 ## CI/CD e implantação
 
@@ -166,7 +166,7 @@ O disparo manual aceita uma tag `sha-` com 40 caracteres hexadecimais para reapl
 | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `PUBLIC_APP_ORIGIN`                                                                                       | Origem HTTPS da aplicação, redirects/web origins do realm e CORS.                                                                                             |
 | `KEYCLOAK_PUBLIC_URL`                                                                                     | URL HTTPS pública com `/auth`; usada pelo navegador e como base do emissor JWT.                                                                               |
-| `KEYCLOAK_ADMIN_PUBLIC_ORIGIN`, `KEYCLOAK_ADMIN_PUBLIC_URL`                                               | Origem administrativa para CSP e URL administrativa com `/auth` para Keycloak. Ver pendência do Compose local.                                                |
+| `KEYCLOAK_ADMIN_PUBLIC_ORIGIN`, `KEYCLOAK_ADMIN_PUBLIC_URL`                                               | Origem administrativa para CSP e URL administrativa com `/auth` para Keycloak.                                                |
 | `LDAP_TOOLS_NETWORK`, `LDAP_ADMIN_UPSTREAM`                                                               | Rede externa existente e URL interna do phpLDAPadmin alcançável pelo Nginx.                                                                                   |
 | `POSTGRES_IMAGE`, `KEYCLOAK_POSTGRES_IMAGE`                                                               | Imagens de banco; opcionais com default no Compose local e obrigatórias no de produção.                                                                       |
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`                                                       | Base, usuário e senha do HRMS; senha obrigatória.                                                                                                             |

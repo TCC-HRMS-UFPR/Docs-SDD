@@ -12,7 +12,7 @@ Levantamento de 21/11/2026, feito a partir das dependências diretas: `package.j
 | BSD de 2 cláusulas | Compatível | FSF, lista de licenças |
 | Apache 2.0 | Compatível com a GPLv3 (não com a GPLv2) | [Apache Software Foundation](https://www.apache.org/licenses/GPL-compatibility.html) |
 | LGPL 2.1 | Compatível; pode ser combinada a uma obra GPLv3 | [FSF, perguntas frequentes](https://www.gnu.org/licenses/gpl-faq.en.html) |
-| 0BSD | Permissiva, sem condições de redistribuição | Não conferida na lista da FSF nesta revisão |
+| 0BSD | Compatível; permissiva, sem condições de redistribuição | [Open Source Initiative](https://opensource.org/license/0bsd) |
 
 A obra combinada sai sob a GPLv3, mantendo os avisos de licença de cada dependência.
 
@@ -56,4 +56,14 @@ Keycloakify 11.15.3 e `@keycloakify/angular` 21.1.5 (MIT), Angular 21.2 (MIT), R
 
 ## Imagens de terceiros
 
-PostgreSQL, Keycloak, OpenLDAP, Nginx e `keycloak-config-cli` rodam como programas separados, lado a lado com o Volsung (agregação), e não são combinados ao código do projeto. As licenças dessas imagens não foram conferidas nesta revisão.
+Os programas abaixo rodam em containers separados, lado a lado com o Volsung (agregação), e não são combinados ao código do projeto.
+
+| Imagem | Uso | Licença |
+| --- | --- | --- |
+| PostgreSQL 17.8 | Banco do HRMS e do Keycloak | PostgreSQL License |
+| Keycloak 26.8.1 | Identidade e login | Apache 2.0 |
+| `keycloak-config-cli` 6.5.1 | Importação do realm | Apache 2.0 |
+| OpenLDAP (`slapd` do Ubuntu 26.04) | Diretório de usuários | OpenLDAP Public License 2.8 |
+| Nginx 1.31.3 | Proxy e frontend | BSD-2-Clause |
+| Eclipse Temurin 21 | Execução da API | GPLv2 com Classpath Exception |
+| Node.js 24 | Somente no build do frontend e do tema | MIT |

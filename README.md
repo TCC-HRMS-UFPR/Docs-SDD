@@ -12,13 +12,13 @@ Os badges mostram o resultado dos workflows na `main`. O CI inclui testes, build
 | Área                     | Estado no repositório                                                                                                                                                  |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Identidade               | Login OIDC com Keycloak/OpenLDAP, perfis de acesso, recuperação por e-mail Resend, Segurança da Conta nativa e gestão limitada de perfis; TOTP e WebAuthn.             |
-| Admissão                 | Dados pessoais, dependentes, documentos opcionais, contrato, revisão e efetivação; identidade criada pelo Keycloak e vinculada ao colaborador, primeiro acesso enviado pelo Resend. |
+| Admissão                 | Lista de admissões em andamento; dados pessoais, dependentes, documentos opcionais, contrato, revisão e efetivação; identidade criada pelo Keycloak e vinculada ao colaborador, primeiro acesso enviado pelo Resend. |
 | Colaboradores ativos     | Pesquisa e manutenção por RH, dependentes, histórico cadastral, vigências contratuais, configuração da folha do contrato e holerites. Organograma e "Minha equipe" para os gestores. |
-| Estrutura organizacional | APIs e telas de empresa, estabelecimentos, departamentos, cargos e jornadas.                                                                                           |
+| Estrutura organizacional | APIs e telas de empresa, estabelecimentos, departamentos, cargos e jornadas; CNPJ numérico ou alfanumérico.                                                            |
 | Motor e auditoria        | Tela única do motor de cálculo (variáveis, fórmulas, editor de tabela); trilha de auditoria consultada pelo Gestor de RH.                                               |
 | Folha de pagamento       | Competências, importação de eventos de jornada em CSV, cálculo assíncrono, revisão, fechamento, publicação e reabertura com justificativa; holerite do colaborador com impressão em PDF pelo navegador. |
 
-R2 e Resend estão implementados, mas desativados por padrão. A efetivação da admissão exige Resend configurado; documentos exigem R2 para upload e download. Os [requisitos](doc/modelagem/requisitos.md) e as [histórias de usuário](doc/modelagem/HUs/) foram revistos em novembro de 2026.
+R2 e Resend estão implementados, mas desativados por padrão. A efetivação da admissão exige Resend configurado; documentos exigem R2 para upload e download. Os requisitos estão em [doc/modelagem/requisitos.md](doc/modelagem/requisitos.md) e as histórias de usuário em [doc/modelagem/HUs/](doc/modelagem/HUs/).
 
 ## Tecnologias
 
@@ -55,8 +55,7 @@ Requer Docker Engine com o plugin Compose. O frontend é compilado e servido pel
 
 2. Preencha as credenciais e os parâmetros de identidade/rede conforme a [referência de configuração](ARCHITECTURE.md#configuração). As origens HTTPS precisam corresponder aos hostnames usados pelo navegador e autorizados no realm.
 3. Disponibilize a rede externa indicada em `LDAP_TOOLS_NETWORK` e configure `LDAP_ADMIN_UPSTREAM` para alcançar o phpLDAPadmin internamente. A stack dessa ferramenta é mantida fora deste repositório.
-4. Confira as [pendências do Compose local](ARCHITECTURE.md#limitações-e-divergências), incluindo a variável ausente no ambiente do Nginx. A validação sintática abaixo não detecta esse problema de inicialização.
-5. Com os pré-requisitos atendidos, valide e inicie a stack:
+4. Com os pré-requisitos atendidos, valide e inicie a stack:
 
    ```sh
    docker compose --env-file .env config --quiet

@@ -4,7 +4,7 @@
 
 Cálculo da folha de um aprendiz remunerado pelo salário-mínimo-hora, com as regras da configuração de demonstração do motor (`backend/src/main/resources/db/demo/02-folha-pagamento.sql`): salário pelas horas trabalhadas, repouso semanal remunerado (DSR), INSS, IRRF e FGTS de 2%.
 
-Revisado em 21/11/2026 (D-35): a versão anterior descontava a perda do DSR por falta, que a configuração de demonstração não aplica. Os valores abaixo são conferidos pelo teste `SimulacoesFolhaDemonstracaoTest.aprendizPorHoraComFaltaEFgtsDeDoisPorCento`.
+Os valores abaixo são conferidos pelo teste `SimulacoesFolhaDemonstracaoTest.aprendizPorHoraComFaltaEFgtsDeDoisPorCento`.
 
 ## 2. Caso de Validação 03 - Aprendiz com Falta e Atraso
 

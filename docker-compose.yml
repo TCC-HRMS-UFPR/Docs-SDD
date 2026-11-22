@@ -202,6 +202,7 @@ services:
     environment:
       PUBLIC_APP_ORIGIN: ${PUBLIC_APP_ORIGIN:?PUBLIC_APP_ORIGIN precisa estar definido}
       KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_PUBLIC_URL:?KEYCLOAK_PUBLIC_URL precisa estar definido}
+      KEYCLOAK_ADMIN_PUBLIC_ORIGIN: ${KEYCLOAK_ADMIN_PUBLIC_ORIGIN:?KEYCLOAK_ADMIN_PUBLIC_ORIGIN precisa estar definido}
       KEYCLOAK_REALM: volsung
       KEYCLOAK_CLIENT_ID: angular-frontend
       LDAP_ADMIN_UPSTREAM: ${LDAP_ADMIN_UPSTREAM:?LDAP_ADMIN_UPSTREAM precisa estar definido}

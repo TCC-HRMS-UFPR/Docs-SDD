@@ -47,12 +47,12 @@ A folha não tem regras trabalhistas no código. Tudo o que entra no cálculo é
 
 | Proposta inicial | Como ficou | Motivo |
 | --- | --- | --- |
-| `Rubrica` com código eSocial, tipo de valor e incidências | `Variavel` com `tipoRubrica`; as incidências estão nas fórmulas das bases | Um só conceito para todo o cálculo (D-07, D-25). |
+| `Rubrica` com código eSocial, tipo de valor e incidências | `Variavel` com `tipoRubrica`; as incidências estão nas fórmulas das bases | Um só conceito para todo o cálculo. |
 | `ContratoRubrica` | `EntradaContratual` e `AssociacaoCalculoContratual` | Separar valores do contrato de cálculos habilitados. |
 | `EventoJornada` com colunas fixas | `EntradaColaborador` e `Entrada`, por nome de variável | As entradas são configuráveis. |
 | `ItemFolha`, `MemoriaCalculo` | `ValorCalculado` (rubricas e valores intermediários) | O mesmo registro serve ao holerite e à memória de cálculo. |
-| `Holerite` | Visão da `FolhaPagamento` no frontend, com impressão em PDF pelo navegador | Não há documento gerado no servidor (D-11). |
-| `TabelaINSS`, `TabelaIRRF`, `ParametroFGTS` | Expressões e valores do contrato (`ALIQUOTA_FGTS`), editados na tela do motor | Tabelas ficam no editor do frontend (D-26). |
+| `Holerite` | Visão da `FolhaPagamento` no frontend, com impressão em PDF pelo navegador | Não há documento gerado no servidor. |
+| `TabelaINSS`, `TabelaIRRF`, `ParametroFGTS` | Expressões e valores do contrato (`ALIQUOTA_FGTS`), editados na tela do motor | Tabelas ficam no editor do frontend. |
 | `HistoricoProcessamentoFolha` | Histórico de `Upload` e `EventoAuditoria` | Cada envio já é um registro imutável. |
 
 ## Integrações com outros módulos
