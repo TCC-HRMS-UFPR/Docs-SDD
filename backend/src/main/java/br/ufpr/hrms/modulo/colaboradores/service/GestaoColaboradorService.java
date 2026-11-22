@@ -5,6 +5,7 @@ import br.ufpr.hrms.modulo.admissao.exception.EmailPessoalJaCadastradoException;
 import br.ufpr.hrms.modulo.admissao.identidade.IdentityProvisioningService;
 import br.ufpr.hrms.modulo.admissao.validation.DocumentoNormalizador;
 import br.ufpr.hrms.modulo.auditoria.service.AuditoriaService;
+import br.ufpr.hrms.modulo.auditoria.service.NomeAtorService;
 import br.ufpr.hrms.modulo.colaboradores.DTO.AtualizarContratoColaboradorRequest;
 import br.ufpr.hrms.modulo.colaboradores.DTO.AtualizarDadosPessoaisColaboradorRequest;
 import br.ufpr.hrms.modulo.colaboradores.DTO.ColaboradorAtivoDetalheResponse;
@@ -45,6 +46,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -70,6 +72,7 @@ public class GestaoColaboradorService {
     private final DependenteRepository dependenteRepository;
     private final IdentityProvisioningService identityProvisioningService;
     private final AuditoriaService auditoriaService;
+    private final NomeAtorService nomeAtorService;
     private final Clock clock;
 
     public GestaoColaboradorService(
@@ -82,7 +85,8 @@ public class GestaoColaboradorService {
             HistoricoCadastralColaboradorRepository historicoCadastralRepository,
             DependenteRepository dependenteRepository,
             IdentityProvisioningService identityProvisioningService,
-            AuditoriaService auditoriaService
+            AuditoriaService auditoriaService,
+            NomeAtorService nomeAtorService
     ) {
         this.colaboradorRepository = colaboradorRepository;
         this.contratoTrabalhoRepository = contratoTrabalhoRepository;
@@ -94,6 +98,7 @@ public class GestaoColaboradorService {
         this.dependenteRepository = dependenteRepository;
         this.identityProvisioningService = identityProvisioningService;
         this.auditoriaService = auditoriaService;
+        this.nomeAtorService = nomeAtorService;
         this.clock = Clock.systemUTC();
     }
 
@@ -229,11 +234,16 @@ public class GestaoColaboradorService {
     @Transactional(readOnly = true)
     public List<HistoricoCadastralColaboradorResponse> historicoCadastral(Long colaboradorId) {
         buscarColaboradorAtivo(colaboradorId, false);
-        return historicoCadastralRepository.findAllByColaboradorIdOrderByAlteradoEmDesc(colaboradorId).stream()
+        List<HistoricoCadastralColaborador> historicos =
+                historicoCadastralRepository.findAllByColaboradorIdOrderByAlteradoEmDesc(colaboradorId);
+        Map<String, String> nomes = nomeAtorService.nomes(historicos.stream()
+                .map(HistoricoCadastralColaborador::getAlteradoPor)
+                .collect(Collectors.toSet()));
+        return historicos.stream()
                 .map(historico -> new HistoricoCadastralColaboradorResponse(
                         historico.getId(),
                         historico.getAlteradoEm(),
-                        historico.getAlteradoPor(),
+                        nomes.getOrDefault(historico.getAlteradoPor(), historico.getAlteradoPor()),
                         historico.getDadosAnteriores(),
                         historico.getDadosNovos()
                 ))

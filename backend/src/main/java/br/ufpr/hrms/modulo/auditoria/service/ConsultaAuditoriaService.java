@@ -4,8 +4,6 @@ import br.ufpr.hrms.modulo.auditoria.DTO.EventoAuditoriaResponse;
 import br.ufpr.hrms.modulo.auditoria.DTO.PaginaEventosAuditoriaResponse;
 import br.ufpr.hrms.modulo.auditoria.model.EventoAuditoria;
 import br.ufpr.hrms.modulo.auditoria.repository.EventoAuditoriaRepository;
-import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
-import br.ufpr.hrms.modulo.colaboradores.repository.ColaboradorRepository;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -21,14 +19,14 @@ public class ConsultaAuditoriaService {
     static final int TAMANHO_MAXIMO = 100;
 
     private final EventoAuditoriaRepository eventoAuditoriaRepository;
-    private final ColaboradorRepository colaboradorRepository;
+    private final NomeAtorService nomeAtorService;
 
     public ConsultaAuditoriaService(
             EventoAuditoriaRepository eventoAuditoriaRepository,
-            ColaboradorRepository colaboradorRepository
+            NomeAtorService nomeAtorService
     ) {
         this.eventoAuditoriaRepository = eventoAuditoriaRepository;
-        this.colaboradorRepository = colaboradorRepository;
+        this.nomeAtorService = nomeAtorService;
     }
 
     @Transactional(readOnly = true)
@@ -38,10 +36,9 @@ public class ConsultaAuditoriaService {
         Page<EventoAuditoria> eventos = eventoAuditoriaRepository
                 .findAllByOrderByOcorridoEmDescIdDesc(PageRequest.of(paginaValida, tamanhoValido));
 
-        // O ator é o "sub" da conta; para colaboradores vinculados, mostra o nome.
+        // O ator é o "sub" da conta; quando a conta é de um colaborador, mostra o nome.
         Set<String> atores = eventos.stream().map(EventoAuditoria::getAtorId).collect(Collectors.toSet());
-        Map<String, String> nomes = colaboradorRepository.findAllByIdentidadeIdIn(atores).stream()
-                .collect(Collectors.toMap(Colaborador::getIdentidadeId, Colaborador::getNomeCompleto));
+        Map<String, String> nomes = nomeAtorService.nomes(atores);
 
         return new PaginaEventosAuditoriaResponse(
                 eventos.stream().map(evento -> new EventoAuditoriaResponse(

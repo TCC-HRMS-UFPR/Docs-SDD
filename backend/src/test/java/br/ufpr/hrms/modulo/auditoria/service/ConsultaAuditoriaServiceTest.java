@@ -11,12 +11,14 @@ import br.ufpr.hrms.modulo.colaboradores.model.Colaborador;
 import br.ufpr.hrms.modulo.colaboradores.model.EstadoCivil;
 import br.ufpr.hrms.modulo.colaboradores.model.Sexo;
 import br.ufpr.hrms.modulo.colaboradores.repository.ColaboradorRepository;
+import br.ufpr.hrms.modulo.identidade.IdentidadeGateway;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
@@ -31,8 +33,16 @@ class ConsultaAuditoriaServiceTest {
     @Mock
     private ColaboradorRepository colaboradorRepository;
 
-    @InjectMocks
+    @Mock
+    private IdentidadeGateway identidadeGateway;
+
     private ConsultaAuditoriaService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new ConsultaAuditoriaService(eventoAuditoriaRepository,
+                new NomeAtorService(colaboradorRepository, identidadeGateway));
+    }
 
     @Test
     void namesTheActorWhenTheAccountBelongsToAColaboradorAndCapsThePageSize() {
@@ -54,5 +64,21 @@ class ConsultaAuditoriaServiceTest {
         assertThat(resposta.itens().get(0).nomeAtor()).isEqualTo("Helena Duarte Martins");
         assertThat(resposta.itens().get(0).detalhe()).isEqualTo("Faltou o adicional noturno do Bruno.");
         assertThat(resposta.itens().get(1).nomeAtor()).isNull();
+    }
+
+    @Test
+    void namesAnAccountWithoutLinkThroughItsTechnicalUsername() {
+        String sub = "190984e0-a229-4c44-b5b9-b0f6860ee448";
+        PageRequest pagina = PageRequest.of(0, 20);
+        when(eventoAuditoriaRepository.findAllByOrderByOcorridoEmDescIdDesc(pagina)).thenReturn(new PageImpl<>(List.of(
+                new EventoAuditoria(Instant.parse("2026-11-22T14:05:00Z"), sub, "ADMISSAO_CANCELADA",
+                        "COLABORADOR", 13L)), pagina, 1));
+        when(colaboradorRepository.findAllByIdentidadeIdIn(anyCollection())).thenReturn(List.of());
+        when(identidadeGateway.usuarioPorId(sub)).thenReturn(new IdentidadeGateway.Usuario(sub, "colaborador-2", true));
+        Colaborador rafael = new Colaborador("Rafael Moreira Santos", "39053344705", LocalDate.of(1992, 3, 9),
+                Sexo.MASCULINO, EstadoCivil.SOLTEIRO, "01001000", "Praça da Sé", "1", null, "Sé", "São Paulo", "SP");
+        when(colaboradorRepository.findById(2L)).thenReturn(Optional.of(rafael));
+
+        assertThat(service.listar(0, 20).itens().get(0).nomeAtor()).isEqualTo("Rafael Moreira Santos");
     }
 }
