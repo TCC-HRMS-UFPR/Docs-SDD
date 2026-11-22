@@ -15,6 +15,8 @@ import org.springframework.data.repository.query.Param;
 public interface ColaboradorRepository extends JpaRepository<Colaborador, Long> {
     Optional<Colaborador> findByCpf(String cpf);
 
+    List<Colaborador> findAllByStatusOrderByNomeCompletoAsc(StatusColaborador status);
+
     boolean existsByCpfAndStatusNot(String cpf, StatusColaborador status);
 
     boolean existsByEmailPessoalAndIdNot(String emailPessoal, Long id);

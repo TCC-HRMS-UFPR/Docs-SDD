@@ -13,6 +13,14 @@ export const routes: Routes = [
   { path: 'acesso-negado', component: AcessoNegadoComponent, canActivate: [authGuard] },
 
   {
+    path: 'rh/admissoes',
+    loadComponent: () =>
+      import('./features/admissoes-em-andamento/admissoes-em-andamento').then(
+        (module) => module.AdmissoesEmAndamentoComponent,
+      ),
+    canActivate: [authGuard, rhAccessGuard],
+  },
+  {
     path: 'rh/admissoes/nova',
     loadComponent: () =>
       import('./features/admissao-dados-pessoais/admissao-dados-pessoais').then(

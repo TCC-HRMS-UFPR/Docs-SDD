@@ -13,7 +13,7 @@
     <p-message severity="success" styleClass="mb-6 w-full">{{ mensagemSucesso() }}</p-message>
   }
 
-  @if (mensagemErro()) {
+  @if (mensagemErro() && !dialogoVisivel()) {
     <p-message severity="error" styleClass="mb-6 w-full">{{ mensagemErro() }}</p-message>
   }
 
@@ -51,7 +51,7 @@
           <tr>
             <td class="font-semibold text-volsung-ink">{{ empresa.razaoSocial }}</td>
             <td>{{ cnpjFormatado(empresa.cnpjPrincipal) }}</td>
-            <td>{{ empresa.enquadramentoTributario }}</td>
+            <td>{{ rotuloEnquadramento(empresa.enquadramentoTributario) }}</td>
             <td>{{ empresa.aliquotaRat }}</td>
             <td>{{ empresa.fatorFap }}</td>
             <td class="text-right">
@@ -86,6 +86,9 @@
     [style]="{ width: 'min(42rem, calc(100vw - 2rem))' }"
     (visibleChange)="fecharDialogo()"
   >
+    @if (mensagemErro()) {
+      <p-message severity="error" styleClass="mb-4 w-full">{{ mensagemErro() }}</p-message>
+    }
     <form class="space-y-5" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
       <div>
         <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="empresa-razao-social"
@@ -114,14 +117,13 @@
           [class.p-invalid]="campoInvalido('cnpjPrincipal')"
           formControlName="cnpjPrincipal"
           pInputText
-          inputmode="numeric"
-          maxlength="14"
+          maxlength="18"
           autocomplete="off"
-          placeholder="Somente números"
+          placeholder="Letras e números"
           (input)="aoDigitarCnpj($event)"
         />
         @if (campoInvalido('cnpjPrincipal')) {
-          <small class="mt-1 block text-sm text-red-600">Informe exatamente 14 dígitos.</small>
+          <small class="mt-1 block text-sm text-red-600">Informe um CNPJ válido.</small>
         }
       </div>
 
@@ -129,16 +131,21 @@
         <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="empresa-enquadramento"
           >Enquadramento tributário</label
         >
-        <input
-          id="empresa-enquadramento"
-          class="w-full"
+        <p-select
+          inputId="empresa-enquadramento"
+          styleClass="w-full"
           [class.p-invalid]="campoInvalido('enquadramentoTributario')"
           formControlName="enquadramentoTributario"
-          pInputText
-          autocomplete="off"
+          [options]="enquadramentos"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="Selecione"
+          appendTo="body"
         />
         @if (campoInvalido('enquadramentoTributario')) {
-          <small class="mt-1 block text-sm text-red-600">Informe o enquadramento tributário.</small>
+          <small class="mt-1 block text-sm text-red-600"
+            >Selecione o enquadramento tributário.</small
+          >
         }
       </div>
 

@@ -1,10 +1,10 @@
 package br.ufpr.hrms.modulo.colaboradores.DTO;
 
+import br.ufpr.hrms.modulo.colaboradores.validation.CnpjValido;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import jakarta.validation.constraints.Digits;
@@ -17,7 +17,7 @@ public record EmpresaDTO(
         String razaoSocial,
 
         @NotBlank(message = "O CNPJ principal é obrigatório")
-        @Pattern(regexp = "\\d{14}", message = "O CNPJ principal deve conter exatamente 14 dígitos numéricos")
+        @CnpjValido(message = "CNPJ principal inválido")
         String cnpjPrincipal,
 
         @NotBlank(message = "O enquadramento tributário é obrigatório")

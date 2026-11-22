@@ -13,7 +13,7 @@
     <p-message severity="success" styleClass="mb-6 w-full">{{ mensagemSucesso() }}</p-message>
   }
 
-  @if (mensagemErro()) {
+  @if (mensagemErro() && !formAberto()) {
     <p-message severity="error" styleClass="mb-6 w-full">{{ mensagemErro() }}</p-message>
   }
 
@@ -41,6 +41,7 @@
   <app-estabelecimento-form
     [visivel]="formAberto()"
     [salvando]="salvando()"
+    [erro]="mensagemErro()"
     [estabelecimento]="estabelecimentoEditando()"
     [empresas]="empresas()"
     (salvar)="aoSalvar($event)"

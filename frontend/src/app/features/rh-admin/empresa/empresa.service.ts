@@ -1,3 +1,4 @@
+import { normalizarCnpj } from '../../../core/forms/cnpj';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -23,7 +24,7 @@ export class EmpresaService {
     return {
       ...value,
       razaoSocial: value.razaoSocial.trim(),
-      cnpjPrincipal: value.cnpjPrincipal.replace(/\D/g, ''),
+      cnpjPrincipal: normalizarCnpj(value.cnpjPrincipal),
       enquadramentoTributario: value.enquadramentoTributario.trim(),
     };
   }

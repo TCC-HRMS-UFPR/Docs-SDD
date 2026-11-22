@@ -25,7 +25,7 @@ describe('EstabelecimentoService', () => {
     const request = http.expectOne('/api/estabelecimentos');
     expect(request.request.method).toBe('GET');
     request.flush([
-      { id: 1, nomeEstabelecimento: 'Matriz Curitiba', cnpj: '12345678000190', empresaId: 1 },
+      { id: 1, nomeEstabelecimento: 'Matriz Curitiba', cnpj: '12345678000195', empresaId: 1 },
     ]);
 
     expect(registros).toHaveLength(1);

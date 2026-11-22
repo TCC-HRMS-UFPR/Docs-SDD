@@ -48,15 +48,15 @@ export class AssistenteChatComponent {
   restaurarFoco(): void {
     this.gatilho()?.nativeElement.focus();
   }
-  origem(): string {
-    return this.service.contexto.atual().contratoId
-      ? 'motor de cálculo e valores do contrato aberto'
-      : 'motor de cálculo, sem contrato selecionado';
+  enviarComEnter(evento: KeyboardEvent): void {
+    if (evento.shiftKey) return;
+    evento.preventDefault();
+    this.enviar();
   }
   async copiar(expressao: string): Promise<void> {
     try {
       await navigator.clipboard.writeText(expressao);
-      this.avisoCopia.set('Expressão copiada. Nenhum cadastro foi alterado.');
+      this.avisoCopia.set('Expressão copiada.');
     } catch {
       this.avisoCopia.set('Não foi possível copiar. Selecione a expressão e copie manualmente.');
     }

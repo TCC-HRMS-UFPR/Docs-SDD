@@ -9,9 +9,7 @@
             ADMISSÃO DE COLABORADOR
           </p>
           <h1 class="text-3xl font-bold tracking-tight text-volsung-ink">Documentos</h1>
-          <p class="mt-2 text-volsung-muted">
-            Anexe somente os documentos que o RH decidir solicitar para esta admissão.
-          </p>
+          <p class="mt-2 text-volsung-muted">Anexe os documentos do colaborador.</p>
         </div>
         <span
           class="w-fit rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-volsung-primary"
@@ -50,13 +48,11 @@
       } @else {
         @if (podeEnviar()) {
           <p-message severity="info" styleClass="mb-6 w-full">
-            Todos os tipos abaixo são opcionais. Você pode avançar sem anexar documentos; a
-            definição é responsabilidade do RH.
+            Os documentos são opcionais.
           </p-message>
         } @else {
           <p-message severity="info" styleClass="mb-6 w-full">
-            Esta admissão já foi encerrada. Os documentos permanecem disponíveis somente para
-            consulta e download.
+            Admissão encerrada: os documentos ficam disponíveis só para consulta.
           </p-message>
         }
 
@@ -69,9 +65,7 @@
             class="mb-6 rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
           >
             <h2 class="text-lg font-bold text-volsung-ink">Novo anexo</h2>
-            <p class="mt-1 text-sm text-volsung-muted">
-              PDF, JPEG ou PNG, até 10 MiB. O arquivo ficará em armazenamento privado.
-            </p>
+            <p class="mt-1 text-sm text-volsung-muted">PDF, JPEG ou PNG, até 10 MB.</p>
             <div class="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
               <div>
                 <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="tipoDocumento"
@@ -96,6 +90,7 @@
                   >Arquivo</label
                 >
                 <input
+                  #campoArquivo
                   id="arquivoDocumento"
                   type="file"
                   accept="application/pdf,image/jpeg,image/png"

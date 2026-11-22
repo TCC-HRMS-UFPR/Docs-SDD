@@ -1,3 +1,4 @@
+import { normalizarCnpj } from '../../../core/forms/cnpj';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -51,14 +52,14 @@ export class EstabelecimentosComponent implements OnInit {
 
   readonly linhas = computed<EstabelecimentoLinha[]>(() => {
     const termo = this.termoBusca().trim().toLowerCase();
-    const termoNumerico = termo.replace(/\D/g, '');
+    const termoCnpj = normalizarCnpj(termo);
 
     return this.registros()
       .filter(
         (registro) =>
           !termo ||
           registro.nomeEstabelecimento.toLowerCase().includes(termo) ||
-          (termoNumerico && registro.cnpj.includes(termoNumerico)),
+          (termoCnpj.length > 1 && registro.cnpj.includes(termoCnpj)),
       )
       .map((registro) => ({
         ...registro,
@@ -137,6 +138,10 @@ export class EstabelecimentosComponent implements OnInit {
   }
 
   private mensagemDoErro(error: unknown): string {
+    const detail = (error as { error?: { detail?: unknown } } | null)?.error?.detail;
+    if (typeof detail === 'string' && detail.trim()) {
+      return detail;
+    }
     return error instanceof Error ? error.message : 'Não foi possível concluir a operação.';
   }
 }

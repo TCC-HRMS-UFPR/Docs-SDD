@@ -1,3 +1,4 @@
+import { cnpjValidator, normalizarCnpj } from '../../../../../core/forms/cnpj';
 import { textoObrigatorio } from '../../../../../core/forms/input.validators';
 import {
   ChangeDetectionStrategy,
@@ -12,6 +13,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
+import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
 import {
   EmpresaOpcao,
@@ -22,13 +24,21 @@ import {
 @Component({
   selector: 'app-estabelecimento-form',
   standalone: true,
-  imports: [ReactiveFormsModule, ButtonModule, DialogModule, InputTextModule, SelectModule],
+  imports: [
+    ReactiveFormsModule,
+    ButtonModule,
+    DialogModule,
+    InputTextModule,
+    MessageModule,
+    SelectModule,
+  ],
   templateUrl: './estabelecimento-form.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class EstabelecimentoFormComponent {
   readonly visivel = input(false);
   readonly salvando = input(false);
+  readonly erro = input('');
   readonly estabelecimento = input<Estabelecimento | null>(null);
   readonly empresas = input.required<EmpresaOpcao[]>();
 
@@ -39,7 +49,7 @@ export class EstabelecimentoFormComponent {
 
   readonly form = this.fb.group({
     nomeEstabelecimento: this.fb.control('', [textoObrigatorio, Validators.maxLength(150)]),
-    cnpj: this.fb.control('', [Validators.required, Validators.pattern(/^\d{14}$/)]),
+    cnpj: this.fb.control('', [Validators.required, cnpjValidator()]),
     empresaId: this.fb.control<number | null>(null, Validators.required),
   });
 
@@ -69,9 +79,9 @@ export class EstabelecimentoFormComponent {
 
   aoDigitarCnpj(event: Event): void {
     const input = event.target as HTMLInputElement;
-    const somenteDigitos = input.value.replace(/\D/g, '').slice(0, 14);
-    input.value = somenteDigitos;
-    this.form.controls.cnpj.setValue(somenteDigitos);
+    const cnpj = normalizarCnpj(input.value);
+    input.value = cnpj;
+    this.form.controls.cnpj.setValue(cnpj);
   }
 
   aoSalvar(): void {

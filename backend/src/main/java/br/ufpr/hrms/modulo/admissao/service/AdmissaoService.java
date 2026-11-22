@@ -4,6 +4,7 @@ import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoCanceladaResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoCriadaResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoDetalheResponse;
+import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoEmAndamentoResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AdmissaoEfetivadaResponse;
 import br.ufpr.hrms.modulo.admissao.DTO.AtualizarContratoAdmissaoRequest;
 import br.ufpr.hrms.modulo.admissao.DTO.AtualizarDadosPessoaisAdmissaoRequest;
@@ -119,6 +120,14 @@ public class AdmissaoService {
         String cpfNormalizado = DocumentoNormalizador.apenasDigitos(cpf);
         boolean emUso = colaboradorRepository.existsByCpfAndStatusNot(cpfNormalizado, StatusColaborador.CANCELADA);
         return new DisponibilidadeCpfResponse(!emUso);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdmissaoEmAndamentoResponse> listarEmAndamento() {
+        return colaboradorRepository.findAllByStatusOrderByNomeCompletoAsc(StatusColaborador.ADMISSAO_EM_ANDAMENTO)
+                .stream()
+                .map(colaborador -> new AdmissaoEmAndamentoResponse(colaborador.getId(), colaborador.getNomeCompleto()))
+                .toList();
     }
 
     @Transactional(readOnly = true)

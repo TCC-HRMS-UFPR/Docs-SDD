@@ -43,14 +43,14 @@ describe('EstabelecimentoFormComponent', () => {
     const select = fixture.debugElement.query(By.directive(Select)).componentInstance as Select;
 
     component.form.controls.nomeEstabelecimento.setValue('Matriz Curitiba');
-    component.form.controls.cnpj.setValue('12345678000190');
+    component.form.controls.cnpj.setValue('12345678000195');
 
     select.updateModel(1, new Event('click'));
     fixture.detectChanges();
 
     expect(component.form.getRawValue()).toEqual({
       nomeEstabelecimento: 'Matriz Curitiba',
-      cnpj: '12345678000190',
+      cnpj: '12345678000195',
       empresaId: 1,
     });
   });

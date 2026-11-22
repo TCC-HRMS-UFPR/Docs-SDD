@@ -4,7 +4,7 @@
 
 Cálculo da folha de um empregado mensalista com as regras da configuração de demonstração do motor (`backend/src/main/resources/db/demo/02-folha-pagamento.sql`): salário mensal, horas extras, repouso semanal remunerado (DSR) sobre as horas extras, desconto de falta, INSS, IRRF com a redução de 2026 e FGTS.
 
-Revisado em 21/11/2026 (D-35): a versão anterior descontava a perda do DSR por falta e calculava o IRRF sem a redução da Lei 15.270/2025. Os valores abaixo são conferidos pelo teste `SimulacoesFolhaDemonstracaoTest.mensalistaComHorasExtrasEFalta`, que lê as fórmulas do seed da demonstração.
+Os valores abaixo são conferidos pelo teste `SimulacoesFolhaDemonstracaoTest.mensalistaComHorasExtrasEFalta`, que lê as fórmulas do seed da demonstração.
 
 ## 2. Caso de Validação 01 - Empregado Mensalista com Horas Extras e Falta
 

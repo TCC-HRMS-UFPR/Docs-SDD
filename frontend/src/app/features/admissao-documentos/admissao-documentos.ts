@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { take } from 'rxjs';
@@ -55,6 +62,7 @@ export class AdmissaoDocumentosComponent {
   readonly carregando = signal(true);
   readonly enviando = signal(false);
   readonly baixandoId = signal<number | null>(null);
+  private readonly campoArquivo = viewChild<ElementRef<HTMLInputElement>>('campoArquivo');
   readonly erro = signal('');
   readonly documentos = signal<DocumentoAdmissaoResponse[]>([]);
   readonly tipoSelecionado = signal<TipoDocumentoAdmissao | null>(null);
@@ -76,7 +84,7 @@ export class AdmissaoDocumentosComponent {
     if (arquivo.size > 10 * 1024 * 1024) {
       this.arquivoSelecionado.set(null);
       input.value = '';
-      this.erro.set('O arquivo deve ter no máximo 10 MiB.');
+      this.erro.set('O arquivo deve ter no máximo 10 MB.');
       return;
     }
     if (!['application/pdf', 'image/jpeg', 'image/png'].includes(arquivo.type)) {
@@ -114,6 +122,8 @@ export class AdmissaoDocumentosComponent {
           this.documentos.update((atuais) => [documento, ...atuais]);
           this.tipoSelecionado.set(null);
           this.arquivoSelecionado.set(null);
+          const campo = this.campoArquivo()?.nativeElement;
+          if (campo) campo.value = '';
         },
         error: (error: { status?: number; error?: { detail?: string } }) => {
           this.enviando.set(false);
@@ -174,7 +184,10 @@ export class AdmissaoDocumentosComponent {
   }
 
   formatarTamanho(tamanho: number): string {
-    return `${(tamanho / (1024 * 1024)).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} MiB`;
+    const formato = { maximumFractionDigits: 1 };
+    if (tamanho < 1024) return `${tamanho} B`;
+    if (tamanho < 1024 * 1024) return `${(tamanho / 1024).toLocaleString('pt-BR', formato)} KB`;
+    return `${(tamanho / (1024 * 1024)).toLocaleString('pt-BR', formato)} MB`;
   }
 
   formatarData(data: string): string {

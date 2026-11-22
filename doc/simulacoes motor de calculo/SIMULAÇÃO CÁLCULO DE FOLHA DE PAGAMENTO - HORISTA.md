@@ -4,7 +4,7 @@
 
 Cálculo da folha de um empregado horista com as regras da configuração de demonstração do motor (`backend/src/main/resources/db/demo/02-folha-pagamento.sql`): salário pelas horas trabalhadas, horas extras, adicional noturno, repouso semanal remunerado (DSR) sobre as horas e os adicionais, INSS, IRRF com a redução de 2026 e FGTS.
 
-Revisado em 21/11/2026 (D-35): a versão anterior tinha horas extras de 100% e calculava o DSR sobre as horas previstas; a configuração de demonstração não tem horas extras de 100% e calcula o DSR sobre as horas efetivamente trabalhadas. Os valores abaixo são conferidos pelo teste `SimulacoesFolhaDemonstracaoTest.horistaComHorasExtrasAdicionalNoturnoEFalta`.
+Os valores abaixo são conferidos pelo teste `SimulacoesFolhaDemonstracaoTest.horistaComHorasExtrasAdicionalNoturnoEFalta`.
 
 ## 2. Caso de Validação 02 - Empregado Horista com Horas Extras, Adicional Noturno e Falta
 

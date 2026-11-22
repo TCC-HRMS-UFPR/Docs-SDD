@@ -45,6 +45,9 @@ describe('AdmissaoRevisaoComponent', () => {
 
   it('efetiva uma única vez sem receber a senha temporária na interface', () => {
     carregarRevisao(httpTesting);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Documento de identificação');
+    expect(fixture.nativeElement.textContent).toContain('CLT por prazo indeterminado');
 
     component.efetivar();
 
@@ -105,4 +108,15 @@ function carregarRevisao(httpTesting: HttpTestingController): void {
   httpTesting.expectOne('/api/cargos').flush([]);
   httpTesting.expectOne('/api/departamentos').flush([]);
   httpTesting.expectOne('/api/jornadas-trabalho').flush([]);
+  httpTesting.expectOne('/api/admissoes/7/documentos').flush([
+    {
+      id: 3,
+      tipo: 'DOCUMENTO_IDENTIFICACAO',
+      nomeOriginal: 'rg.pdf',
+      tipoConteudo: 'application/pdf',
+      tamanhoBytes: 612,
+      enviadoEm: '2026-11-22T11:01:00-03:00',
+      enviadoPor: 'rh',
+    },
+  ]);
 }

@@ -2,11 +2,13 @@ package br.ufpr.hrms.modulo.colaboradores.service;
 
 import br.ufpr.hrms.modulo.colaboradores.DTO.EstabelecimentoDTO;
 import br.ufpr.hrms.modulo.colaboradores.DTO.EstabelecimentoMapper;
+import br.ufpr.hrms.exception.CnpjJaCadastradoException;
 import br.ufpr.hrms.exception.RecursoNaoEncontradoException;
 import br.ufpr.hrms.modulo.colaboradores.model.Empresa;
 import br.ufpr.hrms.modulo.colaboradores.model.Estabelecimento;
 import br.ufpr.hrms.modulo.colaboradores.repository.EmpresaRepository;
 import br.ufpr.hrms.modulo.colaboradores.repository.EstabelecimentoRepository;
+import br.ufpr.hrms.modulo.colaboradores.validation.Cnpj;
 import org.springframework.stereotype.Service;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -41,7 +43,12 @@ public class EstabelecimentoService {
     }
 
     public EstabelecimentoDTO criar(EstabelecimentoDTO dto) {
+        String cnpj = Cnpj.normalizar(dto.cnpj());
+        if (repository.existsByCnpj(cnpj)) {
+            throw new CnpjJaCadastradoException("um estabelecimento");
+        }
         Estabelecimento estabelecimento = mapper.toEntity(dto);
+        estabelecimento.setCnpj(cnpj);
         estabelecimento.setEmpresa(buscarEmpresa(dto.empresaId()));
         return mapper.toDto(repository.save(estabelecimento));
     }
@@ -49,9 +56,13 @@ public class EstabelecimentoService {
     public EstabelecimentoDTO atualizar(Long id, EstabelecimentoDTO dto) {
         Estabelecimento existente = repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Estabelecimento"));
-        
+        String cnpj = Cnpj.normalizar(dto.cnpj());
+        if (repository.existsByCnpjAndIdNot(cnpj, id)) {
+            throw new CnpjJaCadastradoException("um estabelecimento");
+        }
+
         existente.setNomeEstabelecimento(dto.nomeEstabelecimento());
-        existente.setCnpj(dto.cnpj());
+        existente.setCnpj(cnpj);
         existente.setEmpresa(buscarEmpresa(dto.empresaId()));
         
         return mapper.toDto(repository.save(existente));

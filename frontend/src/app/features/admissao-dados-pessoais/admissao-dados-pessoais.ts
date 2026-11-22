@@ -259,7 +259,7 @@ export class AdmissaoDadosPessoaisComponent {
     this.form.reset();
     this.admissaoCriada.set(null);
     this.cancelarVisivel.set(false);
-    this.router.navigate(['/dashboard']);
+    this.router.navigate(['/rh/admissoes']);
   }
 
   enviar(): void {

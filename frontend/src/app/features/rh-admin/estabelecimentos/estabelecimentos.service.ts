@@ -1,3 +1,4 @@
+import { normalizarCnpj } from '../../../core/forms/cnpj';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -30,7 +31,7 @@ export class EstabelecimentoService {
   private normalizar(value: EstabelecimentoFormValue): EstabelecimentoFormValue {
     return {
       nomeEstabelecimento: value.nomeEstabelecimento.trim(),
-      cnpj: value.cnpj.replace(/\D/g, ''),
+      cnpj: normalizarCnpj(value.cnpj),
       empresaId: value.empresaId,
     };
   }
