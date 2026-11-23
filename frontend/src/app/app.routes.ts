@@ -13,63 +13,6 @@ export const routes: Routes = [
   { path: 'acesso-negado', component: AcessoNegadoComponent, canActivate: [authGuard] },
 
   {
-    path: 'rh/admissoes',
-    loadComponent: () =>
-      import('./features/admissoes-em-andamento/admissoes-em-andamento').then(
-        (module) => module.AdmissoesEmAndamentoComponent,
-      ),
-    canActivate: [authGuard, rhAccessGuard],
-  },
-  {
-    path: 'rh/admissoes/nova',
-    loadComponent: () =>
-      import('./features/admissao-dados-pessoais/admissao-dados-pessoais').then(
-        (module) => module.AdmissaoDadosPessoaisComponent,
-      ),
-    canActivate: [authGuard, rhAccessGuard],
-  },
-  {
-    path: 'rh/admissoes/:id/dependentes',
-    loadComponent: () =>
-      import('./features/admissao-dependentes/admissao-dependentes').then(
-        (module) => module.AdmissaoDependentesComponent,
-      ),
-    canActivate: [authGuard, rhAccessGuard],
-  },
-  {
-    path: 'rh/admissoes/:id/dados-pessoais',
-    loadComponent: () =>
-      import('./features/admissao-dados-pessoais/admissao-dados-pessoais').then(
-        (module) => module.AdmissaoDadosPessoaisComponent,
-      ),
-    canActivate: [authGuard, rhAccessGuard],
-  },
-  {
-    path: 'rh/admissoes/:id/documentos',
-    loadComponent: () =>
-      import('./features/admissao-documentos/admissao-documentos').then(
-        (module) => module.AdmissaoDocumentosComponent,
-      ),
-    canActivate: [authGuard, rhAccessGuard],
-  },
-  {
-    path: 'rh/admissoes/:id/contrato',
-    loadComponent: () =>
-      import('./features/admissao-contrato/admissao-contrato').then(
-        (module) => module.AdmissaoContratoComponent,
-      ),
-    canActivate: [authGuard, rhAccessGuard],
-  },
-  {
-    path: 'rh/admissoes/:id/revisao',
-    loadComponent: () =>
-      import('./features/admissao-revisao/admissao-revisao').then(
-        (module) => module.AdmissaoRevisaoComponent,
-      ),
-    canActivate: [authGuard, rhAccessGuard],
-  },
-
-  {
     path: '',
     component: PainelLayoutComponent,
     canActivate: [authGuard],
@@ -77,6 +20,62 @@ export const routes: Routes = [
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
       { path: 'dashboard', component: HomeComponent },
       { path: 'trocar-senha', component: TrocarSenhaComponent },
+      {
+        path: 'rh/admissoes',
+        loadComponent: () =>
+          import('./features/admissoes-em-andamento/admissoes-em-andamento').then(
+            (module) => module.AdmissoesEmAndamentoComponent,
+          ),
+        canActivate: [rhAccessGuard],
+      },
+      {
+        path: 'rh/admissoes/nova',
+        loadComponent: () =>
+          import('./features/admissao-dados-pessoais/admissao-dados-pessoais').then(
+            (module) => module.AdmissaoDadosPessoaisComponent,
+          ),
+        canActivate: [rhAccessGuard],
+      },
+      {
+        path: 'rh/admissoes/:id/dependentes',
+        loadComponent: () =>
+          import('./features/admissao-dependentes/admissao-dependentes').then(
+            (module) => module.AdmissaoDependentesComponent,
+          ),
+        canActivate: [rhAccessGuard],
+      },
+      {
+        path: 'rh/admissoes/:id/dados-pessoais',
+        loadComponent: () =>
+          import('./features/admissao-dados-pessoais/admissao-dados-pessoais').then(
+            (module) => module.AdmissaoDadosPessoaisComponent,
+          ),
+        canActivate: [rhAccessGuard],
+      },
+      {
+        path: 'rh/admissoes/:id/documentos',
+        loadComponent: () =>
+          import('./features/admissao-documentos/admissao-documentos').then(
+            (module) => module.AdmissaoDocumentosComponent,
+          ),
+        canActivate: [rhAccessGuard],
+      },
+      {
+        path: 'rh/admissoes/:id/contrato',
+        loadComponent: () =>
+          import('./features/admissao-contrato/admissao-contrato').then(
+            (module) => module.AdmissaoContratoComponent,
+          ),
+        canActivate: [rhAccessGuard],
+      },
+      {
+        path: 'rh/admissoes/:id/revisao',
+        loadComponent: () =>
+          import('./features/admissao-revisao/admissao-revisao').then(
+            (module) => module.AdmissaoRevisaoComponent,
+          ),
+        canActivate: [rhAccessGuard],
+      },
       {
         path: 'holerites',
         canActivate: [guardDePerfis('FUNCIONARIO', 'GESTOR', 'FUNCIONARIO_RH', 'GESTOR_RH')],

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { By } from '@angular/platform-browser';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter, Route } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
@@ -10,6 +11,9 @@ import { routes } from './app.routes';
 import { authGuard } from './core/guards/auth-guard';
 import { rhAccessGuard } from './core/guards/rh-access-guard';
 import { AuthService } from './core/services/auth.service';
+import { PainelLayoutComponent } from './layout/painel/painel';
+import { AdmissoesEmAndamentoComponent } from './features/admissoes-em-andamento/admissoes-em-andamento';
+import { AdmissaoDadosPessoaisComponent } from './features/admissao-dados-pessoais/admissao-dados-pessoais';
 import { AdmissaoDependentesComponent } from './features/admissao-dependentes/admissao-dependentes';
 import { AdmissaoDocumentosComponent } from './features/admissao-documentos/admissao-documentos';
 import { AdmissaoContratoComponent } from './features/admissao-contrato/admissao-contrato';
@@ -25,8 +29,14 @@ import { MotorCalculoComponent } from './features/folha/motor/motor-calculo';
 import { JornadaComponent } from './features/rh/jornada/jornada';
 
 describe('rotas de admissão', () => {
-  it('configura os passos posteriores como rotas lazy com os guards de admissão', async () => {
+  it('configura as telas de admissão dentro do painel, com os guards de admissão', async () => {
+    const painel = routes.find((candidate) => candidate.component === PainelLayoutComponent);
+    expect(painel?.canActivate).toEqual([authGuard]);
+
     const passos = [
+      ['rh/admissoes', AdmissoesEmAndamentoComponent],
+      ['rh/admissoes/nova', AdmissaoDadosPessoaisComponent],
+      ['rh/admissoes/:id/dados-pessoais', AdmissaoDadosPessoaisComponent],
       ['rh/admissoes/:id/dependentes', AdmissaoDependentesComponent],
       ['rh/admissoes/:id/documentos', AdmissaoDocumentosComponent],
       ['rh/admissoes/:id/contrato', AdmissaoContratoComponent],
@@ -34,9 +44,10 @@ describe('rotas de admissão', () => {
     ] as const;
 
     for (const [path, component] of passos) {
-      const route = routes.find((candidate) => candidate.path === path);
+      expect(routes.some((candidate) => candidate.path === path)).toBe(false);
+      const route = painel?.children?.find((candidate) => candidate.path === path);
       expect(await route?.loadComponent?.()).toBe(component);
-      expect(route?.canActivate).toEqual([authGuard, rhAccessGuard]);
+      expect(route?.canActivate).toEqual([rhAccessGuard]);
     }
   });
 
@@ -51,6 +62,7 @@ describe('rotas de admissão', () => {
           useValue: {
             role$: of('Funcionário de RH'),
             perfisEfetivos$: of(['FUNCIONARIO_RH']),
+            hasRhAccess: () => false,
             logout: () => undefined,
             login: () => Promise.resolve(),
           },
@@ -67,16 +79,17 @@ describe('rotas de admissão', () => {
     }).compileComponents();
 
     const harness = await RouterTestingHarness.create();
-    const component = await harness.navigateByUrl(
-      '/rh/admissoes/7/dependentes',
-      AdmissaoDependentesComponent,
-    );
+    await harness.navigateByUrl('/rh/admissoes/7/dependentes', PainelLayoutComponent);
     TestBed.inject(HttpTestingController)
       .expectOne('/api/admissoes/7')
       .flush(admissaoEmAndamento());
+    harness.detectChanges();
 
+    const component = harness.fixture.debugElement.query(By.directive(AdmissaoDependentesComponent))
+      .componentInstance as AdmissaoDependentesComponent;
     expect(component.admissaoId).toBe('7');
     expect(harness.routeNativeElement?.textContent).toContain('Passo 2 de 5');
+    expect(harness.routeNativeElement?.querySelectorAll('app-sidebar').length).toBe(1);
   });
 });
 

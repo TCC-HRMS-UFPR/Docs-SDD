@@ -1,290 +1,275 @@
-<div class="flex min-h-screen bg-volsung-canvas">
-  <app-sidebar />
+<div class="mx-auto max-w-5xl">
+  <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+    <div>
+      <p class="mb-2 text-sm font-semibold tracking-wide text-volsung-accent">
+        ADMISSÃO DE COLABORADOR
+      </p>
+      <h1 class="text-3xl font-bold tracking-tight text-volsung-ink">Dependentes</h1>
+      <p class="mt-2 text-volsung-muted">
+        Cadastre os dependentes que devem acompanhar esta admissão.
+      </p>
+    </div>
+    <span class="w-fit rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-volsung-primary"
+      >Passo 2 de 5</span
+    >
+  </header>
 
-  <main class="min-w-0 flex-1 overflow-y-auto p-5 sm:p-8">
-    <div class="mx-auto max-w-5xl">
-      <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p class="mb-2 text-sm font-semibold tracking-wide text-volsung-accent">
-            ADMISSÃO DE COLABORADOR
+  <ol class="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Etapas da admissão">
+    <li
+      class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+    >
+      <span
+        class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+        >1</span
+      >
+      Dados pessoais
+    </li>
+    <li
+      class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-volsung-primary"
+    >
+      <span
+        class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-volsung-primary text-xs text-white"
+        >2</span
+      >
+      Dependentes
+    </li>
+    <li
+      class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+    >
+      <span
+        class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+        >3</span
+      >
+      Documentos
+    </li>
+    <li
+      class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+    >
+      <span
+        class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+        >4</span
+      >
+      Contrato
+    </li>
+    <li
+      class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
+    >
+      <span
+        class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
+        >5</span
+      >
+      Revisão
+    </li>
+  </ol>
+
+  @if (carregando()) {
+    <div class="flex justify-center py-16" aria-live="polite">
+      <p-progress-spinner aria-label="Carregando admissão" />
+    </div>
+  } @else if (erro()) {
+    <p-message severity="error" styleClass="mb-6 w-full">{{ erro() }}</p-message>
+  } @else {
+    <form class="space-y-5" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+      <section class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm">
+        <fieldset>
+          <legend class="text-base font-semibold text-volsung-ink">
+            O colaborador possui dependentes?
+          </legend>
+          <p class="mt-1 text-sm text-volsung-muted">
+            Você poderá incluir e revisar os dados antes de avançar.
           </p>
-          <h1 class="text-3xl font-bold tracking-tight text-volsung-ink">Dependentes</h1>
-          <p class="mt-2 text-volsung-muted">
-            Cadastre os dependentes que devem acompanhar esta admissão.
-          </p>
-        </div>
-        <span
-          class="w-fit rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-volsung-primary"
-          >Passo 2 de 5</span
-        >
-      </header>
+          <div class="mt-4 flex flex-wrap gap-3">
+            <p-button
+              type="button"
+              label="Não"
+              [severity]="!possuiDependentes() ? 'primary' : 'secondary'"
+              [variant]="!possuiDependentes() ? undefined : 'outlined'"
+              [disabled]="salvando()"
+              (onClick)="definirPossuiDependentes(false)"
+            />
+            <p-button
+              type="button"
+              label="Sim"
+              [severity]="possuiDependentes() ? 'primary' : 'secondary'"
+              [variant]="possuiDependentes() ? undefined : 'outlined'"
+              [disabled]="salvando()"
+              (onClick)="definirPossuiDependentes(true)"
+            />
+          </div>
+        </fieldset>
+      </section>
 
-      <ol class="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-5" aria-label="Etapas da admissão">
-        <li
-          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
-        >
-          <span
-            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
-            >1</span
-          >
-          Dados pessoais
-        </li>
-        <li
-          class="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-volsung-primary"
-        >
-          <span
-            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-volsung-primary text-xs text-white"
-            >2</span
-          >
-          Dependentes
-        </li>
-        <li
-          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
-        >
-          <span
-            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
-            >3</span
-          >
-          Documentos
-        </li>
-        <li
-          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
-        >
-          <span
-            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
-            >4</span
-          >
-          Contrato
-        </li>
-        <li
-          class="rounded-xl border border-volsung-border bg-volsung-surface px-4 py-3 text-sm text-volsung-muted"
-        >
-          <span
-            class="mr-2 inline-flex size-6 items-center justify-center rounded-full bg-slate-100 text-xs"
-            >5</span
-          >
-          Revisão
-        </li>
-      </ol>
-
-      @if (carregando()) {
-        <div class="flex justify-center py-16" aria-live="polite">
-          <p-progress-spinner aria-label="Carregando admissão" />
-        </div>
-      } @else if (erro()) {
-        <p-message severity="error" styleClass="mb-6 w-full">{{ erro() }}</p-message>
-      } @else {
-        <form class="space-y-5" [formGroup]="form" (ngSubmit)="salvar()" novalidate>
-          <section
-            class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm"
-          >
-            <fieldset>
-              <legend class="text-base font-semibold text-volsung-ink">
-                O colaborador possui dependentes?
-              </legend>
-              <p class="mt-1 text-sm text-volsung-muted">
-                Você poderá incluir e revisar os dados antes de avançar.
-              </p>
-              <div class="mt-4 flex flex-wrap gap-3">
+      @if (possuiDependentes()) {
+        <div formArrayName="dependentes" class="space-y-5">
+          @for (dependente of dependentes.controls; track $index; let index = $index) {
+            <section
+              class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
+              [formGroupName]="index"
+            >
+              <div class="mb-5 flex items-center justify-between gap-4">
+                <h2 class="text-lg font-bold text-volsung-ink">Dependente {{ index + 1 }}</h2>
                 <p-button
                   type="button"
-                  label="Não"
-                  [severity]="!possuiDependentes() ? 'primary' : 'secondary'"
-                  [variant]="!possuiDependentes() ? undefined : 'outlined'"
+                  label="Remover"
+                  icon="pi pi-trash"
+                  severity="danger"
+                  variant="text"
                   [disabled]="salvando()"
-                  (onClick)="definirPossuiDependentes(false)"
-                />
-                <p-button
-                  type="button"
-                  label="Sim"
-                  [severity]="possuiDependentes() ? 'primary' : 'secondary'"
-                  [variant]="possuiDependentes() ? undefined : 'outlined'"
-                  [disabled]="salvando()"
-                  (onClick)="definirPossuiDependentes(true)"
+                  (onClick)="removerDependente(index)"
                 />
               </div>
-            </fieldset>
-          </section>
 
-          @if (possuiDependentes()) {
-            <div formArrayName="dependentes" class="space-y-5">
-              @for (dependente of dependentes.controls; track $index; let index = $index) {
-                <section
-                  class="rounded-2xl border border-volsung-border bg-volsung-surface p-5 shadow-sm sm:p-7"
-                  [formGroupName]="index"
-                >
-                  <div class="mb-5 flex items-center justify-between gap-4">
-                    <h2 class="text-lg font-bold text-volsung-ink">Dependente {{ index + 1 }}</h2>
-                    <p-button
-                      type="button"
-                      label="Remover"
-                      icon="pi pi-trash"
-                      severity="danger"
-                      variant="text"
-                      [disabled]="salvando()"
-                      (onClick)="removerDependente(index)"
-                    />
-                  </div>
+              <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+                <div class="md:col-span-2">
+                  <label
+                    class="mb-2 block text-sm font-semibold text-volsung-ink"
+                    [for]="'nome-' + index"
+                  >
+                    Nome completo
+                  </label>
+                  <input
+                    [id]="'nome-' + index"
+                    class="w-full"
+                    [class.p-invalid]="campoInvalido(index, 'nomeCompleto')"
+                    formControlName="nomeCompleto"
+                    autocomplete="name"
+                    pInputText
+                  />
+                  @if (campoInvalido(index, 'nomeCompleto')) {
+                    <small class="mt-1 block text-sm text-red-600">Informe o nome completo.</small>
+                  }
+                </div>
 
-                  <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-                    <div class="md:col-span-2">
-                      <label
-                        class="mb-2 block text-sm font-semibold text-volsung-ink"
-                        [for]="'nome-' + index"
-                      >
-                        Nome completo
-                      </label>
-                      <input
-                        [id]="'nome-' + index"
-                        class="w-full"
-                        [class.p-invalid]="campoInvalido(index, 'nomeCompleto')"
-                        formControlName="nomeCompleto"
-                        autocomplete="name"
-                        pInputText
-                      />
-                      @if (campoInvalido(index, 'nomeCompleto')) {
-                        <small class="mt-1 block text-sm text-red-600"
-                          >Informe o nome completo.</small
-                        >
-                      }
-                    </div>
-
-                    <div>
-                      <label
-                        class="mb-2 block text-sm font-semibold text-volsung-ink"
-                        [for]="'cpf-' + index"
-                        >CPF</label
-                      >
-                      <p-inputmask
-                        [inputId]="'cpf-' + index"
-                        styleClass="w-full"
-                        [invalid]="campoInvalido(index, 'cpf')"
-                        formControlName="cpf"
-                        mask="999.999.999-99"
-                        [maxlength]="14"
-                        [autoClear]="false"
-                        [pt]="{ pcInputText: { root: { inputmode: 'numeric' } } }"
-                        autocomplete="off"
-                      />
-                      @if (dependente.controls.cpf.errors?.['cpfDuplicado']) {
-                        <small class="mt-1 block text-sm text-red-600"
-                          >Este CPF já foi informado para outro dependente.</small
-                        >
-                      } @else if (campoInvalido(index, 'cpf')) {
-                        <small class="mt-1 block text-sm text-red-600"
-                          >Informe um CPF válido.</small
-                        >
-                      }
-                    </div>
-
-                    <div>
-                      <label
-                        class="mb-2 block text-sm font-semibold text-volsung-ink"
-                        [for]="'nascimento-' + index"
-                      >
-                        Data de nascimento
-                      </label>
-                      <input
-                        [id]="'nascimento-' + index"
-                        class="w-full"
-                        [class.p-invalid]="campoInvalido(index, 'dataNascimento')"
-                        formControlName="dataNascimento"
-                        type="date"
-                        pInputText
-                      />
-                      @if (campoInvalido(index, 'dataNascimento')) {
-                        <small class="mt-1 block text-sm text-red-600"
-                          >Informe a data de nascimento.</small
-                        >
-                      }
-                    </div>
-
-                    <div>
-                      <label
-                        class="mb-2 block text-sm font-semibold text-volsung-ink"
-                        [for]="'parentesco-' + index"
-                      >
-                        Parentesco
-                      </label>
-                      <p-select
-                        [inputId]="'parentesco-' + index"
-                        class="w-full"
-                        [invalid]="campoInvalido(index, 'grauParentesco')"
-                        formControlName="grauParentesco"
-                        [options]="parentescoOptions"
-                        optionLabel="label"
-                        optionValue="value"
-                        placeholder="Selecione"
-                      />
-                      @if (campoInvalido(index, 'grauParentesco')) {
-                        <small class="mt-1 block text-sm text-red-600"
-                          >Selecione o parentesco.</small
-                        >
-                      }
-                    </div>
-
-                    <fieldset
-                      class="flex flex-wrap gap-x-6 gap-y-3 rounded-lg bg-slate-50 p-4 md:col-span-2"
+                <div>
+                  <label
+                    class="mb-2 block text-sm font-semibold text-volsung-ink"
+                    [for]="'cpf-' + index"
+                    >CPF</label
+                  >
+                  <p-inputmask
+                    [inputId]="'cpf-' + index"
+                    styleClass="w-full"
+                    [invalid]="campoInvalido(index, 'cpf')"
+                    formControlName="cpf"
+                    mask="999.999.999-99"
+                    [maxlength]="14"
+                    [autoClear]="false"
+                    [pt]="{ pcInputText: { root: { inputmode: 'numeric' } } }"
+                    autocomplete="off"
+                  />
+                  @if (dependente.controls.cpf.errors?.['cpfDuplicado']) {
+                    <small class="mt-1 block text-sm text-red-600"
+                      >Este CPF já foi informado para outro dependente.</small
                     >
-                      <legend class="px-1 text-sm font-semibold text-volsung-ink">
-                        Incidências informadas pelo RH
-                      </legend>
-                      <label class="flex items-center gap-2 text-sm text-volsung-ink">
-                        <input formControlName="incideIrrf" type="checkbox" />
-                        Incide IRRF
-                      </label>
-                      <label class="flex items-center gap-2 text-sm text-volsung-ink">
-                        <input
-                          formControlName="elegivelSalarioFamilia"
-                          type="checkbox"
-                          [attr.aria-describedby]="'salario-familia-' + index"
-                        />
-                        Elegível ao salário-família
-                      </label>
-                      @if (!elegivelSalarioFamiliaPermitido(index)) {
-                        <small
-                          [id]="'salario-familia-' + index"
-                          class="basis-full text-sm text-volsung-muted"
-                        >
-                          A elegibilidade por idade é permitida até 14 anos.
-                        </small>
-                      }
-                    </fieldset>
-                  </div>
-                </section>
-              }
-            </div>
+                  } @else if (campoInvalido(index, 'cpf')) {
+                    <small class="mt-1 block text-sm text-red-600">Informe um CPF válido.</small>
+                  }
+                </div>
 
-            <p-button
-              type="button"
-              label="Adicionar dependente"
-              icon="pi pi-plus"
-              variant="outlined"
-              [disabled]="salvando()"
-              (onClick)="adicionarDependente()"
-            />
+                <div>
+                  <label
+                    class="mb-2 block text-sm font-semibold text-volsung-ink"
+                    [for]="'nascimento-' + index"
+                  >
+                    Data de nascimento
+                  </label>
+                  <input
+                    [id]="'nascimento-' + index"
+                    class="w-full"
+                    [class.p-invalid]="campoInvalido(index, 'dataNascimento')"
+                    formControlName="dataNascimento"
+                    type="date"
+                    pInputText
+                  />
+                  @if (campoInvalido(index, 'dataNascimento')) {
+                    <small class="mt-1 block text-sm text-red-600"
+                      >Informe a data de nascimento.</small
+                    >
+                  }
+                </div>
+
+                <div>
+                  <label
+                    class="mb-2 block text-sm font-semibold text-volsung-ink"
+                    [for]="'parentesco-' + index"
+                  >
+                    Parentesco
+                  </label>
+                  <p-select
+                    [inputId]="'parentesco-' + index"
+                    class="w-full"
+                    [invalid]="campoInvalido(index, 'grauParentesco')"
+                    formControlName="grauParentesco"
+                    [options]="parentescoOptions"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Selecione"
+                  />
+                  @if (campoInvalido(index, 'grauParentesco')) {
+                    <small class="mt-1 block text-sm text-red-600">Selecione o parentesco.</small>
+                  }
+                </div>
+
+                <fieldset
+                  class="flex flex-wrap gap-x-6 gap-y-3 rounded-lg bg-slate-50 p-4 md:col-span-2"
+                >
+                  <legend class="px-1 text-sm font-semibold text-volsung-ink">
+                    Incidências informadas pelo RH
+                  </legend>
+                  <label class="flex items-center gap-2 text-sm text-volsung-ink">
+                    <input formControlName="incideIrrf" type="checkbox" />
+                    Incide IRRF
+                  </label>
+                  <label class="flex items-center gap-2 text-sm text-volsung-ink">
+                    <input
+                      formControlName="elegivelSalarioFamilia"
+                      type="checkbox"
+                      [attr.aria-describedby]="'salario-familia-' + index"
+                    />
+                    Elegível ao salário-família
+                  </label>
+                  @if (!elegivelSalarioFamiliaPermitido(index)) {
+                    <small
+                      [id]="'salario-familia-' + index"
+                      class="basis-full text-sm text-volsung-muted"
+                    >
+                      A elegibilidade por idade é permitida até 14 anos.
+                    </small>
+                  }
+                </fieldset>
+              </div>
+            </section>
           }
+        </div>
 
-          <footer class="flex flex-col-reverse gap-3 pb-8 sm:flex-row sm:justify-between">
-            <p-button
-              type="button"
-              label="Voltar aos dados pessoais"
-              severity="secondary"
-              variant="text"
-              [disabled]="salvando()"
-              (onClick)="voltarParaDadosPessoais()"
-            />
-            <p-button
-              type="submit"
-              label="Avançar para documentos"
-              icon="pi pi-arrow-right"
-              iconPos="right"
-              [loading]="salvando()"
-              [disabled]="salvando()"
-            />
-          </footer>
-        </form>
+        <p-button
+          type="button"
+          label="Adicionar dependente"
+          icon="pi pi-plus"
+          variant="outlined"
+          [disabled]="salvando()"
+          (onClick)="adicionarDependente()"
+        />
       }
-    </div>
-  </main>
+
+      <footer class="flex flex-col-reverse gap-3 pb-8 sm:flex-row sm:justify-between">
+        <p-button
+          type="button"
+          label="Voltar aos dados pessoais"
+          severity="secondary"
+          variant="text"
+          [disabled]="salvando()"
+          (onClick)="voltarParaDadosPessoais()"
+        />
+        <p-button
+          type="submit"
+          label="Avançar para documentos"
+          icon="pi pi-arrow-right"
+          iconPos="right"
+          [loading]="salvando()"
+          [disabled]="salvando()"
+        />
+      </footer>
+    </form>
+  }
 </div>

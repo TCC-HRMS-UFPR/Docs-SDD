@@ -22,7 +22,6 @@ import {
   DependenteAdmissaoRequest,
   GrauParentesco,
 } from '../../core/services/admissao-api.service';
-import { SidebarComponent } from '../../layout/sidebar/sidebar';
 import {
   cpfValidator,
   textoObrigatorio,
@@ -56,7 +55,6 @@ type DependenteForm = FormGroup<{
     MessageModule,
     ProgressSpinnerModule,
     SelectModule,
-    SidebarComponent,
   ],
   templateUrl: './admissao-dependentes.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

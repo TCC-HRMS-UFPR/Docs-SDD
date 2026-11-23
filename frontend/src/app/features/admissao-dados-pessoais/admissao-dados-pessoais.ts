@@ -29,7 +29,6 @@ import {
   formatCpf,
   pastDateValidator,
 } from '../../core/forms/input.validators';
-import { SidebarComponent } from '../../layout/sidebar/sidebar';
 
 type EstadoCpf = 'inicial' | 'consultando' | 'disponivel' | 'cadastrado';
 type EstadoCep = 'inicial' | 'consultando' | 'encontrado' | 'manual';
@@ -52,7 +51,6 @@ interface Opcao<T extends string> {
     MessageModule,
     ProgressSpinnerModule,
     SelectModule,
-    SidebarComponent,
   ],
   templateUrl: './admissao-dados-pessoais.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

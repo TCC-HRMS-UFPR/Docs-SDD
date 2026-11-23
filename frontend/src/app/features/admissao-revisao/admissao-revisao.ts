@@ -16,7 +16,6 @@ import {
   TipoContrato,
   TipoDocumentoAdmissao,
 } from '../../core/services/admissao-api.service';
-import { SidebarComponent } from '../../layout/sidebar/sidebar';
 
 const TIPOS_CONTRATO: Record<TipoContrato, string> = {
   CLT_PRAZO_INDETERMINADO: 'CLT por prazo indeterminado',
@@ -42,7 +41,7 @@ const TIPOS_DOCUMENTO: Record<TipoDocumentoAdmissao, string> = {
 
 @Component({
   selector: 'app-admissao-revisao',
-  imports: [ButtonModule, MessageModule, ProgressSpinnerModule, SidebarComponent],
+  imports: [ButtonModule, MessageModule, ProgressSpinnerModule],
   templateUrl: './admissao-revisao.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -19,7 +19,6 @@ import {
   DocumentoAdmissaoResponse,
   TipoDocumentoAdmissao,
 } from '../../core/services/admissao-api.service';
-import { SidebarComponent } from '../../layout/sidebar/sidebar';
 
 interface OpcaoDocumento {
   label: string;
@@ -34,7 +33,6 @@ interface OpcaoDocumento {
     MessageModule,
     ProgressSpinnerModule,
     SelectModule,
-    SidebarComponent,
   ],
   templateUrl: './admissao-documentos.html',
   changeDetection: ChangeDetectionStrategy.OnPush,

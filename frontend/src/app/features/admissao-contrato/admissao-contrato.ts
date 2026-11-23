@@ -19,7 +19,6 @@ import {
   JornadaTrabalhoAdmissao,
   TipoContrato,
 } from '../../core/services/admissao-api.service';
-import { SidebarComponent } from '../../layout/sidebar/sidebar';
 
 interface Opcao<T extends string> {
   label: string;
@@ -36,7 +35,6 @@ interface Opcao<T extends string> {
     MessageModule,
     ProgressSpinnerModule,
     SelectModule,
-    SidebarComponent,
   ],
   templateUrl: './admissao-contrato.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
