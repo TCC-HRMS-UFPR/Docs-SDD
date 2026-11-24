@@ -11,11 +11,7 @@ import { FCanvasComponent, FFlowModule, FZoomDirective } from '@foblex/flow';
 
 import { VariavelResponse } from '../folha-api.models';
 import { analisarDependencias } from './grafo-dependencias';
-
-/** Nomes referenciados como #NOME numa expressão do motor. */
-export function referencias(expressao: string | null): string[] {
-  return [...new Set([...(expressao ?? '').matchAll(/#([A-Z][A-Z0-9_]*)/g)].map((m) => m[1]))];
-}
+import { referencias } from './referencias-variaveis';
 
 /** Visualização das dependências entre variáveis (só leitura). O backend valida ciclos e referências. */
 @Component({
