@@ -22,6 +22,7 @@ import {
   ConfiguracaoFolhaContratoResponse,
   ConfiguracaoFolhaContratoService,
 } from './configuracao-folha-contrato.service';
+import { dependentes } from './motor/referencias-variaveis';
 import { rotuloVariavel } from './rotulo-variavel';
 
 /** REMUNERACAO vem do próprio contrato; não é configurável aqui. */
@@ -51,21 +52,34 @@ export class ConfiguracaoFolhaContratoComponent {
   readonly salvando = signal(false);
   readonly mensagemErro = signal('');
   readonly mensagemSucesso = signal('');
+  readonly remocaoPendente = signal<{ idEntrada: number; nome: string; afetados: string[] } | null>(
+    null,
+  );
   /** Valores digitados, por id de variável (novos) ou de entrada (existentes). */
   readonly rascunho: Record<string, number | null> = {};
   calculoSelecionado: number | null = null;
+  beneficioSelecionado: number | null = null;
+  valorBeneficio: number | null = null;
 
   readonly entradas = computed(() =>
     [...(this.configuracao()?.entradasContratuais ?? [])].sort((a, b) =>
       a.nomeVariavel.localeCompare(b.nomeVariavel),
     ),
   );
-  readonly semValor = computed(() => {
+  private readonly contratuaisSemValor = computed(() => {
     const preenchidas = new Set(this.entradas().map((entrada) => entrada.idVariavel));
     return this.variaveis().filter(
       (v) => v.tipo === 'CONTRATUAL' && v.nome !== REMUNERACAO && !preenchidas.has(v.id),
     );
   });
+  /** Parâmetros do cálculo: sem valor, o motor pula o que depende deles. */
+  readonly semValor = computed(() => this.contratuaisSemValor().filter((v) => !v.tipoRubrica));
+  /** Valores com rubrica (benefícios) são opcionais: só entram para quem tem direito. */
+  readonly beneficiosDisponiveis = computed(() =>
+    this.contratuaisSemValor()
+      .filter((v) => v.tipoRubrica)
+      .map((v) => ({ label: rotuloVariavel(v.nome), value: v.id })),
+  );
   readonly calculosDisponiveis = computed(() => {
     const associados = new Set(
       (this.configuracao()?.associacoesCalculo ?? []).map((associacao) => associacao.idCalculo),
@@ -116,6 +130,19 @@ export class ConfiguracaoFolhaContratoComponent {
     );
   }
 
+  adicionarBeneficio(): void {
+    const variavel = this.variaveis().find((v) => v.id === this.beneficioSelecionado);
+    if (!variavel) {
+      return;
+    }
+    const valor = this.valorBeneficio;
+    this.adicionar(variavel, valor);
+    if (valor !== null && valor >= 0) {
+      this.beneficioSelecionado = null;
+      this.valorBeneficio = null;
+    }
+  }
+
   alterar(idEntrada: number, nome: string, valor: number | null | undefined): void {
     if (valor === null || valor === undefined || valor < 0) {
       this.mensagemErro.set(`Informe um valor maior ou igual a zero para ${rotuloVariavel(nome)}.`);
@@ -127,7 +154,19 @@ export class ConfiguracaoFolhaContratoComponent {
     );
   }
 
+  /** Sem o valor, o motor pula quem depende dele: pede confirmação antes. */
   remover(idEntrada: number, nome: string): void {
+    const afetados = dependentes(this.variaveis(), nome);
+    if (afetados.length) {
+      this.mensagemSucesso.set('');
+      this.remocaoPendente.set({ idEntrada, nome, afetados: afetados.map(rotuloVariavel) });
+      return;
+    }
+    this.confirmarRemocao(idEntrada, nome);
+  }
+
+  confirmarRemocao(idEntrada: number, nome: string): void {
+    this.remocaoPendente.set(null);
     this.executar(
       this.api.removerEntrada(this.colaboradorId(), idEntrada),
       `${rotuloVariavel(nome)} removido do contrato.`,

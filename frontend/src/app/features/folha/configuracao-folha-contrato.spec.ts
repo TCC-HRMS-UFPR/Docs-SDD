@@ -112,6 +112,13 @@ describe('ConfiguracaoFolhaContratoComponent', () => {
     );
   });
 
+  it('orienta o preenchimento de sim/não e de percentuais', () => {
+    const texto: string = fixture.nativeElement.textContent;
+
+    expect(texto).toContain('use 1 para sim e 0 para não');
+    expect(texto).toContain('8% é 0,08');
+  });
+
   it('preenche a variável faltante com 0 e recarrega', () => {
     const componente = fixture.componentInstance;
 
@@ -123,6 +130,69 @@ describe('ConfiguracaoFolhaContratoComponent', () => {
     responderCarga();
 
     expect(componente.mensagemSucesso()).toContain('Horas mensais');
+  });
+
+  it('trata benefício sem valor como opcional e o adiciona com valor', () => {
+    const componente = fixture.componentInstance;
+    componente.carregar(3);
+    const semAuxilio = configuracao();
+    semAuxilio.entradasContratuais = semAuxilio.entradasContratuais.filter((e) => e.id !== 9);
+    http.expectOne(BASE).flush(semAuxilio);
+    http.expectOne('/api/fluxos-calculo/FOLHA_PAGAMENTO/variaveis').flush(VARIAVEIS);
+    fixture.detectChanges();
+
+    expect(componente.semValor().map((v) => v.nome)).toEqual(['HORAS_MENSAIS']);
+    expect(componente.beneficiosDisponiveis()).toEqual([{ label: 'Auxílio educação', value: 3 }]);
+
+    componente.beneficioSelecionado = 3;
+    componente.valorBeneficio = 350;
+    componente.adicionarBeneficio();
+    const inclusao = http.expectOne(`${BASE}/entradas-contratuais`);
+    expect(inclusao.request.body).toEqual({ idVariavel: 3, valor: 350 });
+    expect(componente.beneficioSelecionado).toBeNull();
+    inclusao.flush({ id: 22, idVariavel: 3, nomeVariavel: 'AUXILIO_EDUCACAO', valor: 350 });
+    responderCarga();
+
+    expect(componente.beneficiosDisponiveis()).toEqual([]);
+  });
+
+  it('pede confirmação ao remover valor usado por outros cálculos', () => {
+    const componente = fixture.componentInstance;
+    const calculo = (id: number, nome: string, expressao: string): VariavelResponse => ({
+      id,
+      nome,
+      tipo: 'CALCULO',
+      tipoRubrica: null,
+      flagObrigatoria: false,
+      expressao,
+    });
+    componente.variaveis.set([
+      ...VARIAVEIS,
+      calculo(15, 'BASE_IRRF', '#BASE_INSS - #DEPENDENTES_IRRF * 189.59'),
+      calculo(16, 'IRRF', '#BASE_IRRF * 0.275'),
+    ]);
+
+    componente.remover(3, 'DEPENDENTES_IRRF');
+    http.expectNone(`${BASE}/entradas-contratuais/3`);
+    expect(componente.remocaoPendente()?.afetados).toEqual(['Base IRRF', 'IRRF']);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Base IRRF, IRRF');
+
+    componente.confirmarRemocao(3, 'DEPENDENTES_IRRF');
+    expect(componente.remocaoPendente()).toBeNull();
+    const exclusao = http.expectOne(`${BASE}/entradas-contratuais/3`);
+    expect(exclusao.request.method).toBe('DELETE');
+    exclusao.flush(null);
+    responderCarga();
+  });
+
+  it('remove direto o valor que nenhum cálculo usa', () => {
+    const componente = fixture.componentInstance;
+
+    componente.remover(9, 'AUXILIO_EDUCACAO');
+    expect(componente.remocaoPendente()).toBeNull();
+    http.expectOne(`${BASE}/entradas-contratuais/9`).flush(null);
+    responderCarga();
   });
 
   it('altera um valor pelo PATCH e associa um cálculo pelo id', () => {
