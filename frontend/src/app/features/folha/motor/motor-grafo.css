@@ -20,6 +20,10 @@
 .motor-grafo .motor-selecionado {
   outline: 3px solid #245c80;
 }
+.motor-grafo .motor-relacionado {
+  border-color: #245c80;
+  background: #eef5fa;
+}
 .motor-grafo .motor-inativo {
   background: #f1f5f9;
   border-style: dashed;
@@ -52,4 +56,11 @@
   stroke: transparent;
   stroke-width: 10;
   fill: none;
+}
+.motor-grafo .motor-aresta-ativa .f-connection-path {
+  stroke: #245c80;
+  stroke-width: 3;
+}
+.motor-grafo .motor-aresta-apagada .f-connection-path {
+  stroke-opacity: 0.15;
 }

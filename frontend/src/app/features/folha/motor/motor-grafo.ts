@@ -11,6 +11,7 @@ import { FCanvasComponent, FFlowModule, FZoomDirective } from '@foblex/flow';
 
 import { VariavelResponse } from '../folha-api.models';
 import { analisarDependencias } from './grafo-dependencias';
+import { calcularLayout } from './layout-grafo';
 import { referencias } from './referencias-variaveis';
 
 /** Visualização das dependências entre variáveis (só leitura). O backend valida ciclos e referências. */
@@ -33,23 +34,18 @@ export class MotorGrafoComponent {
     this.variaveis().map((v) => ({ id: v.nome, dependencias: referencias(v.expressao) })),
   );
   readonly grafo = computed(() => analisarDependencias(this.nos()));
-  readonly posicoes = computed(() => {
-    const dependencias = new Map(this.nos().map((no) => [no.id, no.dependencias]));
-    const nivel = new Map<string, number>();
-    const linhas = new Map<number, number>();
-    const posicoes: Record<string, { x: number; y: number }> = {};
-    const ordem = this.grafo().ordem.length ? this.grafo().ordem : [...dependencias.keys()];
-    for (const nome of ordem) {
-      const profundidade = Math.max(
-        0,
-        ...(dependencias.get(nome) ?? []).map((origem) => (nivel.get(origem) ?? -1) + 1),
-      );
-      const linha = linhas.get(profundidade) ?? 0;
-      posicoes[nome] = { x: profundidade * 260, y: linha * 110 };
-      nivel.set(nome, profundidade);
-      linhas.set(profundidade, linha + 1);
+  readonly posicoes = computed(() => calcularLayout(this.nos()));
+  /** Variáveis ligadas diretamente à selecionada, para destacar no desenho. */
+  readonly relacionadas = computed(() => {
+    const nome = this.selecionada();
+    const ligadas = new Set<string>();
+    if (nome) {
+      for (const aresta of this.grafo().arestas) {
+        if (aresta.origem === nome) ligadas.add(aresta.destino);
+        if (aresta.destino === nome) ligadas.add(aresta.origem);
+      }
     }
-    return posicoes;
+    return ligadas;
   });
 
   ajustar(): void {

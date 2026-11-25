@@ -20,7 +20,8 @@
       −
     </button>
     <p class="text-xs text-volsung-muted">
-      Cada seta liga uma variável ao cálculo que a usa. Clique numa variável para editá-la.
+      Cada linha liga uma variável ao cálculo que a usa. Clique numa variável para editá-la e
+      destacar as ligações dela.
     </p>
   </div>
   <div class="motor-canvas" aria-label="Dependências entre variáveis do motor">
@@ -30,7 +31,13 @@
           <f-connection
             [fSourceId]="aresta.origem + ':saida'"
             [fTargetId]="aresta.destino + ':entrada'"
-            fType="segment"
+            fType="bezier"
+            [class.motor-aresta-ativa]="
+              selecionada() === aresta.origem || selecionada() === aresta.destino
+            "
+            [class.motor-aresta-apagada]="
+              selecionada() && selecionada() !== aresta.origem && selecionada() !== aresta.destino
+            "
             [fReassignDisabled]="true"
             [fSelectionDisabled]="true"
           />
@@ -44,6 +51,7 @@
             [fNodeSelectionDisabled]="true"
             class="motor-node"
             [class.motor-selecionado]="selecionada() === variavel.nome"
+            [class.motor-relacionado]="relacionadas().has(variavel.nome)"
           >
             <span
               fConnector
