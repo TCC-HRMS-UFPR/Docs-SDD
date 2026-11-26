@@ -71,6 +71,10 @@ export class AdmissaoDocumentosComponent {
     this.carregar();
   }
 
+  abrirSeletorArquivo(): void {
+    this.campoArquivo()?.nativeElement.click();
+  }
+
   selecionarArquivo(event: Event): void {
     const input = event.target as HTMLInputElement;
     const arquivo = input.files?.item(0) ?? null;

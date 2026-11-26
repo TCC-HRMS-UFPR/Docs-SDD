@@ -77,23 +77,37 @@
             />
           </div>
           <div>
-            <label class="mb-2 block text-sm font-semibold text-volsung-ink" for="arquivoDocumento"
-              >Arquivo</label
+            <span id="rotuloArquivo" class="mb-2 block text-sm font-semibold text-volsung-ink"
+              >Arquivo</span
             >
             <input
               #campoArquivo
               id="arquivoDocumento"
               type="file"
               accept="application/pdf,image/jpeg,image/png"
-              class="block w-full text-sm text-volsung-muted"
-              [disabled]="enviando()"
+              class="hidden"
+              tabindex="-1"
+              aria-hidden="true"
               (change)="selecionarArquivo($event)"
             />
-            @if (arquivoSelecionado(); as arquivo) {
-              <small class="mt-2 block text-sm text-volsung-muted"
-                >{{ arquivo.name }} · {{ formatarTamanho(arquivo.size) }}</small
-              >
-            }
+            <div class="flex flex-wrap items-center gap-3">
+              <p-button
+                type="button"
+                [label]="arquivoSelecionado() ? 'Trocar arquivo' : 'Selecionar arquivo'"
+                icon="pi pi-paperclip"
+                severity="secondary"
+                variant="outlined"
+                [disabled]="enviando()"
+                (onClick)="abrirSeletorArquivo()"
+              />
+              <span class="text-sm text-volsung-muted" aria-live="polite">
+                @if (arquivoSelecionado(); as arquivo) {
+                  {{ arquivo.name }} · {{ formatarTamanho(arquivo.size) }}
+                } @else {
+                  Nenhum arquivo selecionado
+                }
+              </span>
+            </div>
           </div>
         </div>
         <div class="mt-5 flex justify-end">
