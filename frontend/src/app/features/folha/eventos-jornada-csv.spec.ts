@@ -141,6 +141,32 @@ describe('importarEventosJornada', () => {
     ]);
   });
 
+  it('recusa o arquivo sem todas as matrículas ativas e aceita o completo', () => {
+    const ativas = ['MAT-1', 'MAT-2', 'MAT-3'];
+    const parcial = importarEventosJornada(`${CABECALHO}\nMAT-1;0;;`, VARIAVEIS, ativas);
+    expect(parcial.itens).toEqual([]);
+    expect(parcial.erros).toEqual([
+      {
+        mensagem:
+          'Faltam 2 matrículas ativas (o arquivo deve ter todos os colaboradores): MAT-2, MAT-3.',
+      },
+    ]);
+
+    const completo = importarEventosJornada(
+      `${CABECALHO}\nMAT-1;0;;\nMAT-2;1;;\nMAT-3;0;;`,
+      VARIAVEIS,
+      ativas,
+    );
+    expect(completo.erros).toEqual([]);
+    expect(completo.itens).toHaveLength(3);
+  });
+
+  it('gera o modelo com uma linha por matrícula ativa', () => {
+    expect(modeloCsv(VARIAVEIS, ['MAT-1', 'MAT-2'])).toBe(
+      `${CABECALHO}\r\nMAT-1;;;\r\nMAT-2;;;\r\n`,
+    );
+  });
+
   it('gera o modelo com as variáveis ENTRADA do fluxo', () => {
     expect(modeloCsv(VARIAVEIS)).toBe(`${CABECALHO}\r\n`);
   });

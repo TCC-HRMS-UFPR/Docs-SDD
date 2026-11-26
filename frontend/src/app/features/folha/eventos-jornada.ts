@@ -14,6 +14,7 @@ import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { Subscription, filter, finalize, forkJoin, switchMap, take, timer } from 'rxjs';
 
+import { ColaboradoresApiService } from '../../core/services/colaboradores-api.service';
 import { FolhaApiService } from './folha-api.service';
 import {
   CompetenciaResponse,
@@ -42,12 +43,15 @@ export const INTERVALO_ACOMPANHAMENTO_MS = 2000;
 })
 export class EventosJornadaComponent {
   private readonly api = inject(FolhaApiService);
+  private readonly colaboradoresApi = inject(ColaboradoresApiService);
   private readonly destroyRef = inject(DestroyRef);
   readonly referencia = lerAnoMes(inject(ActivatedRoute).snapshot.paramMap.get('anoMes'));
 
   readonly competencia = signal<CompetenciaResponse | null>(null);
   readonly variaveis = signal<VariavelResponse[]>([]);
   readonly uploads = signal<UploadResponse[]>([]);
+  /** O CSV precisa trazer todas estas matrículas. */
+  readonly matriculasAtivas = signal<string[]>([]);
   readonly detalhe = signal<UploadDetalheResponse | null>(null);
   readonly importacao = signal<ResultadoImportacao | null>(null);
   readonly nomeArquivo = signal('');
@@ -88,14 +92,18 @@ export class EventosJornadaComponent {
       competencia: this.api.buscarCompetencia(referencia),
       variaveis: this.api.listarVariaveis(),
       uploads: this.api.listarUploads(referencia),
+      colaboradores: this.colaboradoresApi.listarAtivos(),
     })
       .pipe(
         finalize(() => this.carregando.set(false)),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
-        next: ({ competencia, variaveis, uploads }) => {
+        next: ({ competencia, variaveis, uploads, colaboradores }) => {
           this.competencia.set(competencia);
+          this.matriculasAtivas.set(
+            colaboradores.map((colaborador) => colaborador.matricula).sort(),
+          );
           this.variaveis.set(variaveis);
           this.uploads.set(uploads);
           const emCalculo = uploads.find((upload) => upload.status === 'CALCULANDO');
@@ -109,7 +117,9 @@ export class EventosJornadaComponent {
   }
 
   baixarModelo(): void {
-    const arquivo = new Blob([modeloCsv(this.variaveis())], { type: 'text/csv;charset=utf-8' });
+    const arquivo = new Blob([modeloCsv(this.variaveis(), this.matriculasAtivas())], {
+      type: 'text/csv;charset=utf-8',
+    });
     const url = URL.createObjectURL(arquivo);
     const link = document.createElement('a');
     link.href = url;
@@ -127,7 +137,10 @@ export class EventosJornadaComponent {
     }
     this.mensagemErro.set('');
     this.nomeArquivo.set(arquivo.name);
-    this.importacao.set(importarEventosJornada(await arquivo.text(), this.variaveis()));
+    const conteudo = await arquivo.text();
+    this.importacao.set(
+      importarEventosJornada(conteudo, this.variaveis(), this.matriculasAtivas()),
+    );
   }
 
   descartarArquivo(): void {

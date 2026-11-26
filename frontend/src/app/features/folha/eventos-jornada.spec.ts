@@ -20,6 +20,7 @@ function montar(
   anoMes: string,
   competencia: CompetenciaResponse,
   uploads: UploadResponse[] = [],
+  matriculasAtivas: string[] = ['MAT-00000003', 'MAT-00000004'],
 ): { fixture: ComponentFixture<EventosJornadaComponent>; http: HttpTestingController } {
   TestBed.configureTestingModule({
     imports: [EventosJornadaComponent],
@@ -39,6 +40,9 @@ function montar(
   http.expectOne(`${BASE}/competencias/${anoMes}`).flush(competencia);
   http.expectOne(`${BASE}/variaveis`).flush(VARIAVEIS_SEED);
   http.expectOne(`${BASE}/competencias/${anoMes}/uploads`).flush(uploads);
+  http
+    .expectOne((requisicao) => requisicao.url === '/api/colaboradores')
+    .flush(matriculasAtivas.map((matricula, indice) => ({ id: indice + 1, matricula })));
   fixture.detectChanges();
   return { fixture, http };
 }
@@ -101,6 +105,20 @@ describe('EventosJornadaComponent', () => {
 
     const texto = fixture.nativeElement.textContent as string;
     expect(texto).toContain('Linha 1: INSS é calculada pelo motor');
+    expect(componente.importacao()?.itens).toEqual([]);
+  });
+
+  it('recusa o CSV que não tem todas as matrículas ativas', async () => {
+    const { fixture } = montar('2026-11', competenciaNovembroAberta());
+    const componente = fixture.componentInstance;
+
+    await selecionar(componente, 'matricula;HORAS_EXTRAS_50\nMAT-00000003;2');
+    componente.enviar();
+    fixture.detectChanges();
+
+    const texto = fixture.nativeElement.textContent as string;
+    expect(texto).toContain('Faltam 1 matrícula ativa');
+    expect(texto).toContain('MAT-00000004');
     expect(componente.importacao()?.itens).toEqual([]);
   });
 

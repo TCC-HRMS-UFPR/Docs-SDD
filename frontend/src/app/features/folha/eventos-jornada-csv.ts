@@ -7,12 +7,13 @@ import { EntradaColaboradorRequest, VariavelResponse } from './folha-api.models'
 // - Entrada obrigatória é sempre enviada, inclusive com 0; célula vazia é recusada na própria linha.
 // - Coluna que não é ENTRADA ativa, matrícula repetida e valor negativo ou com mais de 2 casas são
 //   recusados antes de chamar a API, com o número da linha.
+// - O arquivo precisa ter todas as matrículas ativas: um envio parcial é recusado.
 
 export const COLUNA_MATRICULA = 'matricula';
 
 export interface ErroImportacao {
-  /** Linha do arquivo (1 = cabeçalho). */
-  linha: number;
+  /** Linha do arquivo (1 = cabeçalho); ausente quando o erro é do arquivo inteiro. */
+  linha?: number;
   mensagem: string;
 }
 
@@ -36,6 +37,7 @@ const NUMERO = /^\d{1,17}(?:[.,]\d+)?$/;
 export function importarEventosJornada(
   conteudo: string,
   variaveis: readonly VariavelResponse[],
+  matriculasAtivas: readonly string[] = [],
 ): ResultadoImportacao {
   const erros: ErroImportacao[] = [];
   const linhasArquivo = conteudo.replace(/^\uFEFF/, '').split(/\r?\n/);
@@ -153,16 +155,30 @@ export function importarEventosJornada(
   if (!linhas.length && !erros.length) {
     erros.push({ linha: 2, mensagem: 'O arquivo não tem nenhuma matrícula.' });
   }
+  const faltando = matriculasAtivas.filter((matricula) => !matriculas.has(matricula));
+  if (faltando.length) {
+    erros.push({
+      mensagem:
+        `Faltam ${faltando.length} ${faltando.length === 1 ? 'matrícula ativa' : 'matrículas ativas'}` +
+        ` (o arquivo deve ter todos os colaboradores): ${faltando.join(', ')}.`,
+    });
+  }
   if (erros.length) {
     return { colunas, linhas, erros, itens: [] };
   }
   return { colunas, linhas, erros, itens: linhas.map((linha) => item(linha, entradas)) };
 }
 
-/** Cabeçalho do modelo de CSV para as variáveis ENTRADA do fluxo. */
-export function modeloCsv(variaveis: readonly VariavelResponse[]): string {
+/** Modelo de CSV: cabeçalho com as variáveis ENTRADA e uma linha vazia por matrícula ativa. */
+export function modeloCsv(
+  variaveis: readonly VariavelResponse[],
+  matriculasAtivas: readonly string[] = [],
+): string {
   const nomes = variaveis.filter((v) => v.tipo === 'ENTRADA').map((v) => v.nome);
-  return [COLUNA_MATRICULA, ...nomes].join(';') + '\r\n';
+  const vazias = ';'.repeat(nomes.length);
+  return [[COLUNA_MATRICULA, ...nomes].join(';'), ...matriculasAtivas.map((m) => m + vazias)]
+    .map((linha) => linha + '\r\n')
+    .join('');
 }
 
 function item(

@@ -14,7 +14,8 @@
         }
       </h1>
       <p class="mt-2 text-volsung-muted">
-        Um arquivo CSV por envio: uma linha por matrícula e uma coluna por entrada do motor.
+        Um arquivo CSV por envio, sempre com todos os colaboradores: uma linha por matrícula e uma
+        coluna por entrada do motor.
       </p>
     </div>
     @if (competencia(); as atual) {
@@ -45,6 +46,10 @@
           }
           . Separe as colunas com <code>;</code> e use vírgula ou ponto nos decimais (com
           <code>,</code> como separador, use ponto). Entrada opcional vazia vale 0.
+        </p>
+        <p class="mb-4 text-sm text-volsung-muted">
+          O arquivo deve ter as {{ matriculasAtivas().length }} matrículas ativas; o modelo já vem
+          com elas.
         </p>
         <div class="flex flex-wrap items-center gap-3">
           <p-button
@@ -80,7 +85,7 @@
               </p-message>
               <ul class="list-inside list-disc text-sm text-volsung-ink">
                 @for (erro of resultado.erros; track $index) {
-                  <li>Linha {{ erro.linha }}: {{ erro.mensagem }}</li>
+                  <li>{{ erro.linha ? 'Linha ' + erro.linha + ': ' : '' }}{{ erro.mensagem }}</li>
                 }
               </ul>
             </div>
