@@ -61,24 +61,29 @@ UPLOADS = {
         4: {"HORAS_EXTRAS_50": 0, "HORAS_ADICIONAL_NOTURNO": 10}, 5: {"HORAS_EXTRAS_50": 0},
         6: {"HORAS_EXTRAS_50": 0}, 7: {"HORAS_EXTRAS_50": 0}, 8: {"HORAS_EXTRAS_50": 0},
         10: {"HORAS_EXTRAS_50": 0}, 11: {"HORAS_EXTRAS_50": 2, "HORAS_TRABALHADAS": 188}})),
-    # Calculado no início da aplicação (retomada de uploads CALCULANDO). Mariana (afastada) ficou de fora.
-    5: (4, 2, "2026-11-19 16:30:00-03", "CALCULANDO", "MAT-00000007", None, com_dias(4, {
+    # Calculado no início da aplicação (retomada de uploads CALCULANDO).
+    5: (4, 2, "2026-11-19 16:30:00-03", "CALCULANDO", None, None, com_dias(4, {
         1: {"HORAS_EXTRAS_50": 0}, 2: {"HORAS_EXTRAS_50": 3}, 3: {"HORAS_EXTRAS_50": 6, "FALTAS_DIAS": 1},
         4: {"HORAS_EXTRAS_50": 0, "HORAS_ADICIONAL_NOTURNO": 6}, 5: {"HORAS_EXTRAS_50": 0},
-        6: {"HORAS_EXTRAS_50": 2}, 8: {"HORAS_EXTRAS_50": 0},
+        6: {"HORAS_EXTRAS_50": 2}, 7: {"HORAS_EXTRAS_50": 0}, 8: {"HORAS_EXTRAS_50": 0},
         10: {"HORAS_EXTRAS_50": 0}, 11: {"HORAS_EXTRAS_50": 3, "HORAS_TRABALHADAS": 168}})),
 }
 UPLOAD_SELECIONADO = {1: 1, 2: 2, 3: 4, 4: 5}
 
 # Valores por contrato, na ordem de VARIAVEIS_CONTRATUAIS. Contrato 9 está em admissão e fica sem configuração.
-# Estágio (8): sem INSS e FGTS. Aprendiz (10): FGTS de 2%. Horista (11): EH_HORISTA = 1.
-VARIAVEIS_CONTRATUAIS = (2, 19, 20, 21, 22, 23)  # DEPENDENTES_IRRF ... ALIQUOTA_FGTS
+# Estágio (8): sem FGTS. Aprendiz (10): FGTS de 2%. O horista (11) é quem tem HORAS_TRABALHADAS no upload.
+VARIAVEIS_CONTRATUAIS = (2, 19, 21, 23)  # DEPENDENTES_IRRF, HORAS_MENSAIS, PERCENTUAL_INSALUBRIDADE, ALIQUOTA_FGTS
 VALORES_CONTRATUAIS = {
-    1: (0, 220, 0, 0, 1, 0.08), 2: (0, 220, 0, 0.2, 1, 0.08), 3: (1, 200, 0, 0, 1, 0.08),
-    4: (0, 220, 0, 0, 1, 0.08), 5: (0, 220, 0, 0, 1, 0.08), 6: (2, 220, 0, 0, 1, 0.08),
-    7: (0, 220, 0, 0.2, 1, 0.08), 8: (0, 150, 0, 0, 0, 0), 10: (0, 150, 0, 0, 1, 0.02),
-    11: (0, 220, 1, 0, 1, 0.08),
+    1: (0, 220, 0, 0.08), 2: (0, 220, 0.2, 0.08), 3: (1, 200, 0, 0.08),
+    4: (0, 220, 0, 0.08), 5: (0, 220, 0, 0.08), 6: (2, 220, 0, 0.08),
+    7: (0, 220, 0.2, 0.08), 8: (0, 150, 0, 0), 10: (0, 150, 0, 0.02),
+    11: (0, 220, 0, 0.08),
 }
+# AUXILIO_EDUCACAO (3) só em dois contratos.
+AUXILIO_EDUCACAO = {3: 350.00, 8: 200.00}
+
+# Cálculos contratuais: vale-transporte (8) só para empregados; INSS (14) para todos menos o estagiário (8).
+ASSOCIACOES = {8: (2, 3, 5, 7, 10, 11), 14: (1, 2, 3, 4, 5, 6, 7, 10, 11)}
 
 
 def valores_contratuais():
@@ -89,7 +94,18 @@ def valores_contratuais():
             itens.append(f"({proximo}, {contrato}, {variavel}, {valor}, NULL)")
             proximo += 1
         linhas.append("    " + ", ".join(itens))
+    linhas.append("    " + ", ".join(f"({proximo + i}, {contrato}, 3, {valor:.2f}, NULL)"
+                                     for i, (contrato, valor) in enumerate(AUXILIO_EDUCACAO.items())))
     return ",\n".join(linhas)
+
+
+def associacoes():
+    itens, proximo = [], 1
+    for calculo, contratos in ASSOCIACOES.items():
+        for contrato in contratos:
+            itens.append(f"({proximo}, {contrato}, {calculo}, NULL)")
+            proximo += 1
+    return ",\n    ".join(", ".join(itens[i:i + 6]) for i in range(0, len(itens), 6))
 
 
 CABECALHO = """-- Dados de exemplo (perfil "demo"): configuração da folha, competências, uploads e folhas calculadas.
@@ -116,28 +132,25 @@ INSERT INTO variavel (id, fluxo_calculo, nome, tipo, tipo_rubrica, flag_obrigato
     (7, 'FOLHA_PAGAMENTO', 'INSALUBRIDADE', 'CALCULO', 'PROVENTO', false, NULL),
     (8, 'FOLHA_PAGAMENTO', 'VALE_TRANSPORTE', 'CALCULO_CONTRATUAL', 'DESCONTO', false, NULL),
     (9, 'FOLHA_PAGAMENTO', 'SALARIO_HORA', 'CALCULO', NULL, false, NULL),
-    (10, 'FOLHA_PAGAMENTO', 'SALARIO', 'CALCULO', 'PROVENTO', false, NULL),
     (11, 'FOLHA_PAGAMENTO', 'VALOR_HORAS_EXTRAS', 'CALCULO', 'PROVENTO', false, NULL),
     (12, 'FOLHA_PAGAMENTO', 'VALOR_ADICIONAL_NOTURNO', 'CALCULO', 'PROVENTO', false, NULL),
     (13, 'FOLHA_PAGAMENTO', 'BASE_INSS', 'CALCULO', NULL, false, NULL),
-    (14, 'FOLHA_PAGAMENTO', 'INSS', 'CALCULO', 'DESCONTO', false, NULL),
+    (14, 'FOLHA_PAGAMENTO', 'INSS', 'CALCULO_CONTRATUAL', 'DESCONTO', false, NULL),
     (15, 'FOLHA_PAGAMENTO', 'BASE_IRRF', 'CALCULO', NULL, false, NULL),
     (16, 'FOLHA_PAGAMENTO', 'IRRF', 'CALCULO', 'DESCONTO', false, NULL),
     (17, 'FOLHA_PAGAMENTO', 'FGTS', 'CALCULO', 'INFORMATIVO', false, NULL),
     -- Excluída logicamente: mostra que a exclusão preserva a linha.
     (18, 'FOLHA_PAGAMENTO', 'BONUS_ANTIGO', 'ENTRADA', 'PROVENTO', false, '2026-07-15 09:00:00-03'),
     (19, 'FOLHA_PAGAMENTO', 'HORAS_MENSAIS', 'CONTRATUAL', NULL, false, NULL),
-    (20, 'FOLHA_PAGAMENTO', 'EH_HORISTA', 'CONTRATUAL', NULL, false, NULL),
     (21, 'FOLHA_PAGAMENTO', 'PERCENTUAL_INSALUBRIDADE', 'CONTRATUAL', NULL, false, NULL),
-    (22, 'FOLHA_PAGAMENTO', 'CONTRIBUI_INSS', 'CONTRATUAL', NULL, false, NULL),
     (23, 'FOLHA_PAGAMENTO', 'ALIQUOTA_FGTS', 'CONTRATUAL', NULL, false, NULL),
     (24, 'FOLHA_PAGAMENTO', 'HORAS_TRABALHADAS', 'ENTRADA', NULL, false, NULL),
     (25, 'FOLHA_PAGAMENTO', 'DIAS_TRABALHADOS', 'ENTRADA', NULL, false, NULL),
     (26, 'FOLHA_PAGAMENTO', 'DIAS_UTEIS', 'ENTRADA', NULL, false, NULL),
     (27, 'FOLHA_PAGAMENTO', 'DIAS_REPOUSO', 'ENTRADA', NULL, false, NULL),
     (28, 'FOLHA_PAGAMENTO', 'SALARIO_MINIMO', 'CALCULO', NULL, false, NULL),
-    (29, 'FOLHA_PAGAMENTO', 'SALARIO_MENSALISTA', 'CALCULO', NULL, false, NULL),
-    (30, 'FOLHA_PAGAMENTO', 'SALARIO_HORISTA', 'CALCULO', NULL, false, NULL),
+    (29, 'FOLHA_PAGAMENTO', 'SALARIO_MENSALISTA', 'CALCULO', 'PROVENTO', false, NULL),
+    (30, 'FOLHA_PAGAMENTO', 'SALARIO_HORISTA', 'CALCULO', 'PROVENTO', false, NULL),
     (31, 'FOLHA_PAGAMENTO', 'DSR', 'CALCULO', 'PROVENTO', false, NULL),
     (32, 'FOLHA_PAGAMENTO', 'IRRF_TABELA', 'CALCULO', NULL, false, NULL),
     (33, 'FOLHA_PAGAMENTO', 'REDUCAO_IRRF', 'CALCULO', NULL, false, NULL);
@@ -147,31 +160,29 @@ INSERT INTO variavel (id, fluxo_calculo, nome, tipo, tipo_rubrica, flag_obrigato
 INSERT INTO calculo (id_variavel, expressao) VALUES
     (28, '1621.00'),
     (9, '#HORAS_MENSAIS > 0 ? #REMUNERACAO / #HORAS_MENSAIS : 0'),
-    (29, '(#DIAS_TRABALHADOS > 0 ? #REMUNERACAO * #DIAS_TRABALHADOS / 30 : #REMUNERACAO) - #REMUNERACAO * #FALTAS_DIAS / 30'),
+    (29, '#HORAS_TRABALHADAS > 0 ? 0 : (#DIAS_TRABALHADOS > 0 ? #REMUNERACAO * #DIAS_TRABALHADOS / 30 : #REMUNERACAO) - #REMUNERACAO * #FALTAS_DIAS / 30'),
     (30, '#SALARIO_HORA * #HORAS_TRABALHADAS'),
-    (10, '#EH_HORISTA > 0 ? #SALARIO_HORISTA : #SALARIO_MENSALISTA'),
     (11, '#SALARIO_HORA * 1.5 * #HORAS_EXTRAS_50'),
     (12, '#SALARIO_HORA * 0.2 * #HORAS_ADICIONAL_NOTURNO'),
-    (31, '#DIAS_UTEIS > 0 ? (#EH_HORISTA * #SALARIO_HORISTA + #VALOR_HORAS_EXTRAS + #VALOR_ADICIONAL_NOTURNO) * #DIAS_REPOUSO / #DIAS_UTEIS : 0'),
+    (31, '#DIAS_UTEIS > 0 ? (#SALARIO_HORISTA + #VALOR_HORAS_EXTRAS + #VALOR_ADICIONAL_NOTURNO) * #DIAS_REPOUSO / #DIAS_UTEIS : 0'),
     (7, '#SALARIO_MINIMO * #PERCENTUAL_INSALUBRIDADE'),
-    (8, '#SALARIO * 0.06'),
-    (13, '#SALARIO + #DSR + #VALOR_HORAS_EXTRAS + #VALOR_ADICIONAL_NOTURNO + #INSALUBRIDADE'),
-    (14, '#CONTRIBUI_INSS * (#BASE_INSS <= 1621.00 ? #BASE_INSS * 0.075 : (#BASE_INSS <= 2902.84 ? #BASE_INSS * 0.09 - 24.315 : (#BASE_INSS <= 4354.27 ? #BASE_INSS * 0.12 - 111.4002 : (#BASE_INSS <= 8475.55 ? #BASE_INSS * 0.14 - 198.4856 : 988.0914))))'),
+    (8, '(#SALARIO_MENSALISTA + #SALARIO_HORISTA) * 0.06'),
+    (13, '#SALARIO_MENSALISTA + #SALARIO_HORISTA + #DSR + #VALOR_HORAS_EXTRAS + #VALOR_ADICIONAL_NOTURNO + #INSALUBRIDADE'),
+    (14, '#BASE_INSS <= 1621.00 ? #BASE_INSS * 0.075 : (#BASE_INSS <= 2902.84 ? #BASE_INSS * 0.09 - 24.315 : (#BASE_INSS <= 4354.27 ? #BASE_INSS * 0.12 - 111.4002 : (#BASE_INSS <= 8475.55 ? #BASE_INSS * 0.14 - 198.4856 : 988.0914)))'),
     (15, '#BASE_INSS - (#INSS + #DEPENDENTES_IRRF * 189.59 > 607.20 ? #INSS + #DEPENDENTES_IRRF * 189.59 : 607.20)'),
     (32, '#BASE_IRRF <= 2428.80 ? 0 : (#BASE_IRRF <= 2826.65 ? #BASE_IRRF * 0.075 - 182.16 : (#BASE_IRRF <= 3751.05 ? #BASE_IRRF * 0.15 - 394.16 : (#BASE_IRRF <= 4664.68 ? #BASE_IRRF * 0.225 - 675.49 : #BASE_IRRF * 0.275 - 908.73)))'),
     (33, '#BASE_INSS <= 5000 ? #IRRF_TABELA : (#BASE_INSS <= 7350 ? (978.62 - 0.133145 * #BASE_INSS < #IRRF_TABELA ? 978.62 - 0.133145 * #BASE_INSS : #IRRF_TABELA) : 0)'),
     (16, '#IRRF_TABELA - #REDUCAO_IRRF'),
     (17, '#BASE_INSS * #ALIQUOTA_FGTS');
 
--- Configuração por contrato: DEPENDENTES_IRRF, HORAS_MENSAIS, EH_HORISTA, PERCENTUAL_INSALUBRIDADE, CONTRIBUI_INSS e
--- ALIQUOTA_FGTS em todos os contratos; AUXILIO_EDUCACAO só em dois.
+-- Configuração por contrato: DEPENDENTES_IRRF, HORAS_MENSAIS, PERCENTUAL_INSALUBRIDADE e ALIQUOTA_FGTS em todos os
+-- contratos; AUXILIO_EDUCACAO só em dois.
 INSERT INTO entrada_contratual (id, id_contrato, id_variavel, valor, hora_exclusao) VALUES
-""" + valores_contratuais() + """,
-    (61, 3, 3, 350.00, NULL), (62, 8, 3, 200.00, NULL);
+""" + valores_contratuais() + """;
 
--- Vale-transporte só para empregados (não para o estagiário).
+-- Vale-transporte só para empregados; INSS para todos menos o estagiário (sem INSS, o IRRF dele não é calculado).
 INSERT INTO associacao_calculo_contratual (id, id_contrato, id_calculo, hora_exclusao) VALUES
-    (1, 2, 8, NULL), (2, 3, 8, NULL), (3, 5, 8, NULL), (4, 7, 8, NULL), (5, 10, 8, NULL), (6, 11, 8, NULL);
+    """ + associacoes() + """;
 """
 
 

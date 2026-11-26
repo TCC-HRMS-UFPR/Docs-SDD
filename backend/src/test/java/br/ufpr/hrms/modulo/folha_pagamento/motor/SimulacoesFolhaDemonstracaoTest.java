@@ -67,16 +67,17 @@ class SimulacoesFolhaDemonstracaoTest {
             }
             configuracao.add(variavel);
         }
-        assertThat(configuracao).hasSize(32);
+        assertThat(configuracao).hasSize(29);
     }
 
     @Test
     void mensalistaComHorasExtrasEFalta() {
         Map<String, BigDecimal> valores = calcular(
                 Map.of("HORAS_EXTRAS_50", "12", "FALTAS_DIAS", "1", "DIAS_UTEIS", "25", "DIAS_REPOUSO", "5"),
-                contrato("3500.00", "220", "0", "2", "0.08"));
+                contrato("3500.00", "220", "2", "0.08"));
 
-        assertThat(valores.get("SALARIO")).isEqualByComparingTo("3383.33");
+        assertThat(valores.get("SALARIO_MENSALISTA")).isEqualByComparingTo("3383.33");
+        assertThat(valores.get("SALARIO_HORISTA")).isEqualByComparingTo("0");
         assertThat(valores.get("VALOR_HORAS_EXTRAS")).isEqualByComparingTo("286.36");
         assertThat(valores.get("DSR")).isEqualByComparingTo("57.27");
         assertThat(valores.get("BASE_INSS")).isEqualByComparingTo("3726.96");
@@ -93,10 +94,11 @@ class SimulacoesFolhaDemonstracaoTest {
         Map<String, BigDecimal> valores = calcular(
                 Map.of("HORAS_TRABALHADAS", "174", "HORAS_EXTRAS_50", "10", "HORAS_ADICIONAL_NOTURNO", "12",
                         "DIAS_UTEIS", "25", "DIAS_REPOUSO", "5"),
-                contrato("3960.00", "220", "1", "1", "0.08"));
+                contrato("3960.00", "220", "1", "0.08"));
 
         assertThat(valores.get("SALARIO_HORA")).isEqualByComparingTo("18");
-        assertThat(valores.get("SALARIO")).isEqualByComparingTo("3132.00");
+        assertThat(valores.get("SALARIO_HORISTA")).isEqualByComparingTo("3132.00");
+        assertThat(valores.get("SALARIO_MENSALISTA")).isEqualByComparingTo("0");
         assertThat(valores.get("VALOR_HORAS_EXTRAS")).isEqualByComparingTo("270.00");
         assertThat(valores.get("VALOR_ADICIONAL_NOTURNO")).isEqualByComparingTo("43.20");
         assertThat(valores.get("DSR")).isEqualByComparingTo("689.04");
@@ -113,10 +115,10 @@ class SimulacoesFolhaDemonstracaoTest {
         // Hora mínima = salário mínimo / 220 (R$ 1.621,00 / 220).
         Map<String, BigDecimal> valores = calcular(
                 Map.of("HORAS_TRABALHADAS", "119", "DIAS_UTEIS", "25", "DIAS_REPOUSO", "5"),
-                contrato("1621.00", "220", "1", "0", "0.02"));
+                contrato("1621.00", "220", "0", "0.02"));
 
         assertThat(valores.get("SALARIO_HORA")).isEqualByComparingTo("7.3681818182");
-        assertThat(valores.get("SALARIO")).isEqualByComparingTo("876.81");
+        assertThat(valores.get("SALARIO_HORISTA")).isEqualByComparingTo("876.81");
         assertThat(valores.get("DSR")).isEqualByComparingTo("175.36");
         assertThat(valores.get("BASE_INSS")).isEqualByComparingTo("1052.17");
         assertThat(valores.get("INSS")).isEqualByComparingTo("78.91");
@@ -126,14 +128,13 @@ class SimulacoesFolhaDemonstracaoTest {
     }
 
     private static Map<String, String> contrato(
-            String remuneracao, String horasMensais, String horista, String dependentes, String aliquotaFgts
+            String remuneracao, String horasMensais, String dependentes, String aliquotaFgts
     ) {
-        return Map.of("REMUNERACAO", remuneracao, "HORAS_MENSAIS", horasMensais, "EH_HORISTA", horista,
-                "DEPENDENTES_IRRF", dependentes, "PERCENTUAL_INSALUBRIDADE", "0", "CONTRIBUI_INSS", "1",
-                "ALIQUOTA_FGTS", aliquotaFgts);
+        return Map.of("REMUNERACAO", remuneracao, "HORAS_MENSAIS", horasMensais, "DEPENDENTES_IRRF", dependentes,
+                "PERCENTUAL_INSALUBRIDADE", "0", "ALIQUOTA_FGTS", aliquotaFgts);
     }
 
-    // Entradas não informadas valem 0, como no processamento do upload; sem vale-transporte nem auxílio.
+    // Entradas não informadas valem 0, como no processamento do upload; com INSS, sem vale-transporte nem auxílio.
     private static Map<String, BigDecimal> calcular(Map<String, String> entradas, Map<String, String> contratuais) {
         Map<String, BigDecimal> todasEntradas = new HashMap<>();
         configuracao.stream().filter(v -> v.getTipo() == TipoVariavel.ENTRADA)
@@ -141,7 +142,7 @@ class SimulacoesFolhaDemonstracaoTest {
         Map<String, BigDecimal> valoresContrato = new HashMap<>();
         contratuais.forEach((nome, valor) -> valoresContrato.put(nome, new BigDecimal(valor)));
         ResultadoCalculo resultado = GrafoCalculo.construir(configuracao)
-                .calcular(new EntradasCalculo(todasEntradas, valoresContrato, Set.of()));
+                .calcular(new EntradasCalculo(todasEntradas, valoresContrato, Set.of("INSS")));
         Map<String, BigDecimal> porNome = new LinkedHashMap<>();
         resultado.valores().forEach((variavel, valor) -> porNome.put(variavel.getNome(), valor));
         return porNome;

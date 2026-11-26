@@ -9,13 +9,9 @@
     }
   </h3>
   <p class="mb-2 text-sm text-slate-500">Valores usados no cálculo da folha deste contrato.</p>
-  <ul class="mb-4 list-disc pl-5 text-sm text-slate-600">
-    <li>
-      Campos de sim ou não (como "É horista" e "Contribui INSS"): use <strong>1</strong> para sim e
-      <strong>0</strong> para não.
-    </li>
-    <li>Percentuais e alíquotas vão em fração: 8% é <strong>0,08</strong>.</li>
-  </ul>
+  <p class="mb-4 text-sm text-slate-600">
+    Percentuais e alíquotas vão em fração: 8% é <strong>0,08</strong>.
+  </p>
 
   @if (mensagemSucesso()) {
     <p-message severity="success" styleClass="mb-4 w-full">{{ mensagemSucesso() }}</p-message>

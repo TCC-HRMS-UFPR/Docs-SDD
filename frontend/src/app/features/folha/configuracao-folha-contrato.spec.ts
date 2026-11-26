@@ -112,10 +112,10 @@ describe('ConfiguracaoFolhaContratoComponent', () => {
     );
   });
 
-  it('orienta o preenchimento de sim/não e de percentuais', () => {
+  it('orienta o preenchimento de percentuais, sem campos de sim ou não', () => {
     const texto: string = fixture.nativeElement.textContent;
 
-    expect(texto).toContain('use 1 para sim e 0 para não');
+    expect(texto).not.toContain('1 para sim');
     expect(texto).toContain('8% é 0,08');
   });
 

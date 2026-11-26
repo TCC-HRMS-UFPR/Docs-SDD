@@ -12,7 +12,7 @@ Os valores abaixo são conferidos pelo teste `SimulacoesFolhaDemonstracaoTest.ap
 
 | Parâmetro | Valor |
 |---|---:|
-| Tipo de contrato | Jovem aprendiz, remunerado por hora (`EH_HORISTA` = 1) |
+| Tipo de contrato | Jovem aprendiz, remunerado por hora (informa `HORAS_TRABALHADAS` no upload) |
 | Valor da hora | salário mínimo / 220 (`REMUNERACAO` = R$ 1.621,00; `HORAS_MENSAIS` = 220) |
 | Jornada semanal | 30 horas (5 horas por dia) |
 | Dias úteis | 25 |

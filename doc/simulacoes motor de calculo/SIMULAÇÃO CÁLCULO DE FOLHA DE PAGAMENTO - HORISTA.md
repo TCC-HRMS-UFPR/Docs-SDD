@@ -12,7 +12,7 @@ Os valores abaixo são conferidos pelo teste `SimulacoesFolhaDemonstracaoTest.ho
 
 | Parâmetro | Valor |
 |---|---:|
-| Regime de remuneração | Horista (`EH_HORISTA` = 1) |
+| Regime de remuneração | Horista (informa `HORAS_TRABALHADAS` no upload) |
 | Valor da hora | R$ 18,00 (`REMUNERACAO` = 18,00 × 220 = R$ 3.960,00; `HORAS_MENSAIS` = 220) |
 | Jornada semanal | 44 horas |
 | Dias úteis | 25 |
