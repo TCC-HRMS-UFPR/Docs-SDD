@@ -76,7 +76,6 @@ describe('AdmissaoContratoComponent', () => {
       dataAdmissao: '2026-10-01',
       dataTerminoPrevista: '',
       remuneracaoAtual: 3500,
-      clausulaAssecuratoria: false,
     });
 
     component.salvar();
@@ -115,7 +114,6 @@ describe('AdmissaoContratoComponent', () => {
       dataAdmissao: '2026-10-01',
       dataTerminoPrevista: '',
       remuneracaoAtual: 3500,
-      clausulaAssecuratoria: false,
     });
   });
 });

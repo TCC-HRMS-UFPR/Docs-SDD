@@ -494,7 +494,6 @@
                   <th class="p-2">CPF</th>
                   <th class="p-2">Parentesco</th>
                   <th class="p-2">Idade</th>
-                  <th class="p-2">Incidências</th>
                   <th class="p-2"><span class="sr-only">Ações</span></th>
                 </tr>
               </thead>
@@ -505,23 +504,6 @@
                     <td class="p-2">{{ mascararCpf(dependente.cpf) }}</td>
                     <td class="p-2">{{ rotuloParentesco(dependente.grauParentesco) }}</td>
                     <td class="p-2">{{ dependente.idade }} anos</td>
-                    <td class="p-2">
-                      @if (dependente.incideIrrf) {
-                        <span
-                          class="mr-1 inline-flex rounded-full bg-blue-50 px-2 py-1 text-xs text-blue-700"
-                          >IRRF</span
-                        >
-                      }
-                      @if (dependente.elegivelSalarioFamilia) {
-                        <span
-                          class="inline-flex rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-700"
-                          >Salário-família</span
-                        >
-                      }
-                      @if (!dependente.incideIrrf && !dependente.elegivelSalarioFamilia) {
-                        <span class="text-slate-500">—</span>
-                      }
-                    </td>
                     <td class="whitespace-nowrap p-2 text-right">
                       <p-button
                         label="Editar"
@@ -638,10 +620,6 @@
                 >A remuneração deve respeitar a faixa salarial do cargo.</p-message
               >
             }
-            <label class="flex items-center gap-2 text-sm font-medium md:col-span-2"
-              ><input type="checkbox" formControlName="clausulaAssecuratoria" /> Contrato contém
-              cláusula assecuratória.</label
-            >
           </div>
           @if (sucessoContrato()) {
             <p-message severity="success" styleClass="mb-3 w-full">{{
@@ -792,22 +770,6 @@
           placeholder="Selecione"
         />
       </label>
-      <fieldset class="space-y-3 rounded-lg bg-slate-50 p-4">
-        <legend class="px-1 text-sm font-semibold">Incidências</legend>
-        <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" formControlName="incideIrrf" />
-          Dependente para dedução de IRRF
-        </label>
-        <label class="flex items-center gap-2 text-sm">
-          <input type="checkbox" formControlName="elegivelSalarioFamilia" />
-          Elegível ao salário-família
-        </label>
-        @if (dependenteForm.controls.elegivelSalarioFamilia.disabled) {
-          <small class="block text-slate-500"
-            >A elegibilidade por idade é permitida até 14 anos.</small
-          >
-        }
-      </fieldset>
       <div class="flex justify-end gap-3 pt-2">
         <p-button
           type="button"

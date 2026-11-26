@@ -25,7 +25,6 @@ import {
 import {
   cpfValidator,
   textoObrigatorio,
-  temAteQuatorzeAnos,
   digitsOnly,
   formatCpf,
   pastDateValidator,
@@ -41,8 +40,6 @@ type DependenteForm = FormGroup<{
   cpf: FormControl<string>;
   dataNascimento: FormControl<string>;
   grauParentesco: FormControl<GrauParentesco | ''>;
-  incideIrrf: FormControl<boolean>;
-  elegivelSalarioFamilia: FormControl<boolean>;
 }>;
 
 @Component({
@@ -109,12 +106,8 @@ export class AdmissaoDependentesComponent {
         dados?.grauParentesco ?? '',
         Validators.required,
       ),
-      incideIrrf: this.formBuilder.control(dados?.incideIrrf ?? false),
-      elegivelSalarioFamilia: this.formBuilder.control(dados?.elegivelSalarioFamilia ?? false),
     });
-    grupo.controls.dataNascimento.valueChanges.subscribe(() => this.atualizarElegibilidade(grupo));
     grupo.controls.cpf.valueChanges.subscribe(() => this.atualizarDuplicidadeDeCpf());
-    this.atualizarElegibilidade(grupo);
     this.dependentes.push(grupo);
   }
 
@@ -134,11 +127,6 @@ export class AdmissaoDependentesComponent {
     if (!possuiDependentes) {
       this.dependentes.clear();
     }
-  }
-
-  elegivelSalarioFamiliaPermitido(index: number): boolean {
-    const dataNascimento = this.dependentes.at(index).get('dataNascimento')?.value as string;
-    return temAteQuatorzeAnos(dataNascimento);
   }
 
   campoInvalido(index: number, campo: string): boolean {
@@ -222,20 +210,10 @@ export class AdmissaoDependentesComponent {
       cpf: digitsOnly(dependente.cpf),
       dataNascimento: dependente.dataNascimento,
       grauParentesco: dependente.grauParentesco as GrauParentesco,
-      incideIrrf: dependente.incideIrrf,
-      elegivelSalarioFamilia: dependente.elegivelSalarioFamilia,
+      // Incidências não são usadas pela folha (o motor tem as próprias variáveis), mas a API as exige.
+      incideIrrf: false,
+      elegivelSalarioFamilia: false,
     }));
-  }
-
-  private atualizarElegibilidade(grupo: DependenteForm): void {
-    const campoElegibilidade = grupo.get('elegivelSalarioFamilia');
-    const dataNascimento = grupo.get('dataNascimento')?.value as string;
-    if (temAteQuatorzeAnos(dataNascimento)) {
-      campoElegibilidade?.enable({ emitEvent: false });
-      return;
-    }
-    campoElegibilidade?.setValue(false, { emitEvent: false });
-    campoElegibilidade?.disable({ emitEvent: false });
   }
 
   private atualizarDuplicidadeDeCpf(): void {

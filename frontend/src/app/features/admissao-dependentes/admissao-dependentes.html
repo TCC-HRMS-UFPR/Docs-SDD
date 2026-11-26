@@ -209,34 +209,6 @@
                     <small class="mt-1 block text-sm text-red-600">Selecione o parentesco.</small>
                   }
                 </div>
-
-                <fieldset
-                  class="flex flex-wrap gap-x-6 gap-y-3 rounded-lg bg-slate-50 p-4 md:col-span-2"
-                >
-                  <legend class="px-1 text-sm font-semibold text-volsung-ink">
-                    Incidências informadas pelo RH
-                  </legend>
-                  <label class="flex items-center gap-2 text-sm text-volsung-ink">
-                    <input formControlName="incideIrrf" type="checkbox" />
-                    Incide IRRF
-                  </label>
-                  <label class="flex items-center gap-2 text-sm text-volsung-ink">
-                    <input
-                      formControlName="elegivelSalarioFamilia"
-                      type="checkbox"
-                      [attr.aria-describedby]="'salario-familia-' + index"
-                    />
-                    Elegível ao salário-família
-                  </label>
-                  @if (!elegivelSalarioFamiliaPermitido(index)) {
-                    <small
-                      [id]="'salario-familia-' + index"
-                      class="basis-full text-sm text-volsung-muted"
-                    >
-                      A elegibilidade por idade é permitida até 14 anos.
-                    </small>
-                  }
-                </fieldset>
               </div>
             </section>
           }

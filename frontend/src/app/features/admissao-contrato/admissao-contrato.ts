@@ -64,7 +64,6 @@ export class AdmissaoContratoComponent {
       Validators.min(0.01),
       decimalValidator(2),
     ]),
-    clausulaAssecuratoria: this.formBuilder.control(false),
   });
 
   readonly carregando = signal(true);
@@ -209,7 +208,6 @@ export class AdmissaoContratoComponent {
       dataAdmissao: admissao.contrato.dataAdmissao,
       dataTerminoPrevista: admissao.contrato.dataTerminoPrevista ?? '',
       remuneracaoAtual: admissao.contrato.remuneracaoAtual,
-      clausulaAssecuratoria: admissao.contrato.clausulaAssecuratoria,
     });
   }
 
@@ -223,7 +221,8 @@ export class AdmissaoContratoComponent {
       dataAdmissao: value.dataAdmissao ?? '',
       dataTerminoPrevista: value.dataTerminoPrevista || null,
       remuneracaoAtual: value.remuneracaoAtual as number,
-      clausulaAssecuratoria: value.clausulaAssecuratoria ?? false,
+      // Não é usada pela folha, mas a API exige o campo.
+      clausulaAssecuratoria: false,
     };
   }
 

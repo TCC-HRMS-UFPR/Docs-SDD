@@ -54,8 +54,6 @@ describe('AdmissaoDependentesComponent', () => {
       cpf: '390.533.447-05',
       dataNascimento: '2018-04-10',
       grauParentesco: 'FILHO_A',
-      incideIrrf: true,
-      elegivelSalarioFamilia: true,
     });
 
     component.salvar();
@@ -69,8 +67,8 @@ describe('AdmissaoDependentesComponent', () => {
           cpf: '39053344705',
           dataNascimento: '2018-04-10',
           grauParentesco: 'FILHO_A',
-          incideIrrf: true,
-          elegivelSalarioFamilia: true,
+          incideIrrf: false,
+          elegivelSalarioFamilia: false,
         },
       ],
     });
@@ -89,7 +87,7 @@ describe('AdmissaoDependentesComponent', () => {
     request.flush({ admissaoId: 7, status: 'ADMISSAO_EM_ANDAMENTO', dependentes: [] });
   });
 
-  it('rejeita data de nascimento futura e não libera salário-família', () => {
+  it('rejeita data de nascimento futura', () => {
     carregarAdmissao(httpTesting);
     component.adicionarDependente();
     const dependente = component.dependentes.at(0);
@@ -97,8 +95,6 @@ describe('AdmissaoDependentesComponent', () => {
     dependente.controls['dataNascimento'].setValue('2999-01-01');
 
     expect(dependente.controls['dataNascimento'].errors?.['dataInvalida']).toBe(true);
-    expect(component.elegivelSalarioFamiliaPermitido(0)).toBe(false);
-    expect(dependente.controls['elegivelSalarioFamilia'].disabled).toBe(true);
   });
 
   it('marca CPFs duplicados antes do envio', () => {

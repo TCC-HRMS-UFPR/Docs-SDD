@@ -57,13 +57,13 @@ import {
   cpfValidator,
   decimalValidator,
   dateValidator,
+  temAteQuatorzeAnos,
   textoObrigatorio,
   UF_PATTERN,
   TELEFONE_PATTERN,
   formatTelefone,
   formatCpf,
   formatCep,
-  temAteQuatorzeAnos,
   pastDateValidator,
 } from '../../../core/forms/input.validators';
 
@@ -177,7 +177,6 @@ export class FuncionariosRhComponent {
       Validators.min(0.01),
       decimalValidator(2),
     ]),
-    clausulaAssecuratoria: this.formBuilder.control(false),
     dataVigencia: this.formBuilder.control(this.dataAtual(), [
       Validators.required,
       dateValidator(),
@@ -189,8 +188,6 @@ export class FuncionariosRhComponent {
     cpf: this.formBuilder.control('', [Validators.required, cpfValidator()]),
     dataNascimento: this.formBuilder.control('', [Validators.required, pastDateValidator()]),
     grauParentesco: this.formBuilder.control<GrauParentesco | ''>('', Validators.required),
-    incideIrrf: this.formBuilder.control(false),
-    elegivelSalarioFamilia: this.formBuilder.control(false),
   });
 
   readonly sexoOptions: Opcao<Sexo>[] = [
@@ -280,9 +277,6 @@ export class FuncionariosRhComponent {
     this.destroyRef.onDestroy(() => this.descartarFoto());
     this.listar();
     this.carregarCatalogos();
-    this.dependenteForm.controls.dataNascimento.valueChanges.subscribe(() =>
-      this.atualizarElegibilidadeDependente(),
-    );
   }
 
   listar(): void {
@@ -576,6 +570,8 @@ export class FuncionariosRhComponent {
     this.colaboradoresApi
       .atualizarContrato(colaborador.id, {
         ...dados,
+        // Não é usada pela folha; reenvia o valor atual para não contar como alteração.
+        clausulaAssecuratoria: colaborador.contrato.clausulaAssecuratoria,
         tipoContrato: dados.tipoContrato as TipoContrato,
         dataTerminoPrevista: dados.dataTerminoPrevista || null,
         motivo: dados.motivo as MotivoAlteracaoContratual,
@@ -610,10 +606,7 @@ export class FuncionariosRhComponent {
       cpf: '',
       dataNascimento: '',
       grauParentesco: '',
-      incideIrrf: false,
-      elegivelSalarioFamilia: false,
     });
-    this.atualizarElegibilidadeDependente();
     this.dialogDependenteVisivel.set(true);
   }
 
@@ -624,10 +617,7 @@ export class FuncionariosRhComponent {
       cpf: formatCpf(dependente.cpf),
       dataNascimento: dependente.dataNascimento,
       grauParentesco: dependente.grauParentesco,
-      incideIrrf: dependente.incideIrrf,
-      elegivelSalarioFamilia: dependente.elegivelSalarioFamilia,
     });
-    this.atualizarElegibilidadeDependente();
     this.dialogDependenteVisivel.set(true);
   }
 
@@ -804,7 +794,6 @@ export class FuncionariosRhComponent {
       tipoContrato: colaborador.contrato.tipoContrato,
       dataTerminoPrevista: colaborador.contrato.dataTerminoPrevista ?? '',
       remuneracaoAtual: colaborador.contrato.remuneracaoAtual,
-      clausulaAssecuratoria: colaborador.contrato.clausulaAssecuratoria,
       dataVigencia: this.dataAtual(),
       motivo: '',
     });
@@ -841,19 +830,12 @@ export class FuncionariosRhComponent {
       cpf: dados.cpf.replace(/\D/g, ''),
       dataNascimento: dados.dataNascimento,
       grauParentesco: dados.grauParentesco as GrauParentesco,
-      incideIrrf: dados.incideIrrf,
-      elegivelSalarioFamilia: dados.elegivelSalarioFamilia,
+      // Não são usadas pela folha; na edição, mantém o que já estava gravado.
+      incideIrrf: this.dependenteEmEdicao()?.incideIrrf ?? false,
+      elegivelSalarioFamilia:
+        (this.dependenteEmEdicao()?.elegivelSalarioFamilia ?? false) &&
+        temAteQuatorzeAnos(dados.dataNascimento),
     };
-  }
-
-  private atualizarElegibilidadeDependente(): void {
-    const controle = this.dependenteForm.controls.elegivelSalarioFamilia;
-    if (temAteQuatorzeAnos(this.dependenteForm.controls.dataNascimento.value)) {
-      controle.enable({ emitEvent: false });
-      return;
-    }
-    controle.setValue(false, { emitEvent: false });
-    controle.disable({ emitEvent: false });
   }
 
   formatarTelefone(): void {

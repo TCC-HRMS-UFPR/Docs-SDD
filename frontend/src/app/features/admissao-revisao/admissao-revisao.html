@@ -128,8 +128,6 @@
                   <th class="p-3">Nome</th>
                   <th class="p-3">CPF</th>
                   <th class="p-3">Parentesco</th>
-                  <th class="p-3">IRRF</th>
-                  <th class="p-3">Salário-família</th>
                 </tr>
               </thead>
               <tbody>
@@ -140,8 +138,6 @@
                     </td>
                     <td class="p-3">{{ formatarCpf(dependente.cpf) }}</td>
                     <td class="p-3">{{ rotuloParentesco(dependente.grauParentesco) }}</td>
-                    <td class="p-3">{{ dependente.incideIrrf ? 'Sim' : 'Não' }}</td>
-                    <td class="p-3">{{ dependente.elegivelSalarioFamilia ? 'Sim' : 'Não' }}</td>
                   </tr>
                 }
               </tbody>
