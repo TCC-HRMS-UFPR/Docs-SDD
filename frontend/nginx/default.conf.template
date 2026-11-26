@@ -32,6 +32,18 @@ server {
         proxy_set_header X-Forwarded-Port 443;
     }
 
+    # Documentos de admissão vão até 10 MiB; a margem cobre o envelope multipart.
+    location ~ ^/api/admissoes/[0-9]+/documentos$ {
+        client_max_body_size 11m;
+        proxy_pass http://backend:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Port 443;
+    }
+
     location ~ ^/api/colaboradores/[0-9]+/foto$ {
         client_max_body_size 3m;
         proxy_pass http://backend:8080;
