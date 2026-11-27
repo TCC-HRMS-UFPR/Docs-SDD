@@ -1,0 +1,29 @@
+---
+title: sd HU005 - Realizar Primeiro Acesso
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor U as : Colaborador recém-admitido
+    participant T@{ "type": "boundary", "alias": "Tela de Login" }
+    participant KC as «sistema» Keycloak
+
+    U->>+T: 1: entrar(login, senhaTemporaria)
+    T->>+KC: 1.1: autenticar(login, senhaTemporaria)
+    KC--)-T: atualização de senha obrigatória
+    T--)-U: formulário de nova senha
+
+    U->>+T: 2: atualizarSenha(senha, confirmacao)
+    T->>+KC: 2.1: atualizarSenha(senha, confirmacao)
+    KC->>KC: 2.1.1: aplicarPolitica(senha)
+    alt senha aceita
+        KC--)T: token com os perfis
+        T--)U: página inicial
+    else senha inválida ou troca cancelada
+        KC--)T: erros
+        T--)U: atualização continua pendente
+    end
+    deactivate KC
+    deactivate T

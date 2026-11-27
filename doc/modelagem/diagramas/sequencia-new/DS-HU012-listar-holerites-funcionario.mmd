@@ -1,0 +1,24 @@
+---
+title: sd HU012 - Listar Holerites Funcionário
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor RH as : Funcionário de RH
+    participant T@{ "type": "boundary", "alias": "Tela Holerites do Funcionário" }
+    participant FC as : FluxoCalculo
+    participant S as : StatusCompetenciaFluxoCalculo
+    participant CP as : Competencia
+
+    RH->>+T: 1: acionaTela(colaborador)
+    T->>+FC: 1.1: getStatusCompetencias()
+    loop para cada competência do fluxo
+        FC->>+S: 1.1.1: getUploadUtilizado()
+        S->>+CP: 1.1.1.1: getAnoMes()
+        CP--)-S:
+        S--)-FC:
+    end
+    FC--)-T: competências com upload utilizado
+    T--)-RH: competências calculadas, publicadas ou não

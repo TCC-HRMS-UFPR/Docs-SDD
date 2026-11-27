@@ -1,0 +1,34 @@
+---
+title: sd HU003 - Definir Nova Senha
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor U as : Usuário que solicitou recuperação
+    participant T@{ "type": "boundary", "alias": "Tela Nova Senha" }
+    participant KC as «sistema» Keycloak
+
+    U->>+T: 1: abrirLink(token)
+    T->>+KC: 1.1: validarToken(token)
+    KC--)-T:
+    alt link válido
+        T--)U: formulário de nova senha
+    else link expirado, inválido ou já utilizado
+        T--)U: link inválido, solicitar nova recuperação
+    end
+    deactivate T
+
+    U->>+T: 2: redefinir(senha, confirmacao)
+    T->>+KC: 2.1: atualizarSenha(token, senha, confirmacao)
+    KC->>KC: 2.1.1: aplicarPolitica(senha)
+    alt senha aceita
+        KC--)T:
+        T--)U: confirmação e retorno ao login
+    else confirmação diferente ou política violada
+        KC--)T: erros
+        T--)U: erros no formulário
+    end
+    deactivate KC
+    deactivate T

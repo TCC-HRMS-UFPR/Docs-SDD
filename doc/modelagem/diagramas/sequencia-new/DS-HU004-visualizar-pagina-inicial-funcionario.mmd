@@ -1,0 +1,22 @@
+---
+title: sd HU004 - Visualizar Página Inicial Funcionário
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor U as : Usuário autenticado
+    participant T@{ "type": "boundary", "alias": "Tela Inicial" }
+    participant KC as «sistema» Keycloak
+
+    U->>+T: 1: acionaTela()
+    T->>+KC: 1.1: obterPerfis(token)
+    KC--)-T: perfis
+    T->>T: 1.2: montarMenu(perfis)
+    T--)-U: opções do perfil
+
+    U->>+T: 2: sair()
+    T->>+KC: 2.1: encerrarSessao()
+    KC--)-T:
+    T--)-U: tela de login (HU001)

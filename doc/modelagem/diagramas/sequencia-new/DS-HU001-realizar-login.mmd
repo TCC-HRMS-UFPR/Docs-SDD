@@ -1,0 +1,39 @@
+---
+title: sd HU001 - Realizar Login
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor U as : Usuário deslogado
+    participant T@{ "type": "boundary", "alias": "Tela de Login" }
+    participant C as : Colaborador
+
+    U->>+T: 1: acionaTela()
+    T--)-U:
+
+    U->>+T: 2: entrar(login, senha)
+    %% login aceita e-mail pessoal ou colaborador-{id}; Keycloak fica implícito em autenticar()
+    T->>+C: 2.1: autenticar(login, senha)
+    alt credenciais válidas e conta ativa
+        C--)T: token com os perfis
+        opt segundo fator configurado
+            T--)U: solicita código do autenticador
+            U->>T: 3: informarCodigo(codigo)
+            T->>C: 3.1: validarSegundoFator(codigo)
+            C--)T:
+        end
+        T--)U: página inicial do perfil
+    else conta inativa
+        C--)T: conta inativa
+        T--)U: "Não foi possível realizar login. Favor, entrar em contato com o setor de Recursos Humanos"
+    else campo vazio, login inexistente ou senha inválida
+        C--)T: falha
+        T--)U: "Usuário ou senha inválidos."
+    else 5 falhas seguidas
+        C--)T: conta em espera
+        T--)U: aguardar de 60 s a 15 min
+    end
+    deactivate C
+    deactivate T

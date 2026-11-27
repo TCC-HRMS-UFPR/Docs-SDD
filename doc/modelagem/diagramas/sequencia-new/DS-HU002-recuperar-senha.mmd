@@ -1,0 +1,25 @@
+---
+title: sd HU002 - Recuperar Senha
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor U as : Usuário deslogado
+    participant T@{ "type": "boundary", "alias": "Tela Recuperar Senha" }
+    participant KC as «sistema» Keycloak
+
+    U->>+T: 1: acionaTela()
+    T--)-U:
+
+    U->>+T: 2: solicitarRecuperacao(loginOuEmail)
+    T->>+KC: 2.1: enviarLinkRecuperacao(loginOuEmail)
+    opt conta existente e ativa
+        KC->>KC: 2.1.1: enviarEmail(linkUsoUnico, 10 min)
+    end
+    KC--)-T:
+    %% resposta igual para conta inexistente, inativa ou existente
+    T--)-U: resposta neutra
+
+    Note over U,KC: a redefinição pelo link é a HU003

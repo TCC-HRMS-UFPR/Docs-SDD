@@ -1,0 +1,38 @@
+---
+title: sd HU010 - Consultar Holerite
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor F as : Funcionário
+    participant T@{ "type": "boundary", "alias": "Tela Meus Holerites" }
+    participant S as : StatusCompetenciaFluxoCalculo
+    participant FP as : FolhaPagamento
+    participant VC as : ValorCalculado
+    participant V as : Variavel
+    participant C as : Colaborador
+
+    F->>+T: 1: selecionarCompetencia(anoMes)
+    T->>+S: 1.1: buscarPublicada(anoMes)
+    S--)-T: upload utilizado
+    T->>+FP: 1.2: listarPorColaborador(uploadUtilizado, colaborador)
+    FP--)-T: uma folha por contrato
+    loop para cada folha
+        T->>+FP: 1.3: getRubricasNaoZeradas()
+        loop para cada valor calculado
+            FP->>+VC: 1.3.1: getValor()
+            VC->>+V: 1.3.1.1: getTipoRubrica()
+            V--)-VC:
+            VC--)-FP:
+        end
+        FP--)-T: proventos, descontos e líquido
+    end
+    T->>+C: 1.4: getPerfilInstitucional()
+    C--)-T: cabeçalho, ou nome, matrícula e competência
+    T--)-F: holerite sem CPF, endereço ou dados bancários
+
+    F->>+T: 2: imprimir()
+    T->>T: 2.1: abrirImpressaoNavegador()
+    T--)-F: PDF sem menu, cabeçalho do sistema ou assistente

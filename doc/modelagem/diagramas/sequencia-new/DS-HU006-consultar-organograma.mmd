@@ -1,0 +1,48 @@
+---
+title: sd HU006 - Consultar Organograma
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor F as : Funcionário
+    participant T@{ "type": "boundary", "alias": "Tela Organograma" }
+    participant D as : Departamento
+    participant ES as : Estabelecimento
+    participant CT as : ContratoTrabalho
+    participant C as : Colaborador
+    participant CG as : Cargo
+
+    F->>+T: 1: acionaTela()
+    T->>+D: 1.1: listarTodos()
+    loop para cada departamento
+        D->>+ES: 1.1.1: getNomeEstabelecimento()
+        ES--)-D:
+    end
+    D--)-T: estrutura de departamentos
+    T->>+CT: 1.2: listarAtivos()
+    loop para cada contrato ativo
+        CT->>+C: 1.2.1: getDadosInstitucionais()
+        C--)-CT:
+        CT->>+CG: 1.2.2: getTitulo()
+        CG--)-CT:
+    end
+    CT--)-T: pessoas ativas, sem dados sensíveis
+    T--)-F: organograma
+
+    F->>+T: 2: filtrar(termo, unidade, departamento, cargo)
+    T->>+CT: 2.1: pesquisarAtivos(termo, unidade, departamento, cargo)
+    CT--)-T:
+    alt há resultados
+        T--)F: recorte filtrado
+    else nenhum resultado
+        T--)F: "Nenhum colaborador encontrado com os termos informados"
+    end
+    deactivate T
+
+    F->>+T: 3: alternarVisualizacao(modo)
+    T->>T: 3.1: renderizar(modo)
+    T--)-F:
+
+    Note over F,T: selecionar uma pessoa abre o perfil (HU007)

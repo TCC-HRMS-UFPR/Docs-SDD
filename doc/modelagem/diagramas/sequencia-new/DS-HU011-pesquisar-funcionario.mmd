@@ -1,0 +1,28 @@
+---
+title: sd HU011 - Pesquisar Funcionário
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor RH as : Funcionário de RH
+    participant T@{ "type": "boundary", "alias": "Tela Funcionários" }
+    participant C as : Colaborador
+    participant CT as : ContratoTrabalho
+
+    RH->>+T: 1: pesquisar(termo)
+    %% termo vazio lista todos os ativos
+    T->>+C: 1.1: pesquisarAtivos(termo)
+    loop para cada colaborador ativo
+        C->>+CT: 1.1.1: getMatricula()
+        CT--)-C:
+        C->>C: 1.1.2: mascararCpf()
+    end
+    C--)-T: colaboradores
+    alt nenhum encontrado
+        T--)RH: "Nenhum colaborador ativo foi encontrado."
+    else há resultados
+        T--)RH: lista com CPF mascarado
+    end
+    deactivate T
