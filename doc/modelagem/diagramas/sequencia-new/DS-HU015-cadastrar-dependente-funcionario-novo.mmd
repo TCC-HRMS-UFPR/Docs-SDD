@@ -1,0 +1,39 @@
+---
+title: sd HU015 - Cadastrar Dependente Funcionário Novo
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor RH as : Funcionário de RH
+    participant T@{ "type": "boundary", "alias": "Tela Dependentes" }
+    participant C as : Colaborador
+    participant D as : Dependente
+
+    RH->>+T: 1: acionaTela(admissao)
+    T->>+C: 1.1: getDependentes()
+    C--)-T: dependentes já gravados
+    T--)-RH:
+
+    RH->>+T: 2: adicionarDependente(dados)
+    %% IRRF e salário-família vão como false: a tela não oferece esses controles
+    T->>+D: 2.1: new Dependente(dados)
+    D->>D: 2.1.1: validar()
+    D--)-T:
+    T--)-RH: lista atualizada
+
+    RH->>+T: 3: avancar(possuiDependentes, dependentes)
+    alt "Sim" com lista vazia
+        T--)RH: adicionar alguém ou indicar que não há dependentes
+    else "Não" ou lista válida
+        T->>+C: 3.1: atualizarDependentes(dependentes)
+        C->>C: 3.1.1: verificarCpfsRepetidos(dependentes)
+        loop para cada dependente retirado da lista
+            C->>+D: 3.1.2: inativar()
+            D--)-C:
+        end
+        C--)-T:
+        T--)RH: etapa de documentos (HU043)
+    end
+    deactivate T

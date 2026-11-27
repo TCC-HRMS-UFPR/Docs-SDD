@@ -1,0 +1,54 @@
+---
+title: sd HU020 - Editar Informações Contratuais Funcionário
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor GR as : Gestor de RH
+    participant T@{ "type": "boundary", "alias": "Tela Contrato do Colaborador" }
+    participant CT as : ContratoTrabalho
+    participant AC as : AlteracaoContratual
+    participant CG as : Cargo
+    participant D as : Departamento
+    participant J as : JornadaTrabalho
+
+    GR->>+T: 1: acionaTela(colaborador)
+    T->>+CT: 1.1: buscarAtivo(colaborador)
+    CT--)-T: contrato vigente
+    T->>+AC: 1.2: listarPorContrato(contrato)
+    AC--)-T: vigências anteriores
+    T->>+CG: 1.3: listarAtivos()
+    CG--)-T:
+    T->>+D: 1.4: listarTodos()
+    D--)-T:
+    T->>+J: 1.5: listarAtivas()
+    J--)-T:
+    T--)-GR:
+
+    GR->>+T: 2: salvar(novosDados, dataInicio)
+    T->>+CT: 2.1: atualizarContratoAtivo(novosDados, dataInicio, perfil)
+    %% cargo, departamento e remuneração só para Gestor de RH
+    CT->>CT: 2.1.1: verificarPermissaoCampos(perfil)
+    CT->>CT: 2.1.2: verificarMudancaEfetiva(novosDados)
+    CT->>+CG: 2.1.3: validar(remuneracao)
+    CG--)-CT:
+    CT->>+J: 2.1.4: isAtiva()
+    J--)-CT:
+    CT->>CT: 2.1.5: validarDatas(dataInicio)
+    alt alteração válida
+        CT->>+AC: 2.1.6: encerrar(dataInicio)
+        AC--)-CT: vigência anterior encerrada
+        CT->>+AC: 2.1.7: new AlteracaoContratual(novosDados, dataInicio)
+        AC--)-CT:
+        CT--)T:
+        T--)GR: alteração registrada
+    else campo restrito (403), sem mudança, faixa, inativos ou datas
+        CT--)T: erro
+        T--)GR: mensagem
+    end
+    deactivate CT
+    deactivate T
+
+    Note over GR,T: valores da folha são configurados à parte (HU038)

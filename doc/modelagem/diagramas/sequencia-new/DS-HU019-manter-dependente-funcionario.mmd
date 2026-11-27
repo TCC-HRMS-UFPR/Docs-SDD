@@ -1,0 +1,52 @@
+---
+title: sd HU019 - Manter Dependente Funcionário
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor RH as : Funcionário de RH
+    participant T@{ "type": "boundary", "alias": "Tela Dependentes do Colaborador" }
+    participant C as : Colaborador
+    participant D as : Dependente
+    participant E as : EventoAuditoria
+
+    RH->>+T: 1: acionaTela(colaborador)
+    T->>+C: 1.1: getDependentesAtivos()
+    C--)-T:
+    T--)-RH:
+
+    RH->>+T: 2: salvarDependente(dados)
+    T->>+C: 2.1: verificarCpf(dados.cpf)
+    C--)-T: novo, inativo, existente ou repetido
+    alt CPF de outro dependente ativo
+        T--)RH: CPF já cadastrado
+    else CPF aceito
+        alt CPF novo
+            T->>+D: 2.2: new Dependente(dados)
+            D->>D: 2.2.1: validar()
+            D--)-T:
+        else CPF de dependente inativo
+            T->>+D: 2.3: reativar(dados)
+            D--)-T:
+        else edição de dependente existente
+            T->>+D: 2.4: alterar(dados)
+            %% recusa salário-família para quem já completou 15 anos
+            D->>D: 2.4.1: validar()
+            D--)-T:
+        end
+        T->>+E: 2.5: new EventoAuditoria(ator, SALVAR_DEPENDENTE, dependente)
+        E--)-T:
+        T--)RH: lista atualizada
+    end
+    deactivate T
+
+    RH->>+T: 3: remover(dependente)
+    T->>+D: 3.1: inativar()
+    D--)-T: INATIVO, sem exclusão física
+    T->>+E: 3.2: new EventoAuditoria(ator, INATIVAR_DEPENDENTE, dependente)
+    E--)-T:
+    T--)-RH: lista de ativos atualizada
+
+    Note over RH,T: folhas já calculadas não mudam, vale para cálculos futuros

@@ -1,0 +1,53 @@
+---
+title: sd HU014 - Cadastrar Informações Pessoais Funcionário Novo
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor RH as : Funcionário de RH
+    participant T@{ "type": "boundary", "alias": "Tela Dados Pessoais" }
+    participant C as : Colaborador
+
+    RH->>+T: 1: acionaTela()
+    T--)-RH:
+
+    RH->>+T: 2: informarCpf(cpf)
+    T->>+C: 2.1: validarCpf(cpf)
+    C--)-T:
+    T->>+C: 2.2: verificarDisponibilidade(cpf)
+    C--)-T: livre, de admissão cancelada ou indisponível
+    T--)-RH:
+
+    RH->>+T: 3: informarCep(cep)
+    %% ViaCEP fica implícito em consultarCep()
+    T->>+C: 3.1: consultarCep(cep)
+    alt CEP encontrado
+        C--)T: logradouro, bairro, cidade e UF
+        T--)RH: endereço preenchido, somente leitura
+    else consulta falhou
+        C--)T: falha
+        T--)RH: aviso e edição manual do endereço
+    end
+    deactivate C
+    deactivate T
+
+    RH->>+T: 4: avancar(dadosPessoais)
+    alt CPF livre
+        T->>+C: 4.1: new Colaborador(dadosPessoais)
+        C--)-T: ADMISSAO_EM_ANDAMENTO
+        T--)RH: etapa de dependentes (HU015)
+    else CPF de admissão cancelada
+        T->>+C: 4.2: reiniciarAdmissao(dadosPessoais)
+        C--)-T: ADMISSAO_EM_ANDAMENTO
+        T--)RH: etapa de dependentes (HU015)
+    else CPF já cadastrado ou em admissão
+        T--)RH: avanço impedido
+    end
+    deactivate T
+
+    RH->>+T: 5: cancelarAdmissao()
+    T->>+C: 5.1: marcarComoCancelada()
+    C--)-T: CANCELADA
+    T--)-RH: lista /rh/admissoes
