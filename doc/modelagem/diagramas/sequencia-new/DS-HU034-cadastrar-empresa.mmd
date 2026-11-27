@@ -1,0 +1,29 @@
+---
+title: sd HU034 - Cadastrar Empresa
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor GR as : Gestor de RH
+    participant T@{ "type": "boundary", "alias": "Tela Empresa" }
+    participant EM as : Empresa
+
+    GR->>+T: 1: acionaTela()
+    T--)-GR:
+
+    GR->>+T: 2: salvar(dadosEmpresa)
+    alt nova empresa
+        T->>+EM: 2.1: new Empresa(dadosEmpresa)
+        EM->>EM: 2.1.1: validar()
+        EM--)-T:
+    else edição
+        T->>+EM: 2.2: alterar(dadosEmpresa)
+        %% RAT >= 0 (3 inteiros, 4 decimais); FAP entre 0,5 e 2,0 (4 decimais)
+        EM->>EM: 2.2.1: validar()
+        EM--)-T:
+    end
+    T--)-GR: confirmação, CNPJ inválido (400) ou repetido (409)
+
+    Note over GR,EM: RAT e FAP são só cadastrais, o motor não os lê

@@ -1,0 +1,41 @@
+---
+title: sd HU042 - Manter Jornadas de Trabalho
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor GR as : Gestor de RH
+    participant T@{ "type": "boundary", "alias": "Tela Jornadas de Trabalho" }
+    participant J as : JornadaTrabalho
+
+    GR->>+T: 1: acionaTela()
+    T->>+J: 1.1: listarTodas()
+    J--)-T: ativas e inativas
+    T--)-GR:
+
+    GR->>+T: 2: filtrar(descricao)
+    T->>+J: 2.1: pesquisar(descricao)
+    J--)-T:
+    T--)-GR:
+
+    GR->>+T: 3: salvar(descricao, horasSemanais, horasMensais)
+    alt nova jornada
+        T->>+J: 3.1: new JornadaTrabalho(descricao, horasSemanais, horasMensais)
+        J->>J: 3.1.1: validar()
+        J--)-T:
+    else edição
+        T->>+J: 3.2: alterar(descricao, horasSemanais, horasMensais)
+        J->>J: 3.2.1: validar()
+        J--)-T:
+    end
+    %% horas devem ser inteiras e positivas; decimal gera 400
+    T--)-GR: confirmação ou erro (400)
+
+    GR->>+T: 4: inativar(jornada)
+    T->>+J: 4.1: inativar()
+    J--)-T:
+    T--)-GR: jornada inativa, sem exclusão
+
+    Note over GR,J: HU016 e HU020 listam só ativas, na edição a jornada atual aparece como "(inativa)"

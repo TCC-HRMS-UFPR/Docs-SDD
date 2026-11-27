@@ -1,0 +1,39 @@
+---
+title: sd HU037 - Manter Cargo
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor GR as : Gestor de RH
+    participant T@{ "type": "boundary", "alias": "Modal Editar Cargo" }
+    participant CG as : Cargo
+    participant CT as : ContratoTrabalho
+
+    GR->>+T: 1: editar(cargo)
+    T->>+CG: 1.1: getDados()
+    CG--)-T: valores atuais
+    T--)-GR:
+
+    GR->>+T: 2: salvar(titulo, cbo, piso, teto)
+    T->>+CG: 2.1: alterar(titulo, cbo, piso, teto)
+    CG->>CG: 2.1.1: validar()
+    CG->>CG: 2.1.2: validarFaixa()
+    %% nova faixa vale para admissões e alterações futuras; contratos existentes não são revalidados
+    CG--)-T:
+    T--)-GR: "Cargo atualizado com sucesso." ou erro (400)
+
+    GR->>+T: 3: inativar(cargo)
+    T->>+CG: 3.1: inativar()
+    CG->>+CT: 3.1.1: existeContratoAtivo(cargo)
+    CT--)-CG:
+    alt sem contratos ativos
+        CG--)T:
+        T--)GR: cargo inativado
+    else há contrato ativo
+        CG--)T: conflito (409)
+        T--)GR: "Não é possível inativar um cargo com contratos ativos."
+    end
+    deactivate CG
+    deactivate T

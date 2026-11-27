@@ -1,0 +1,28 @@
+---
+title: sd HU035 - Pesquisar Cargo
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor GR as : Gestor de RH
+    participant T@{ "type": "boundary", "alias": "Tela Cargos" }
+    participant CG as : Cargo
+
+    GR->>+T: 1: acionaTela()
+    T->>+CG: 1.1: listarTodos()
+    CG--)-T: ativos e inativos, valores em reais
+    T--)-GR:
+
+    GR->>+T: 2: filtrar(termo)
+    T->>+CG: 2.1: pesquisar(tituloOuCbo)
+    CG--)-T:
+    alt nenhum encontrado
+        T--)GR: nenhum cargo encontrado
+    else há resultados
+        T--)GR: cargos filtrados
+    end
+    deactivate T
+
+    Note over GR,CG: cargo não concede perfil de acesso (HU044)

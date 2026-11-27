@@ -1,0 +1,32 @@
+---
+title: sd HU031 - Pesquisar Estabelecimentos
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor GR as : Gestor de RH
+    participant T@{ "type": "boundary", "alias": "Tela Estabelecimentos" }
+    participant ES as : Estabelecimento
+    participant EM as : Empresa
+
+    GR->>+T: 1: acionaTela()
+    T->>+ES: 1.1: listarTodos()
+    loop para cada estabelecimento
+        ES->>+EM: 1.1.1: getRazaoSocial()
+        EM--)-ES:
+        ES->>ES: 1.1.2: formatarCnpj()
+    end
+    ES--)-T:
+    T--)-GR:
+
+    GR->>+T: 2: filtrar(termo)
+    T->>+ES: 2.1: pesquisar(nomeOuDigitosCnpj)
+    ES--)-T:
+    alt nenhum encontrado
+        T--)GR: nenhum estabelecimento encontrado
+    else há resultados
+        T--)GR: estabelecimentos filtrados
+    end
+    deactivate T

@@ -1,0 +1,46 @@
+---
+title: sd HU046 - Consultar Assistente de RH
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor RH as : Funcionário de RH
+    participant T@{ "type": "boundary", "alias": "Painel Assistente de RH" }
+    participant FC as : FluxoCalculo
+    participant CT as : ContratoTrabalho
+    participant G as : GrafoCalculo
+
+    RH->>+T: 1: enviarMensagem(mensagem, contrato, variavel)
+    %% a tela envia só as 12 últimas mensagens
+    T->>+FC: 1.1: consultarAssistente(mensagem, contrato, variavel, historicoRecente)
+    %% recusa CPF, e-mail ou telefone (400), acima de 64 KiB (413) e mais de 10 por minuto (429)
+    FC->>FC: 1.1.1: validarMensagem(mensagem)
+    opt contrato selecionado
+        FC->>+CT: 1.1.2: getEntradasContratuaisAtivas()
+        CT--)-FC: valores contratuais, inclusive o salário, sem o identificador
+    end
+    %% o provedor de IA fica implícito em perguntarAoProvedor()
+    FC->>FC: 1.1.3: perguntarAoProvedor(catalogoVariaveis, contexto)
+    opt resposta sugere uma expressão
+        FC->>+G: 1.1.4: new GrafoCalculo(variaveisAtivas + sugestao)
+        G->>G: 1.1.4.1: validarAvaliacao()
+        G--)-FC: aceita ou recusada
+    end
+    alt resposta obtida
+        FC--)T: resposta e expressão validada
+        T--)RH: resposta, copiar a expressão não a cadastra (HU028/HU029)
+    else motor recusou a expressão
+        FC--)T: resposta sem a expressão
+        T--)RH: "O assistente sugeriu uma expressão que o motor recusou. Reformule o pedido ou escreva a expressão no editor."
+    else mensagem recusada, limite, timeout (504) ou assistente desabilitado (503)
+        FC--)T: erro
+        T--)RH: erro, nada foi alterado
+    end
+    deactivate FC
+    deactivate T
+
+    RH->>+T: 2: limparHistorico()
+    T->>T: 2.1: limparHistoricoLocal()
+    T--)-RH:

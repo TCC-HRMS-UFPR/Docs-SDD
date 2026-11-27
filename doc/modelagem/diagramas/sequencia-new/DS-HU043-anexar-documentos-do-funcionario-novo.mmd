@@ -1,0 +1,55 @@
+---
+title: sd HU043 - Anexar Documentos do Funcionário Novo
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor RH as : Funcionário de RH
+    participant T@{ "type": "boundary", "alias": "Tela Documentos da Admissão" }
+    participant C as : Colaborador
+    participant DA as : DocumentoAdmissao
+    participant E as : EventoAuditoria
+    participant CP as : CompensacaoDocumentoPendente
+
+    RH->>+T: 1: acionaTela(admissao)
+    T->>+C: 1.1: getDocumentos()
+    C--)-T:
+    T--)-RH:
+
+    RH->>+T: 2: anexar(tipo, arquivo)
+    T->>+C: 2.1: aceitaAnexos()
+    C--)-T: só ADMISSAO_EM_ANDAMENTO
+    alt admissão em andamento
+        T->>+DA: 2.2: new DocumentoAdmissao(colaborador, tipo, arquivo)
+        %% PDF, JPEG ou PNG até 10 MiB, conferindo a assinatura do conteúdo
+        DA->>DA: 2.2.1: validarArquivo(arquivo)
+        %% grava no R2 privado e calcula o SHA-256; sem chave ou URL pública
+        DA->>DA: 2.2.2: armazenar(arquivo)
+        alt documento armazenado
+            DA->>+E: 2.2.3: new EventoAuditoria(ator, ANEXAR_DOCUMENTO, documento)
+            E--)-DA:
+            DA--)T:
+            T--)RH: documento anexado
+        else arquivo inválido (400) ou armazenamento indisponível (503)
+            opt objeto gravado sem registro no banco
+                DA->>+CP: 2.2.4: new CompensacaoDocumentoPendente(chaveArmazenamento)
+                CP--)-DA:
+            end
+            DA--)T: erro
+            T--)RH: aviso, avanço continua permitido
+        end
+        deactivate DA
+    else admissão efetivada ou cancelada
+        T--)RH: somente leitura
+    end
+    deactivate T
+
+    RH->>+T: 3: baixar(documento)
+    T->>+DA: 3.1: baixar()
+    DA--)-T: arquivo
+    T--)-RH:
+
+    RH->>+T: 4: avancar()
+    T--)-RH: etapa de contrato (HU016), com ou sem anexos
