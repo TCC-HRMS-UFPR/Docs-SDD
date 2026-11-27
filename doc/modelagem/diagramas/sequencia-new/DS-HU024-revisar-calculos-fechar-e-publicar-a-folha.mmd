@@ -1,0 +1,66 @@
+---
+title: sd HU024 - Revisar Cálculos, Fechar e Publicar a Folha
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor GR as : Gestor de RH
+    participant T@{ "type": "boundary", "alias": "Tela Revisão da Folha" }
+    participant S as : StatusCompetenciaFluxoCalculo
+    participant U as : Upload
+    participant FP as : FolhaPagamento
+    participant E as : EventoAuditoria
+
+    GR->>+T: 1: acionaTela(anoMes)
+    T->>+S: 1.1: getUploadUtilizado()
+    S--)-T:
+    T->>+U: 1.2: somarTotais()
+    loop para cada folha do upload
+        U->>+FP: 1.2.1: getTotais()
+        FP--)-U:
+    end
+    U--)-T: totalProventos, totalDescontos e salarioLiquido
+    T--)-GR:
+
+    GR->>+T: 2: selecionarUpload(upload)
+    T->>+S: 2.1: selecionarUploadCalculado(upload, totalBruto, totalContratos)
+    alt upload CALCULADO desta competência
+        S--)T:
+        T--)GR: upload em uso
+    else upload inválido ou alteração concorrente
+        S--)T: conflito (409)
+        T--)GR: mensagem
+    end
+    deactivate S
+    deactivate T
+
+    GR->>+T: 3: alterarStatus(acao)
+    alt fechar
+        T->>+S: 3.1: fechar()
+        S--)-T: FECHADA, novos envios bloqueados
+    else publicar
+        T->>+S: 3.2: publicar()
+        S--)-T: PUBLICADA, holerites liberados
+    else despublicar
+        T->>+S: 3.3: despublicar()
+        S--)-T: FECHADA
+    end
+    %% transição inválida, competência calculando ou versão desatualizada geram 409
+    T--)-GR: novo status ou conflito (409)
+
+    GR->>+T: 4: reabrir(justificativa)
+    T->>+S: 4.1: reabrir(justificativa)
+    S->>S: 4.1.1: validarJustificativa(justificativa)
+    alt 20 a 500 caracteres, sem espaços nas pontas
+        S->>+E: 4.1.2: new EventoAuditoria(ator, REABRIR_COMPETENCIA, competencia, justificativa)
+        E--)-S:
+        S--)T: CALCULADA
+        T--)GR: competência reaberta
+    else justificativa inválida
+        S--)T: erro (400)
+        T--)GR: mensagem
+    end
+    deactivate S
+    deactivate T

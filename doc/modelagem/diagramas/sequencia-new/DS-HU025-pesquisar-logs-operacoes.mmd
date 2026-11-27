@@ -1,0 +1,27 @@
+---
+title: sd HU025 - Pesquisar Logs Operações
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor GR as : Gestor de RH
+    participant T@{ "type": "boundary", "alias": "Tela Auditoria" }
+    participant E as : EventoAuditoria
+    participant C as : Colaborador
+
+    GR->>+T: 1: acionaTela()
+    T->>+E: 1.1: listar(pagina, tamanho)
+    loop para cada evento da página
+        E->>+C: 1.1.1: buscarPorIdentidade(atorId)
+        C--)-E: nome do colaborador ou nenhum
+    end
+    %% conta técnica sem colaborador aparece pelo identificador
+    E--)-T: eventos, mais recente primeiro (até 100)
+    T--)-GR:
+
+    GR->>+T: 2: mudarPagina(pagina)
+    T->>+E: 2.1: listar(pagina, tamanho)
+    E--)-T:
+    T--)-GR:

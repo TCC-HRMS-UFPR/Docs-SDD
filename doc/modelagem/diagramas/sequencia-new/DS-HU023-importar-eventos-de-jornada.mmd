@@ -1,0 +1,94 @@
+---
+title: sd HU023 - Importar Eventos de Jornada
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor RH as : Funcionário de RH
+    participant T@{ "type": "boundary", "alias": "Tela Eventos de Jornada" }
+    participant V as : Variavel
+    participant S as : StatusCompetenciaFluxoCalculo
+    participant U as : Upload
+    participant CT as : ContratoTrabalho
+    participant EC as : EntradaColaborador
+    participant EN as : Entrada
+    participant FC as : FluxoCalculo
+    participant G as : GrafoCalculo
+    participant N as : NoCalculo
+    participant FP as : FolhaPagamento
+    participant VC as : ValorCalculado
+
+    RH->>+T: 1: acionaTela(anoMes)
+    T->>+V: 1.1: listarEntradasAtivas()
+    V--)-T: entradas e obrigatoriedade
+    T->>+S: 1.2: aceitaUploads()
+    S--)-T:
+    T--)-RH:
+
+    RH->>+T: 2: selecionarArquivo(csv)
+    T->>+U: 2.1: validarArquivo(csv, entradas)
+    U->>+CT: 2.1.1: listarMatriculasAtivas()
+    CT--)-U:
+    U--)-T: erros por linha ou prévia
+    T--)-RH:
+
+    RH->>+T: 3: enviar(csv)
+    T->>+U: 3.1: new Upload(responsavel, statusCompetencia)
+    loop para cada linha do arquivo
+        U->>+EC: 3.1.1: new EntradaColaborador(upload, contrato)
+        loop para cada valor informado
+            %% opcionais vazias ou zero são omitidas; obrigatórias vão mesmo com zero
+            EC->>+EN: 3.1.1.1: new Entrada(variavel, valor)
+            EN--)-EC:
+        end
+        EC--)-U:
+    end
+    U--)-T: upload CALCULANDO
+    T->>+S: 3.2: selecionarNovoUpload(upload)
+    S--)-T:
+
+    T-)+U: 3.3: calcular()
+    U->>+FC: 3.3.1: getVariaveisAtivas()
+    FC--)-U:
+    U->>+G: 3.3.2: new GrafoCalculo(variaveisAtivas)
+    loop para cada variável
+        G->>+N: 3.3.2.1: new NoCalculo(variavel)
+        N--)-G:
+    end
+    G--)-U:
+    loop para cada entrada colaborador
+        U->>+CT: 3.3.3: getEntradasContratuaisAtivas()
+        CT--)-U:
+        U->>+CT: 3.3.4: getAssociacoesCalculoContratualAtivas()
+        CT--)-U:
+        U->>+G: 3.3.5: calcular(entradasCalculo)
+        loop em ordem topológica
+            G->>+N: 3.3.5.1: calcular(contexto)
+            N--)-G:
+        end
+        G--)-U: valores e nós pulados
+        U->>+FP: 3.3.6: new FolhaPagamento(entradaColaborador)
+        loop para cada valor do resultado
+            FP->>+VC: 3.3.6.1: new ValorCalculado(variavel, valor)
+            VC--)-FP:
+        end
+        FP--)-U:
+    end
+    alt cálculo concluído
+        U->>U: 3.3.7: concluirCalculo()
+        U->>+S: 3.3.8: registrarCalculoConcluido(upload, totalBruto, totalContratos)
+        S--)-U: CALCULADA
+    else conteúdo recusado ou erro no cálculo
+        U->>U: 3.3.9: falhar(mensagem)
+        U->>+S: 3.3.10: registrarFalha(upload)
+        S--)-U: ABERTA
+    end
+    deactivate U
+
+    loop a cada 2 s, enquanto o upload estiver CALCULANDO
+        T->>+U: 3.4: getStatus()
+        U--)-T:
+    end
+    T--)-RH: upload CALCULADO ou FALHO, histórico atualizado (HU022)

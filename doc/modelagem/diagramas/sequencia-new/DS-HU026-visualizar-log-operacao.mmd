@@ -1,0 +1,20 @@
+---
+title: sd HU026 - Visualizar Log Operação
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor GR as : Gestor de RH
+    participant T@{ "type": "boundary", "alias": "Tela Auditoria" }
+    participant E as : EventoAuditoria
+    participant C as : Colaborador
+
+    GR->>+T: 1: selecionarEvento(evento)
+    T->>+E: 1.1: getDetalhe()
+    E->>+C: 1.1.1: buscarPorIdentidade(atorId)
+    C--)-E:
+    E--)-T: ator, ação, entidade, momento e justificativa
+    %% sem tokens, senhas, IP, navegador ou valores antes/depois (ficam no histórico da HU018)
+    T--)-GR: detalhe do evento

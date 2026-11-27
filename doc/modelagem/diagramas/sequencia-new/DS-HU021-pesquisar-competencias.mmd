@@ -1,0 +1,54 @@
+---
+title: sd HU021 - Pesquisar Competências
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor GR as : Gestor de RH
+    participant T@{ "type": "boundary", "alias": "Tela Competências" }
+    participant FC as : FluxoCalculo
+    participant S as : StatusCompetenciaFluxoCalculo
+    participant CP as : Competencia
+
+    GR->>+T: 1: acionaTela()
+    T->>+FC: 1.1: getStatusCompetencias()
+    loop para cada competência
+        FC->>+S: 1.1.1: getTotais()
+        S->>+CP: 1.1.1.1: getAnoMes()
+        CP--)-S:
+        S--)-FC: status e totais do upload em uso
+    end
+    FC--)-T: competências, mais recente primeiro
+    T--)-GR:
+
+    GR->>+T: 2: abrirCompetencia(ano, mes)
+    T->>+FC: 2.1: abrirCompetencia(ano, mes)
+    alt fluxo habilitado e competência inédita
+        FC->>+CP: 2.1.1: new Competencia(ano, mes, ORDINARIA)
+        CP--)-FC:
+        FC->>+S: 2.1.2: new StatusCompetenciaFluxoCalculo(competencia, fluxo)
+        S--)-FC: ABERTA
+        FC--)T:
+        T--)GR: competência aberta
+    else competência repetida ou fluxo desabilitado
+        FC--)T: conflito (409)
+        T--)GR: mensagem
+    end
+    deactivate FC
+    deactivate T
+
+    GR->>+T: 3: excluirCompetencia(anoMes)
+    T->>+S: 3.1: excluir()
+    alt sem uploads
+        S->>+CP: 3.1.1: excluir()
+        CP--)-S:
+        S--)T:
+        T--)GR: competência removida
+    else já possui upload
+        S--)T: conflito (409)
+        T--)GR: mensagem
+    end
+    deactivate S
+    deactivate T

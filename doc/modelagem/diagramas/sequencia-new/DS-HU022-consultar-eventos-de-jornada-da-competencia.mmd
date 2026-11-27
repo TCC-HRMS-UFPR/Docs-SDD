@@ -1,0 +1,44 @@
+---
+title: sd HU022 - Consultar Eventos de Jornada da Competência
+config:
+  theme: neutral
+  sequence:
+    mirrorActors: false
+---
+sequenceDiagram
+    actor RH as : Funcionário de RH
+    participant T@{ "type": "boundary", "alias": "Tela Eventos de Jornada" }
+    participant S as : StatusCompetenciaFluxoCalculo
+    participant U as : Upload
+    participant C as : Colaborador
+    participant EC as : EntradaColaborador
+    participant EN as : Entrada
+    participant V as : Variavel
+
+    RH->>+T: 1: acionaTela(anoMes)
+    T->>+S: 1.1: getUploadsRealizados()
+    S--)-T: envios, mais recente primeiro
+    T->>+S: 1.2: aceitaUploads()
+    S--)-T: falso se FECHADA ou PUBLICADA
+    T--)-RH: histórico (somente consulta se fechada ou publicada)
+
+    RH->>+T: 2: selecionarUpload(upload)
+    T->>+U: 2.1: getDetalhe()
+    U->>+C: 2.1.1: getNomeCompleto()
+    C--)-U: responsável pelo envio
+    loop para cada contrato do envio
+        U->>+EC: 2.1.2: getEntradas()
+        loop para cada entrada
+            EC->>+EN: 2.1.2.1: getValor()
+            EN->>+V: 2.1.2.1.1: getNome()
+            V--)-EN:
+            EN--)-EC:
+        end
+        EC--)-U:
+    end
+    U--)-T: status, mensagem de falha e contratos ausentes
+    T->>+V: 2.2: listarEntradasAtivas()
+    V--)-T: entradas e obrigatoriedade
+    %% entrada opcional ausente vale zero; obrigatória ausente pode ter causado a falha
+    T->>T: 2.3: exibirAusentesComoTraco()
+    T--)-RH: detalhe do envio
