@@ -2,18 +2,18 @@
 
 ## Objetivo
 
-Descrever as classes do módulo de folha como foram implementadas (`backend/src/main/java/br/ufpr/hrms/modulo/folha_pagamento/model`) e registrar o que mudou em relação à modelagem inicial da sprint. Revisado em 21/11/2026. O diagrama de classes está em `diagramas/classes/rubricas-oficial.drawio`.
+Descrever as classes do módulo de folha como foram implementadas (`backend/src/main/java/br/ufpr/hrms/modulo/folha_pagamento/model`) e registrar o que mudou em relação à modelagem inicial da sprint. Revisado em 21/11/2026. O diagrama de classes está em `diagramas/classes/diagrama-classes.drawio`.
 
 ## Requisitos relacionados
 
-- RF022 – Importação de eventos de jornada
-- RF024 – Configuração da folha do contrato
-- RF025 – Processamento de folha mensal
-- RF026 – Configuração do motor de cálculo
-- RF029 – Fechar e publicar a folha de pagamento
-- RF030 – Reabrir folha de pagamento
+- RF011 – Importação de eventos de jornada
+- RF012 – Configuração da folha do contrato
+- RF013 – Processamento da folha mensal
+- RF015 – Configuração do motor de cálculo
+- RF018 – Fechar e publicar a folha de pagamento
+- RF019 – Reabrir folha de pagamento
 - RNF002 – Segurança e Privacidade
-- RNF004 – Auditabilidade de Registros
+- RNF003 – Auditabilidade de Registros
 
 ## Ideia central
 

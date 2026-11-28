@@ -15,7 +15,7 @@ Todos os ambientes usam somente dados fictícios, e o banco do HRMS é recriado 
 | Documentos de admissão | Arquivos PDF, JPEG ou PNG (até 10 MB); no banco, só metadados e checksum | Conferência da admissão | binário no Cloudflare R2 privado; metadados em `documentos_admissao` (`DocumentoAdmissaoService`) |
 | Foto | Imagem normalizada para PNG | Identificação no organograma | R2; no banco, só a versão (`FotoColaboradorService`) |
 | Conta de acesso | E-mail, nome, senha (no LDAP), segundo fator e chaves de acesso | Autenticação | Keycloak e OpenLDAP; o HRMS guarda só o id da conta (`colaboradores.identidade_id`) |
-| Auditoria | Conta que agiu, ação, registro, data e hora, justificativa | Rastreabilidade (RNF004) | `eventos_auditoria`; alterações pessoais com antes e depois em `historicos_cadastrais_colaborador` |
+| Auditoria | Conta que agiu, ação, registro, data e hora, justificativa | Rastreabilidade (RNF003) | `eventos_auditoria`; alterações pessoais com antes e depois em `historicos_cadastrais_colaborador` |
 
 O tipo de documento "Exame admissional" pode conter dado de saúde, que a LGPD trata como dado pessoal sensível (art. 5º, II).
 
