@@ -7,7 +7,7 @@ Sistema de gestão de recursos humanos desenvolvido como TCC na UFPR, no context
 
 Os badges mostram o resultado dos workflows na `main`. O CI inclui testes, builds e validação/publicação das imagens; o deploy verifica o proxy e a API na VPS. Esses resultados não substituem o acompanhamento da disponibilidade pública.
 
-## Estado do projeto.
+## Estado do projeto
 
 | Área                     | Estado no repositório                                                                                                                                                                                                |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
